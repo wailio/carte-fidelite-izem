@@ -21,7 +21,7 @@ import { PRIVILEGE_LEVELS, PrivilegeLevel } from '@/lib/privilege-config'
 import type { PrivilegeActivityRecord } from '@/lib/privilege-repo'
 
 type Timeline = 'semaine' | 'mois' | 'tout'
-type CategoryFilter = 'tous' | 'points' | 'niveaux' | 'locations' | 'comptes'
+type CategoryFilter = 'tous' | 'points' | 'niveaux'
 
 const ACTION_META: Record<
   PrivilegeActivityRecord['actionType'],
@@ -169,32 +169,13 @@ export default function AdminPrivilegeActivityPage() {
 
       if (levelFilter !== 'all' && entry.level !== levelFilter) return false
 
-      if (category === 'locations' && entry.actionType !== 'rental_added') return false
       if (
         category === 'points' &&
-        !['points_adjusted', 'points_edited', 'points_deleted', 'rental_added'].includes(
-          entry.actionType
-        )
+        !['points_adjusted', 'points_edited', 'rental_added'].includes(entry.actionType)
       ) {
         return false
       }
-      if (
-        category === 'niveaux' &&
-        !['level_upgraded_auto', 'level_changed_manual'].includes(entry.actionType)
-      ) {
-        return false
-      }
-      if (
-        category === 'comptes' &&
-        ![
-          'client_created',
-          'client_updated',
-          'client_account_updated',
-          'google_review',
-          'password_reset',
-          'client_deleted',
-        ].includes(entry.actionType)
-      ) {
+      if (category === 'niveaux' && entry.actionType !== 'level_upgraded_auto') {
         return false
       }
 
@@ -316,7 +297,7 @@ export default function AdminPrivilegeActivityPage() {
           <span className="text-slate-300 hidden sm:inline">·</span>
           <div className="min-w-0">
             <h1 className="text-[17px] sm:text-[18px] font-normal text-[#0F172A] tracking-[-0.01em] truncate m-0">
-              Journal &amp; Points <span className="font-extrabold">• Actions admin</span>
+              Journal &amp; Points <span className="font-extrabold">• Points &amp; Niveaux</span>
             </h1>
           </div>
         </div>
@@ -413,10 +394,8 @@ export default function AdminPrivilegeActivityPage() {
               {(
                 [
                   { id: 'tous', label: 'Tout' },
-                  { id: 'points', label: 'Points' },
-                  { id: 'locations', label: 'Locations' },
-                  { id: 'niveaux', label: 'Niveaux' },
-                  { id: 'comptes', label: 'Comptes' },
+                  { id: 'points', label: 'Points ajoutés' },
+                  { id: 'niveaux', label: 'Niveaux atteints' },
                 ] as const
               ).map((tab) => (
                 <button

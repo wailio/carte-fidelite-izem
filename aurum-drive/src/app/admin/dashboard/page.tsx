@@ -796,7 +796,13 @@ export default function AdminDashboardPage() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/admin/avis-google"
+            className="text-[12px] font-medium text-[#6B7280] hover:text-[#111827] underline underline-offset-4 decoration-[#6B7280]/60 hover:decoration-[#111827] transition-colors whitespace-nowrap px-1 py-1"
+          >
+            Clics Avis Google
+          </Link>
           <button
             type="button"
             onClick={() => loadSummary(true)}
@@ -957,7 +963,7 @@ export default function AdminDashboardPage() {
                   Activité récente
                 </h2>
                 <p className="text-[12px] text-[#6B7280] mt-0.5">
-                  Derniers clients modifiés, locations et passages de niveau
+                  Points ajoutés et passages au niveau supérieur
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F5F5F7] group-hover:bg-[#111827] group-hover:text-white text-[12px] font-semibold text-[#1D1D1F] transition-colors shrink-0 whitespace-nowrap">

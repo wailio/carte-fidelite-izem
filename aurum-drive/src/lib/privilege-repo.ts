@@ -1066,7 +1066,8 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     platinum: totalMembers > 0 ? Math.round((levelCounts.platinum / totalMembers) * 100) : 0,
   }
 
-  const recentActivity = [...db.activityLog]
+  const recentActivity = db.activityLog
+    .filter(isPointsOrLevelJournalEntry)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 8)
 
@@ -1084,11 +1085,114 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   }
 }
 
+function isPointsOrLevelJournalEntry(entry: PrivilegeActivityRecord): boolean {
+  if (entry.actionType === 'level_upgraded_auto') return true
+  if (
+    entry.actionType === 'rental_added' ||
+    entry.actionType === 'points_adjusted' ||
+    entry.actionType === 'points_edited'
+  ) {
+    return typeof entry.pointsDelta === 'number' && entry.pointsDelta > 0
+  }
+  return false
+}
+
 export async function listActivityJournal(limit = 500): Promise<PrivilegeActivityRecord[]> {
   const db = await loadAllData()
-  return [...db.activityLog]
+  return db.activityLog
+    .filter(isPointsOrLevelJournalEntry)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, limit)
+}
+
+export interface GoogleReviewClickItem {
+  id: string
+  clientId: string | null
+  clientName: string
+  memberNumber: string
+  level: PrivilegeLevel
+  status: 'clicked' | 'declared_published' | 'private_feedback'
+  summary: string
+  detail: string
+  createdAt: string
+}
+
+export interface GoogleReviewClickClientSummary {
+  id: string
+  fullName: string
+  memberNumber: string
+  level: PrivilegeLevel
+  username: string
+  clickCount: number
+  lastClickAt: string | null
+  googleReviewStatus: GoogleReviewStatus
+}
+
+export interface GoogleReviewClicksResponse {
+  clicks: GoogleReviewClickItem[]
+  clients: GoogleReviewClickClientSummary[]
+}
+
+export async function getGoogleReviewClicksData(): Promise<GoogleReviewClicksResponse> {
+  const db = await loadAllData()
+
+  const clicks: GoogleReviewClickItem[] = db.activityLog
+    .filter((a) => a.actionType === 'google_review')
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .map((a) => {
+      const status: GoogleReviewClickItem['status'] = a.summary.includes('déclaré publié')
+        ? 'declared_published'
+        : a.summary.includes('Retour client')
+          ? 'private_feedback'
+          : 'clicked'
+      return {
+        id: a.id,
+        clientId: a.clientId,
+        clientName: a.clientName,
+        memberNumber: a.memberNumber,
+        level: a.level,
+        status,
+        summary: a.summary,
+        detail: a.detail,
+        createdAt: a.createdAt,
+      }
+    })
+
+  const countsByClient = new Map<string, { count: number; lastAt: string | null }>()
+  for (const c of clicks) {
+    if (!c.clientId) continue
+    const prev = countsByClient.get(c.clientId)
+    if (!prev) {
+      countsByClient.set(c.clientId, { count: 1, lastAt: c.createdAt })
+    } else {
+      prev.count += 1
+    }
+  }
+
+  const clients: GoogleReviewClickClientSummary[] = db.clients
+    .map((c) => {
+      const stats = countsByClient.get(c.id)
+      return {
+        id: c.id,
+        fullName: `${c.firstName} ${c.lastName}`.trim(),
+        memberNumber: c.memberNumber,
+        level: c.level,
+        username: c.username,
+        clickCount: stats?.count ?? 0,
+        lastClickAt: stats?.lastAt ?? null,
+        googleReviewStatus: c.googleReviewStatus || 'none',
+      }
+    })
+    .sort((a, b) => {
+      if (a.lastClickAt && b.lastClickAt) {
+        return new Date(b.lastClickAt).getTime() - new Date(a.lastClickAt).getTime()
+      }
+      if (a.lastClickAt) return -1
+      if (b.lastClickAt) return 1
+      return a.fullName.localeCompare(b.fullName, 'fr')
+    })
+
+  return { clicks, clients }
 }
 
 export interface CreatePrivilegeClientInput {
