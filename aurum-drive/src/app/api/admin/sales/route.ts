@@ -10,6 +10,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const { url, key } = getSupabaseConfig()
+    if (!url || !key) return NextResponse.json([])
     const res = await fetch(
       `${url}/rest/v1/orders?select=*,messages(*)&order=created_at.desc`,
       {

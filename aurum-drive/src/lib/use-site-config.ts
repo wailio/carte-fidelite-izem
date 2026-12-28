@@ -23,19 +23,21 @@ export function useSiteConfig(): SiteConfig {
       }
     } catch {}
 
-    // 2. Fetch live config from Supabase Storage
-    fetch(`${PUBLIC_SITE_CONFIG_STORAGE_URL}?t=${Date.now()}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (isMounted && data) {
-          const merged = { ...DEFAULT_SITE_CONFIG, ...data }
-          setConfig(merged)
-          try {
-            localStorage.setItem('dzrent_site_config_v2', JSON.stringify(merged))
-          } catch {}
-        }
-      })
-      .catch(() => {})
+    // 2. Fetch live config from storage only when configured
+    if (PUBLIC_SITE_CONFIG_STORAGE_URL) {
+      fetch(`${PUBLIC_SITE_CONFIG_STORAGE_URL}?t=${Date.now()}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (isMounted && data) {
+            const merged = { ...DEFAULT_SITE_CONFIG, ...data }
+            setConfig(merged)
+            try {
+              localStorage.setItem('dzrent_site_config_v2', JSON.stringify(merged))
+            } catch {}
+          }
+        })
+        .catch(() => {})
+    }
 
     return () => {
       isMounted = false

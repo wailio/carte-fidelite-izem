@@ -45,42 +45,44 @@ export async function GET(request: NextRequest) {
     const { url, key } = getSupabaseConfig()
     let allLeads: ColdLeadRecord[] = []
 
-    try {
-      const dbRes = await fetch(`${url}/rest/v1/orders?select=*&order=created_at.desc`, {
-        headers: supabaseHeaders(key),
-      })
-      if (dbRes.ok) {
-        const rows = await dbRes.json()
-        if (Array.isArray(rows)) {
-          allLeads = rows
-            .filter((r) => r.notes && (r.notes.includes('Hero') || r.notes.includes('Cold Lead') || r.notes.includes('Devis') || r.funnel_stage === 'cold'))
-            .map((r) => {
-              const { type, title } = parseFurnitureType(r.notes || '')
-              const b = Number(r.amount) || 85000
+    if (url && key) {
+      try {
+        const dbRes = await fetch(`${url}/rest/v1/orders?select=*&order=created_at.desc`, {
+          headers: supabaseHeaders(key),
+        })
+        if (dbRes.ok) {
+          const rows = await dbRes.json()
+          if (Array.isArray(rows)) {
+            allLeads = rows
+              .filter((r) => r.notes && (r.notes.includes('Hero') || r.notes.includes('Cold Lead') || r.notes.includes('Devis') || r.funnel_stage === 'cold'))
+              .map((r) => {
+                const { type, title } = parseFurnitureType(r.notes || '')
+                const b = Number(r.amount) || 85000
 
-              return {
-                id: String(r.id),
-                customer_name: r.customer_name || 'Client Devis',
-                phone: r.phone || '',
-                furniture_type: type,
-                furniture_title: title,
-                budget: b,
-                formatted_budget: new Intl.NumberFormat('fr-DZ').format(b) + ' DA',
-                status: r.funnel_stage === 'completed'
-                  ? 'converted'
-                  : r.funnel_stage === 'interested'
-                  ? 'contacted'
-                  : r.funnel_stage === 'delivering'
-                  ? 'negotiating'
-                  : 'nouveau',
-                created_at: r.created_at || new Date().toISOString(),
-                notes: r.notes || '',
-              } as ColdLeadRecord
-            })
+                return {
+                  id: String(r.id),
+                  customer_name: r.customer_name || 'Client Devis',
+                  phone: r.phone || '',
+                  furniture_type: type,
+                  furniture_title: title,
+                  budget: b,
+                  formatted_budget: new Intl.NumberFormat('fr-DZ').format(b) + ' DA',
+                  status: r.funnel_stage === 'completed'
+                    ? 'converted'
+                    : r.funnel_stage === 'interested'
+                    ? 'contacted'
+                    : r.funnel_stage === 'delivering'
+                    ? 'negotiating'
+                    : 'nouveau',
+                  created_at: r.created_at || new Date().toISOString(),
+                  notes: r.notes || '',
+                } as ColdLeadRecord
+              })
+          }
         }
+      } catch (e) {
+        console.error('Failed to query orders for cold leads:', e)
       }
-    } catch (e) {
-      console.error('Failed to query orders for cold leads:', e)
     }
 
     // Compute analytics

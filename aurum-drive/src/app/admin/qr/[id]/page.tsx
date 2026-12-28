@@ -37,7 +37,7 @@ export default function AdminCarQrPage({
   const [qrDataUrl, setQrDataUrl] = useState<string>('')
   const [copied, setCopied] = useState(false)
   const [isCarDropdownOpen, setIsCarDropdownOpen] = useState(false)
-  const [baseUrl, setBaseUrl] = useState<string>('https://izem-motors.vercel.app')
+  const [baseUrl, setBaseUrl] = useState<string>('http://localhost:3000')
   const carDropdownRef = useRef<HTMLDivElement>(null)
 
   // Load live fleet from localStorage or API

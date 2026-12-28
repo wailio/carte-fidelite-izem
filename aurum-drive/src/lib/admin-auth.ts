@@ -129,6 +129,7 @@ export interface AdminUsersStorageData {
 export async function loadUsersData(): Promise<AdminUsersStorageData> {
   try {
     const { url, key } = getSupabaseConfig()
+    if (!url || !key) return { deletedBuiltins: [], users: [] }
     const res = await fetch(`${url}/storage/v1/object/products/admin-users-data.json?t=${Date.now()}`, {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
       cache: 'no-store',
@@ -149,6 +150,7 @@ export async function loadUsersData(): Promise<AdminUsersStorageData> {
 export async function saveUsersData(data: AdminUsersStorageData): Promise<boolean> {
   try {
     const { url, key } = getSupabaseConfig()
+    if (!url || !key) return true
     const res = await fetch(`${url}/storage/v1/object/products/admin-users-data.json`, {
       method: 'POST',
       headers: {

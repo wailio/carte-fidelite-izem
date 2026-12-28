@@ -6,6 +6,10 @@ export const runtime = 'edge'
 
 export async function GET() {
   try {
+    if (!PUBLIC_SITE_CONFIG_STORAGE_URL) {
+      return NextResponse.json(DEFAULT_SITE_CONFIG)
+    }
+
     const res = await fetch(`${PUBLIC_SITE_CONFIG_STORAGE_URL}?t=${Date.now()}`, {
       cache: 'no-store',
     })
@@ -27,25 +31,20 @@ export async function PUT(request: NextRequest) {
     const updates = await request.json()
     const { url: supabaseUrl, key: serviceKey } = getSupabaseConfig()
 
-    if (!serviceKey) {
-      return NextResponse.json(
-        { error: 'Clé Supabase non configurée' },
-        { status: 500 }
-      )
-    }
-
     // 1. Fetch current config to merge
     let currentConfig: Record<string, any> = { ...DEFAULT_SITE_CONFIG }
-    try {
-      const res = await fetch(`${PUBLIC_SITE_CONFIG_STORAGE_URL}?t=${Date.now()}`, {
-        cache: 'no-store',
-      })
-      if (res.ok) {
-        const existing = await res.json()
-        currentConfig = { ...currentConfig, ...existing }
+    if (PUBLIC_SITE_CONFIG_STORAGE_URL) {
+      try {
+        const res = await fetch(`${PUBLIC_SITE_CONFIG_STORAGE_URL}?t=${Date.now()}`, {
+          cache: 'no-store',
+        })
+        if (res.ok) {
+          const existing = await res.json()
+          currentConfig = { ...currentConfig, ...existing }
+        }
+      } catch {
+        // ignore, fall back to default
       }
-    } catch {
-      // ignore, fall back to default
     }
 
     // 2. Merge updates
@@ -53,6 +52,15 @@ export async function PUT(request: NextRequest) {
       ...currentConfig,
       ...updates,
     } as SiteConfig
+
+    // Local-only mode when no remote DB is configured
+    if (!supabaseUrl || !serviceKey) {
+      return NextResponse.json({
+        success: true,
+        message: 'Configuration du site mise à jour localement',
+        config: mergedConfig,
+      })
+    }
 
     // 3. Upload to Supabase storage bucket `products` as `site-config.json`
     const uploadUrl = `${supabaseUrl}/storage/v1/object/products/site-config.json`

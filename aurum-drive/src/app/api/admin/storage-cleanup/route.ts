@@ -22,6 +22,19 @@ function formatBytes(bytes: number): string {
 async function getStorageAudit() {
   const { url, key } = getSupabaseConfig()
 
+  if (!url || !key) {
+    return {
+      totalFiles: 0,
+      totalSizeBytes: 0,
+      totalSizeFormatted: '0 Ko',
+      activeCount: 0,
+      orphanCount: 0,
+      orphanSizeBytes: 0,
+      orphanSizeFormatted: '0 Ko',
+      orphanFiles: [],
+    }
+  }
+
   // 1. List all files in Supabase storage bucket `products`
   const storageFiles = await listSupabaseStorageFiles('products')
 

@@ -18,6 +18,12 @@ export async function GET() {
   try {
     const today = getTodayAlgiers()
     const { url, key } = getSupabaseConfig()
+    if (!url || !key) {
+      return NextResponse.json(
+        { todayUniqueVisitors: 0, date: today },
+        { headers: NO_CACHE }
+      )
+    }
 
     const res = await fetch(
       `${url}/rest/v1/visitor_sessions?select=id&visit_date=eq.${today}`,
@@ -71,6 +77,12 @@ export async function POST(request: NextRequest) {
 
     const today = getTodayAlgiers()
     const { url, key } = getSupabaseConfig()
+    if (!url || !key) {
+      return NextResponse.json(
+        { todayUniqueVisitors: 0, date: today },
+        { headers: NO_CACHE }
+      )
+    }
 
     // Upsert with ?on_conflict — PostgREST requires this to know which constraint to use
     // ON CONFLICT (visitor_id, visit_date) DO NOTHING = exact 1 row per device per day

@@ -8,6 +8,19 @@ export const runtime = 'edge'
 export async function GET(request: NextRequest) {
   try {
     const { url, key } = getSupabaseConfig()
+    if (!url || !key) {
+      return NextResponse.json(staticCatalog.map(p => ({
+        id: String(p.id),
+        name: p.name,
+        slug: p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        description: p.description,
+        price: p.price,
+        sale_price: p.originalPrice || null,
+        category: p.category,
+        images: p.images || [p.image],
+        in_stock: true,
+      })))
+    }
     const { searchParams } = new URL(request.url)
     const category = searchParams.get('category')
 
@@ -62,6 +75,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const { url, key } = getSupabaseConfig()
+    if (!url || !key) {
+      return NextResponse.json({ success: true, localOnly: true })
+    }
     const { searchParams } = new URL(request.url)
     const action = searchParams.get('action')
 
@@ -189,6 +205,9 @@ export async function PUT(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const { url, key } = getSupabaseConfig()
+    if (!url || !key) {
+      return NextResponse.json({ success: true, localOnly: true })
+    }
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
 

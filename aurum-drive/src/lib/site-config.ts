@@ -243,7 +243,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
 }
 
 export const PUBLIC_SITE_CONFIG_STORAGE_URL =
-  'https://vhzgasepkcdhnpcinntb.supabase.co/storage/v1/object/public/products/site-config.json'
+  process.env.NEXT_PUBLIC_SITE_CONFIG_URL || ''
 
 export function parseReviews(config?: Partial<SiteConfig>): ReviewItem[] {
   if (config?.reviews_items_json) {
