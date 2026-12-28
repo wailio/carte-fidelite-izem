@@ -273,6 +273,8 @@ function IosSheetWrapper({
 
 function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
   const [entered, setEntered] = useState(reducedMotion)
+  const [hoveredLevel, setHoveredLevel] = useState<PrivilegeLevel | null>(null)
+  const [fanPointer, setFanPointer] = useState({ nx: 0, ny: 0, sx: 50, sy: 50, active: false })
 
   useEffect(() => {
     if (reducedMotion) {
@@ -285,38 +287,65 @@ function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
     return () => cancelAnimationFrame(raf)
   }, [reducedMotion])
 
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (reducedMotion || e.pointerType === 'touch') return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const px = ((e.clientX - rect.left) / rect.width) * 100
+    const py = ((e.clientY - rect.top) / rect.height) * 100
+    setFanPointer({
+      nx: Math.max(-1, Math.min(1, (px - 50) / 50)),
+      ny: Math.max(-1, Math.min(1, (py - 50) / 50)),
+      sx: Math.round(px),
+      sy: Math.round(py),
+      active: true,
+    })
+  }
+
+  const resetPointer = () => {
+    setHoveredLevel(null)
+    setFanPointer({ nx: 0, ny: 0, sx: 50, sy: 50, active: false })
+  }
+
   const cards: Array<{
     level: PrivilegeLevel
-    restingTransform: string
-    enterTransform: string
-    zClass: string
+    baseX: number
+    baseY: number
+    baseRot: number
+    depth: number
+    zBase: number
     sizeClass: string
     delayMs: number
     overlapClass: string
   }> = [
     {
       level: 'silver',
-      restingTransform: 'translateX(0px) translateY(6px) rotate(-9deg) scale(1)',
-      enterTransform: 'translateX(56px) translateY(6px) rotate(-2deg) scale(0.95)',
-      zClass: 'z-10',
+      baseX: 0,
+      baseY: 6,
+      baseRot: -9,
+      depth: 0.8,
+      zBase: 10,
       sizeClass: 'w-[74px] sm:w-[82px]',
       delayMs: 0,
       overlapClass: '',
     },
     {
       level: 'gold',
-      restingTransform: 'translateX(0px) translateY(-3px) rotate(0deg) scale(1)',
-      enterTransform: 'translateX(64px) translateY(-3px) rotate(5deg) scale(0.95)',
-      zClass: 'z-20',
+      baseX: 0,
+      baseY: -3,
+      baseRot: 0,
+      depth: 1.15,
+      zBase: 20,
       sizeClass: 'w-[80px] sm:w-[88px]',
       delayMs: 85,
       overlapClass: '-ml-5 sm:-ml-6',
     },
     {
       level: 'platinum',
-      restingTransform: 'translateX(0px) translateY(6px) rotate(9deg) scale(1)',
-      enterTransform: 'translateX(72px) translateY(6px) rotate(14deg) scale(0.95)',
-      zClass: 'z-30',
+      baseX: 0,
+      baseY: 6,
+      baseRot: 9,
+      depth: 0.9,
+      zBase: 30,
       sizeClass: 'w-[74px] sm:w-[82px]',
       delayMs: 170,
       overlapClass: '-ml-5 sm:-ml-6',
@@ -325,28 +354,68 @@ function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
 
   return (
     <div
+      onPointerMove={handlePointerMove}
+      onPointerLeave={resetPointer}
       className="relative flex items-center justify-center pt-2 pb-4 px-6 select-none"
+      style={{ perspective: 900 }}
       aria-label="Cartes IZEM MOTORS Silver, Gold et Platinum"
     >
       <div className="flex items-center justify-center">
-        {cards.map((c) => (
-          <div
-            key={c.level}
-            className={`relative ${c.zClass} ${c.sizeClass} ${c.overlapClass} shrink-0`}
-            style={{
-              opacity: entered ? 1 : 0,
-              transform: entered ? c.restingTransform : c.enterTransform,
-              transition: reducedMotion
-                ? 'none'
-                : 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease-out',
-              transitionDelay: entered && !reducedMotion ? `${c.delayMs}ms` : '0ms',
-              willChange: 'transform, opacity',
-              filter: 'drop-shadow(0 12px 18px rgba(15, 23, 42, 0.22))',
-            }}
-          >
-            <PrivilegeCard level={c.level} variant="medium" />
-          </div>
-        ))}
+        {cards.map((c) => {
+          const isHovered = hoveredLevel === c.level
+          const rx = fanPointer.active ? -fanPointer.ny * 9 * c.depth : 0
+          const ry = fanPointer.active ? fanPointer.nx * 11 * c.depth : 0
+          const spreadX =
+            fanPointer.active && c.level === 'silver'
+              ? -4
+              : fanPointer.active && c.level === 'platinum'
+                ? 4
+                : 0
+          const liftY = isHovered ? -6 : 0
+          const scale = isHovered ? 1.06 : 1
+
+          const restingTransform = `translate3d(${c.baseX + spreadX}px, ${c.baseY + liftY}px, 0) rotateX(${rx}deg) rotateY(${ry}deg) rotate(${
+            c.baseRot + (fanPointer.active ? fanPointer.nx * 2 : 0)
+          }deg) scale(${scale})`
+          const enterTransform = `translate3d(62px, ${c.baseY}px, 0) rotate(${c.baseRot + 6}deg) scale(0.95)`
+
+          return (
+            <div
+              key={c.level}
+              onPointerEnter={(e) => {
+                if (!reducedMotion && e.pointerType !== 'touch') {
+                  setHoveredLevel(c.level)
+                }
+              }}
+              className={`relative ${c.sizeClass} ${c.overlapClass} shrink-0`}
+              style={{
+                zIndex: isHovered ? 40 : c.zBase,
+                opacity: entered ? 1 : 0,
+                transform: entered ? restingTransform : enterTransform,
+                transition: reducedMotion
+                  ? 'none'
+                  : fanPointer.active
+                    ? 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease-out'
+                    : 'transform 560ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease-out',
+                transitionDelay:
+                  !fanPointer.active && entered && !reducedMotion
+                    ? `${c.delayMs}ms`
+                    : '0ms',
+                willChange: 'transform, opacity',
+                filter: isHovered
+                  ? 'drop-shadow(0 16px 24px rgba(15, 23, 42, 0.32))'
+                  : 'drop-shadow(0 12px 18px rgba(15, 23, 42, 0.22))',
+              }}
+            >
+              <PrivilegeCard
+                level={c.level}
+                variant="medium"
+                sheenX={fanPointer.sx}
+                sheenY={fanPointer.sy}
+              />
+            </div>
+          )
+        })}
       </div>
     </div>
   )

@@ -235,11 +235,11 @@ export default function AdminPrivilegeActivityPage() {
             0 4px 16px -2px rgba(15, 23, 42, 0.04);
         }
         .rev-row {
-          transition: filter 0.14s ease, opacity 0.14s ease;
-          border-bottom: 1px solid rgba(226, 232, 240, 0.72);
+          transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
         }
-        .rev-row:last-child { border-bottom: none; }
-        .rev-row:hover { filter: brightness(0.985); }
+        .rev-row:hover {
+          filter: brightness(0.985);
+        }
         .adm-tab-bar {
           display: inline-flex;
           background: #E8EAED;
@@ -448,29 +448,30 @@ export default function AdminPrivilegeActivityPage() {
             </div>
           ) : (
             <>
-              {/* Desktop Table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+              {/* Desktop Table with crisp white breathing space between tinted rows */}
+              <div className="hidden md:block overflow-x-auto px-3 pb-3 pt-1">
+                <table className="w-full text-left border-separate border-spacing-y-2">
                   <thead>
-                    <tr className="bg-slate-50/90 border-b border-slate-100 text-[10.5px] font-bold uppercase tracking-[0.07em] text-slate-400">
-                      <th className="py-3 px-4 w-14">Carte</th>
-                      <th className="py-3 px-4">Membre</th>
-                      <th className="py-3 px-4">Action</th>
-                      <th className="py-3 px-4">Solde</th>
-                      <th className="py-3 px-4">Détail complet</th>
-                      <th className="py-3 px-4">Admin</th>
-                      <th className="py-3 px-4 text-right">Date</th>
+                    <tr className="text-[10.5px] font-bold uppercase tracking-[0.07em] text-slate-400">
+                      <th className="py-2.5 pl-4 pr-3 w-14">Carte</th>
+                      <th className="py-2.5 px-4">Membre</th>
+                      <th className="py-2.5 px-4">Action</th>
+                      <th className="py-2.5 px-4">Solde</th>
+                      <th className="py-2.5 px-4">Détail complet</th>
+                      <th className="py-2.5 px-4">Admin</th>
+                      <th className="py-2.5 px-4 text-right">Date</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filtered.map((entry) => {
                       const meta = ACTION_META[entry.actionType] || ACTION_META.client_updated
                       const { date, time } = formatDateTimeFr(entry.createdAt)
+                      const def = PRIVILEGE_LEVELS[entry.level]
                       const isLevelEvent =
                         entry.actionType === 'level_upgraded_auto' ||
                         entry.actionType === 'level_changed_manual'
                       const actionTextColor = isLevelEvent
-                        ? PRIVILEGE_LEVELS[entry.level].colors.accentText
+                        ? def.colors.badgeText
                         : entry.pointsDelta !== null && entry.pointsDelta > 0
                         ? '#0B7584'
                         : entry.pointsDelta !== null && entry.pointsDelta < 0
@@ -486,11 +487,13 @@ export default function AdminPrivilegeActivityPage() {
                           }}
                           className={`rev-row ${entry.clientId ? 'cursor-pointer' : ''}`}
                           style={{
-                            backgroundImage:
-                              PRIVILEGE_LEVELS[entry.level].colors.rowWashGradient,
+                            backgroundColor: '#FFFFFF',
+                            backgroundImage: def.colors.rowWashGradient,
+                            boxShadow:
+                              'inset 0 1px 0 rgba(255,255,255,0.95), 0 1px 3px rgba(15,23,42,0.04)',
                           }}
                         >
-                          <td className="py-3.5 pl-5 pr-3">
+                          <td className="py-3.5 pl-4 pr-3 rounded-l-2xl border-y border-l border-slate-200/70">
                             <MetallicLionEmblem
                               level={entry.level}
                               width={38}
@@ -498,7 +501,7 @@ export default function AdminPrivilegeActivityPage() {
                               surface="light"
                             />
                           </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          <td className="py-3.5 px-4 whitespace-nowrap border-y border-slate-200/70">
                             <div className="text-[13px] font-bold text-slate-900 flex items-center gap-1">
                               <span>{entry.clientName}</span>
                               {entry.clientId && (
@@ -509,15 +512,28 @@ export default function AdminPrivilegeActivityPage() {
                               {entry.memberNumber}
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span
-                              className="text-[12.5px] font-bold tnum"
-                              style={{ color: actionTextColor }}
-                            >
-                              {entry.summary}
-                            </span>
+                          <td className="py-3.5 px-4 whitespace-nowrap border-y border-slate-200/70">
+                            {isLevelEvent ? (
+                              <span
+                                className="relative inline-flex items-center px-2.5 py-1 rounded-lg text-[12.5px] font-extrabold tnum"
+                                style={{
+                                  color: def.colors.badgeText,
+                                  background: `linear-gradient(180deg, ${def.colors.haloRgba} 0%, rgba(255,255,255,0.72) 100%)`,
+                                  boxShadow: `inset 0 2.5px 0 ${def.colors.donutHex}, 0 -2px 10px -1px ${def.colors.haloRgba}`,
+                                }}
+                              >
+                                {entry.summary}
+                              </span>
+                            ) : (
+                              <span
+                                className="text-[12.5px] font-bold tnum"
+                                style={{ color: actionTextColor }}
+                              >
+                                {entry.summary}
+                              </span>
+                            )}
                           </td>
-                          <td className="py-3 px-4 whitespace-nowrap tnum">
+                          <td className="py-3.5 px-4 whitespace-nowrap tnum border-y border-slate-200/70">
                             {entry.oldBalance !== null && entry.newBalance !== null ? (
                               <span className="text-[12.5px] font-semibold text-slate-700">
                                 {entry.oldBalance}{' '}
@@ -528,17 +544,17 @@ export default function AdminPrivilegeActivityPage() {
                               <span className="text-xs text-slate-300">—</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 max-w-md">
+                          <td className="py-3.5 px-4 max-w-md border-y border-slate-200/70">
                             <p className="text-[12.5px] text-slate-600 leading-snug line-clamp-2 m-0">
                               {entry.detail}
                             </p>
                           </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <span className="text-[11.5px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                          <td className="py-3.5 px-4 whitespace-nowrap border-y border-slate-200/70">
+                            <span className="text-[11.5px] font-medium text-slate-500 bg-white/80 border border-slate-200/70 px-2 py-0.5 rounded-md">
                               @{entry.adminUsername}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap tnum">
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap tnum rounded-r-2xl border-y border-r border-slate-200/70">
                             <div className="text-[12px] font-medium text-slate-700">{date}</div>
                             <div className="text-[10.5px] text-slate-400">{time}</div>
                           </td>
@@ -549,16 +565,17 @@ export default function AdminPrivilegeActivityPage() {
                 </table>
               </div>
 
-              {/* Mobile Stacked Cards */}
-              <div className="md:hidden divide-y divide-slate-100">
+              {/* Mobile Stacked Cards with clean white separation */}
+              <div className="md:hidden p-3 space-y-2.5 bg-white">
                 {filtered.map((entry) => {
                   const meta = ACTION_META[entry.actionType] || ACTION_META.client_updated
                   const { date, time } = formatDateTimeFr(entry.createdAt)
+                  const def = PRIVILEGE_LEVELS[entry.level]
                   const isLevelEvent =
                     entry.actionType === 'level_upgraded_auto' ||
                     entry.actionType === 'level_changed_manual'
                   const actionTextColor = isLevelEvent
-                    ? PRIVILEGE_LEVELS[entry.level].colors.accentText
+                    ? def.colors.badgeText
                     : entry.pointsDelta !== null && entry.pointsDelta > 0
                     ? '#0B7584'
                     : entry.pointsDelta !== null && entry.pointsDelta < 0
@@ -572,10 +589,12 @@ export default function AdminPrivilegeActivityPage() {
                           router.push(`/admin/clients-fideles?client=${entry.clientId}`)
                         }
                       }}
-                      className="p-4 flex items-start gap-3 active:opacity-80 cursor-pointer transition-opacity"
+                      className="p-3.5 rounded-2xl border border-slate-200/75 flex items-start gap-3 active:opacity-80 cursor-pointer transition-opacity"
                       style={{
-                        backgroundImage:
-                          PRIVILEGE_LEVELS[entry.level].colors.rowWashGradient,
+                        backgroundColor: '#FFFFFF',
+                        backgroundImage: def.colors.rowWashGradient,
+                        boxShadow:
+                          'inset 0 1px 0 rgba(255,255,255,0.95), 0 1px 3px rgba(15,23,42,0.04)',
                       }}
                     >
                       <MetallicLionEmblem
@@ -590,12 +609,25 @@ export default function AdminPrivilegeActivityPage() {
                           <p className="text-[13.5px] font-bold text-slate-900 truncate m-0">
                             {entry.clientName}
                           </p>
-                          <span
-                            className="text-[12px] font-bold shrink-0 tnum"
-                            style={{ color: actionTextColor }}
-                          >
-                            {entry.summary}
-                          </span>
+                          {isLevelEvent ? (
+                            <span
+                              className="relative inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-extrabold shrink-0 tnum"
+                              style={{
+                                color: def.colors.badgeText,
+                                background: `linear-gradient(180deg, ${def.colors.haloRgba} 0%, rgba(255,255,255,0.72) 100%)`,
+                                boxShadow: `inset 0 2px 0 ${def.colors.donutHex}, 0 -2px 8px -1px ${def.colors.haloRgba}`,
+                              }}
+                            >
+                              {entry.summary}
+                            </span>
+                          ) : (
+                            <span
+                              className="text-[12px] font-bold shrink-0 tnum"
+                              style={{ color: actionTextColor }}
+                            >
+                              {entry.summary}
+                            </span>
+                          )}
                         </div>
                         <p className="text-[12px] text-slate-600 mt-1 leading-snug m-0">
                           {entry.detail}

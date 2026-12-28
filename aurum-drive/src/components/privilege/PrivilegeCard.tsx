@@ -142,8 +142,8 @@ export function PrivilegeCard({
           style={{
             position: 'absolute',
             inset: 0,
-            background: `radial-gradient(circle at 30% 20%, ${def.colors.haloRgba} 0%, transparent 65%)`,
-            opacity: 0.35,
+            background:
+              'linear-gradient(128deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 38%, rgba(255,255,255,0) 65%)',
             pointerEvents: 'none',
           }}
         />
@@ -155,6 +155,9 @@ export function PrivilegeCard({
   const isMedium = variant === 'medium'
   const emblemW = isMedium ? '68%' : '72%'
   const emblemH = isMedium ? 58 : 92
+  // Convert pointer position (sheenX/Y 0..100) into a clean diagonal specular sweep offset (-45%..+45%)
+  const sheenOffset = (sheenX - 50) * 0.85 + (sheenY - 50) * 0.35
+  const sheenAngle = 118 + (sheenX - 50) * 0.24
 
   return (
     <div
@@ -162,7 +165,7 @@ export function PrivilegeCard({
       style={{
         aspectRatio: '1.08 / 1',
         borderRadius: isMedium ? 16 : 22,
-        background: 'linear-gradient(148deg, #25282E 0%, #16181D 44%, #0B0C0F 100%)',
+        background: 'linear-gradient(148deg, #25282E 0%, #16181D 48%, #0B0C0F 100%)',
         boxShadow: `
           0 0 0 1px rgba(255, 255, 255, 0.11) inset,
           0 1px 0 0 rgba(255, 255, 255, 0.22) inset,
@@ -173,14 +176,26 @@ export function PrivilegeCard({
         ...style,
       }}
     >
-      {/* Ambient brushed metal surface glow */}
+      {/* Subtle diagonal anodized sheen band (zero circular dot) */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: '-25%',
+          background: `linear-gradient(${sheenAngle}deg, rgba(255,255,255,0) 32%, rgba(255,255,255,0.06) 46%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0.05) 54%, rgba(255,255,255,0) 68%)`,
+          transform: `translate3d(${sheenOffset}%, 0, 0)`,
+          transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Soft ambient tier tint along the upper bevel only */}
       <div
         aria-hidden="true"
         style={{
           position: 'absolute',
           inset: 0,
-          background: `radial-gradient(circle at ${sheenX}% ${sheenY}%, rgba(255, 255, 255, 0.08) 0%, ${def.colors.haloRgba} 20%, transparent 65%)`,
-          opacity: 0.62,
+          background: `linear-gradient(165deg, rgba(255,255,255,0.07) 0%, transparent 45%, rgba(0,0,0,0.28) 100%)`,
           pointerEvents: 'none',
         }}
       />

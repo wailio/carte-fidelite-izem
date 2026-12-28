@@ -141,22 +141,44 @@ function TierBannerCard({
   onSelect,
 }: TierBannerProps) {
   const def = PRIVILEGE_LEVELS[level]
-  const [sheen, setSheen] = useState({ x: 48, y: 26 })
-  const [tiltDeg, setTiltDeg] = useState(-13)
+  const [motion, setMotion] = useState({
+    hovering: false,
+    rx: 0,
+    ry: 0,
+    rz: -13,
+    sx: 50,
+    sy: 50,
+  })
 
   const handleMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!canHover) return
     const rect = e.currentTarget.getBoundingClientRect()
     const px = ((e.clientX - rect.left) / rect.width) * 100
     const py = ((e.clientY - rect.top) / rect.height) * 100
-    setSheen({ x: Math.round(px), y: Math.round(py) })
-    setTiltDeg(-13 + ((px - 50) / 50) * 3)
+    const nx = (px - 50) / 50
+    const ny = (py - 50) / 50
+    setMotion({
+      hovering: true,
+      rx: Math.max(-8, Math.min(8, -ny * 8)),
+      ry: Math.max(-10, Math.min(10, nx * 10)),
+      rz: -13 + nx * 2.5,
+      sx: Math.round(px),
+      sy: Math.round(py),
+    })
   }
 
   const handleMouseLeave = () => {
-    setSheen({ x: 48, y: 26 })
-    setTiltDeg(-13)
+    setMotion({
+      hovering: false,
+      rx: 0,
+      ry: 0,
+      rz: -13,
+      sx: 50,
+      sy: 50,
+    })
   }
+
+  const sweepTranslateX = (motion.sx - 50) * 0.7
 
   return (
     <button
@@ -174,7 +196,7 @@ function TierBannerCard({
         minHeight: 132,
       }}
     >
-      {/* Faceted diagonal light curves inspired by the tactile reference banner */}
+      {/* Faceted diagonal light curves */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -top-10 -left-8 w-[64%] h-[155%] rounded-[48%]"
@@ -192,24 +214,46 @@ function TierBannerCard({
           transform: 'rotate(12deg)',
         }}
       />
+
+      {/* Crisp Diagonal Specular Light Ribbon (replaces the circular glow dot) */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-out"
+        className="pointer-events-none absolute inset-y-0 -inset-x-1/4"
         style={{
-          background: `radial-gradient(240px circle at ${sheen.x}% ${sheen.y}%, rgba(255,255,255,0.34), transparent 70%)`,
+          opacity: motion.hovering ? 1 : 0,
+          background:
+            'linear-gradient(114deg, rgba(255,255,255,0) 34%, rgba(255,255,255,0.28) 49%, rgba(255,255,255,0.08) 54%, rgba(255,255,255,0) 66%)',
+          transform: `translate3d(${sweepTranslateX}%, 0, 0)`,
+          transition:
+            'opacity 240ms ease-out, transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       />
 
       <div className="relative z-10 flex items-center gap-3 sm:gap-4 px-3.5 sm:px-4 py-3.5 h-full">
-        {/* Left Tilted Metallic Emblem Card */}
-        <div className="w-[74px] sm:w-[82px] xl:w-[88px] shrink-0 py-0.5 pl-0.5 transition-transform duration-300 ease-out group-hover:scale-[1.03]">
-          <PrivilegeCard
-            level={level}
-            variant="medium"
-            tilt={tiltDeg}
-            sheenX={sheen.x}
-            sheenY={sheen.y}
-          />
+        {/* Left Physical 3D Tilting Metallic Emblem Card */}
+        <div
+          className="w-[74px] sm:w-[82px] xl:w-[88px] shrink-0 py-0.5 pl-0.5"
+          style={{ perspective: 720 }}
+        >
+          <div
+            style={{
+              transform: `rotateX(${motion.rx}deg) rotateY(${motion.ry}deg) rotate(${motion.rz}deg) scale(${
+                motion.hovering ? 1.04 : 1
+              })`,
+              transition: motion.hovering
+                ? 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)'
+                : 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+              willChange: 'transform',
+            }}
+          >
+            <PrivilegeCard
+              level={level}
+              variant="medium"
+              tilt={0}
+              sheenX={motion.sx}
+              sheenY={motion.sy}
+            />
+          </div>
         </div>
 
         {/* Right Title + Highlights */}
