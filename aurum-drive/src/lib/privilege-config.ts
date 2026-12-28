@@ -66,6 +66,7 @@ export const PRIVILEGE_GOOGLE_REVIEWS = {
   rating: '4,9',
   ratingNumeric: 4.9,
   verifiedCount: 89,
+  reviewUrl: 'https://g.page/r/CW-bKP327GKPEBM/review',
 }
 
 export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
@@ -254,7 +255,7 @@ export function getLevelProgress(level: PrivilegeLevel, pointsBalance: number): 
       progressPercent: 100,
       nearUpgrade: false,
       readyForNext: false,
-      headlineStatus: 'Niveau maximum',
+      headlineStatus: 'Niveau maximum · Cumul illimité',
     }
   }
 

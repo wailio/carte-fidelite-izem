@@ -39,6 +39,18 @@ const ACTION_META: Record<
     text: '#475569',
     border: '#E2E8F0',
   },
+  client_account_updated: {
+    label: 'Compte client',
+    bg: '#F0F9FF',
+    text: '#0369A1',
+    border: '#BAE6FD',
+  },
+  google_review: {
+    label: 'Avis Google',
+    bg: '#FEF3C7',
+    text: '#92400E',
+    border: '#FDE68A',
+  },
   rental_added: {
     label: 'Location ajoutée',
     bg: '#EFF6FF',
@@ -174,9 +186,14 @@ export default function AdminPrivilegeActivityPage() {
       }
       if (
         category === 'comptes' &&
-        !['client_created', 'client_updated', 'password_reset', 'client_deleted'].includes(
-          entry.actionType
-        )
+        ![
+          'client_created',
+          'client_updated',
+          'client_account_updated',
+          'google_review',
+          'password_reset',
+          'client_deleted',
+        ].includes(entry.actionType)
       ) {
         return false
       }

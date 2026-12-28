@@ -7,8 +7,17 @@ import {
   resolveLevelAfterPointsChange,
   thresholdLevelForPoints,
 } from './privilege-config'
-import { hashPrivilegePassword } from './privilege-auth'
+import {
+  hashPrivilegePassword,
+  verifyPrivilegePassword,
+} from './privilege-auth'
 import { getSupabaseConfig, supabaseHeaders } from './supabase-config'
+
+export type GoogleReviewStatus =
+  | 'none'
+  | 'clicked'
+  | 'declared_published'
+  | 'private_feedback'
 
 export interface PrivilegeClientRecord {
   id: string
@@ -23,6 +32,10 @@ export interface PrivilegeClientRecord {
   manualLevel: boolean
   pastRentals: number
   pastSpending: number
+  googleReviewStatus?: GoogleReviewStatus
+  googleReviewRating?: number | null
+  googleReviewComment?: string | null
+  googleReviewUpdatedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -53,6 +66,8 @@ export interface PrivilegePointsEntryRecord {
 export type ActivityActionType =
   | 'client_created'
   | 'client_updated'
+  | 'client_account_updated'
+  | 'google_review'
   | 'rental_added'
   | 'points_adjusted'
   | 'points_edited'
@@ -110,6 +125,10 @@ export interface AdminClientSummary {
   pointsToNext: number
   progressPercent: number
   nearUpgrade: boolean
+  googleReviewStatus: GoogleReviewStatus
+  googleReviewRating: number | null
+  googleReviewComment: string | null
+  googleReviewUpdatedAt: string | null
   createdAt: string
   updatedAt: string
 }
@@ -131,21 +150,27 @@ export interface ClientSafeRentalView {
 
 export interface ClientSafeProfile {
   id: string
-  memberNumber: string
   firstName: string
   lastName: string
   fullName: string
   initials: string
+  phone: string
+  username: string
   level: PrivilegeLevel
   lastSeenLevel: PrivilegeLevel
   levelUpPending: boolean
   levelUpFrom: PrivilegeLevel | null
   pointsBalance: number
+  rentalsCount: number
   nextLevel: PrivilegeLevel | null
   nextThreshold: number | null
   pointsToNext: number
   progressPercent: number
   headlineStatus: string
+  googleReviewStatus: GoogleReviewStatus
+  googleReviewRating: number | null
+  googleReviewComment: string | null
+  googleReviewUpdatedAt: string | null
   rentals: ClientSafeRentalView[]
 }
 
@@ -784,6 +809,20 @@ function mapClientFromRow(r: any): PrivilegeClientRecord {
     manualLevel: Boolean(r.manual_level),
     pastRentals: Number(r.past_rentals) || 0,
     pastSpending: Number(r.past_spending) || 0,
+    googleReviewStatus:
+      r.google_review_status === 'clicked' ||
+      r.google_review_status === 'declared_published' ||
+      r.google_review_status === 'private_feedback'
+        ? r.google_review_status
+        : 'none',
+    googleReviewRating:
+      r.google_review_rating !== null && r.google_review_rating !== undefined
+        ? Number(r.google_review_rating)
+        : null,
+    googleReviewComment: r.google_review_comment ? String(r.google_review_comment) : null,
+    googleReviewUpdatedAt: r.google_review_updated_at
+      ? String(r.google_review_updated_at)
+      : null,
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at || r.created_at),
   }
@@ -908,6 +947,10 @@ function computeClientSummary(
     pointsToNext: progress.pointsToNext,
     progressPercent: progress.progressPercent,
     nearUpgrade: progress.nearUpgrade,
+    googleReviewStatus: client.googleReviewStatus || 'none',
+    googleReviewRating: client.googleReviewRating ?? null,
+    googleReviewComment: client.googleReviewComment ?? null,
+    googleReviewUpdatedAt: client.googleReviewUpdatedAt ?? null,
     createdAt: client.createdAt,
     updatedAt: client.updatedAt,
   }
@@ -2200,21 +2243,27 @@ export async function getClientSafeProfile(clientId: string): Promise<ClientSafe
 
   return {
     id: client.id,
-    memberNumber: client.memberNumber,
     firstName: client.firstName,
     lastName: client.lastName,
     fullName: `${client.firstName} ${client.lastName}`.trim(),
     initials,
+    phone: client.phone,
+    username: client.username,
     level: client.level,
     lastSeenLevel: client.lastSeenLevel,
     levelUpPending,
     levelUpFrom: levelUpPending ? client.lastSeenLevel : null,
     pointsBalance,
+    rentalsCount: client.pastRentals + safeRentals.length,
     nextLevel: progress.nextLevel,
     nextThreshold: progress.nextThreshold,
     pointsToNext: progress.pointsToNext,
     progressPercent: progress.progressPercent,
     headlineStatus: progress.headlineStatus,
+    googleReviewStatus: client.googleReviewStatus || 'none',
+    googleReviewRating: client.googleReviewRating ?? null,
+    googleReviewComment: client.googleReviewComment ?? null,
+    googleReviewUpdatedAt: client.googleReviewUpdatedAt ?? null,
     rentals: safeRentals,
   }
 }
@@ -2237,5 +2286,219 @@ export async function acknowledgeClientLevelSeen(clientId: string): Promise<void
       db.clients[idx] = { ...client, lastSeenLevel: client.level }
       await writeLocalDatabase(db)
     }
+  })
+}
+
+export async function updateClientSelfAccount(
+  clientId: string,
+  input: {
+    username?: string
+    currentPassword?: string
+    newPassword?: string
+  }
+): Promise<{ profile: ClientSafeProfile; username: string }> {
+  return runExclusive(async () => {
+    const db = await loadAllData()
+    const idx = db.clients.findIndex((c) => c.id === clientId)
+    if (idx === -1) throw new Error('Compte introuvable.')
+
+    const target = db.clients[idx]
+    const wantsUsername = input.username !== undefined && input.username.trim().toLowerCase() !== target.username
+    const wantsPassword = Boolean(input.newPassword && input.newPassword.length > 0)
+
+    if (!wantsUsername && !wantsPassword) {
+      throw new Error('Aucune modification détectée.')
+    }
+
+    let nextUsername = target.username
+    if (wantsUsername) {
+      const clean = input.username!.trim().toLowerCase()
+      if (!/^[a-z0-9._-]{3,32}$/.test(clean)) {
+        throw new Error(
+          "L'identifiant doit contenir 3 à 32 caractères (lettres, chiffres, point, tiret)."
+        )
+      }
+      if (db.clients.some((c) => c.id !== clientId && c.username.toLowerCase() === clean)) {
+        throw new Error(`L'identifiant « ${clean} » est déjà utilisé.`)
+      }
+      nextUsername = clean
+    }
+
+    let nextPasswordHash = target.passwordHash
+    if (wantsPassword) {
+      if (!input.currentPassword) {
+        throw new Error('Saisissez votre mot de passe actuel pour le modifier.')
+      }
+      const validCurrent = await verifyPrivilegePassword(
+        input.currentPassword,
+        target.passwordHash
+      )
+      if (!validCurrent) {
+        throw new Error('Le mot de passe actuel est incorrect.')
+      }
+      if (input.newPassword!.length < 6) {
+        throw new Error('Le nouveau mot de passe doit contenir au moins 6 caractères.')
+      }
+      nextPasswordHash = await hashPrivilegePassword(input.newPassword!)
+    }
+
+    const nowIso = new Date().toISOString()
+    const summaryParts: string[] = []
+    const detailParts: string[] = []
+    if (wantsUsername) {
+      summaryParts.push('Identifiant modifié')
+      detailParts.push(`@${target.username} → @${nextUsername}`)
+    }
+    if (wantsPassword) {
+      summaryParts.push('Mot de passe modifié')
+      detailParts.push('Mot de passe mis à jour depuis l’espace client')
+    }
+
+    const updated: PrivilegeClientRecord = {
+      ...target,
+      username: nextUsername,
+      passwordHash: nextPasswordHash,
+      updatedAt: nowIso,
+    }
+
+    const activity: PrivilegeActivityRecord = {
+      id: generateId('act'),
+      clientId: updated.id,
+      clientName: `${updated.firstName} ${updated.lastName}`.trim(),
+      memberNumber: updated.memberNumber,
+      level: updated.level,
+      actionType: 'client_account_updated',
+      summary: summaryParts.join(' · '),
+      detail: `${detailParts.join(' · ')} (${updated.memberNumber})`,
+      pointsDelta: null,
+      oldBalance: null,
+      newBalance: null,
+      adminUsername: 'Client',
+      createdAt: nowIso,
+    }
+
+    if (hasLiveSupabase()) {
+      await supabaseFetchJson(`privilege_clients?id=eq.${encodeURIComponent(clientId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          username: updated.username,
+          password_hash: updated.passwordHash,
+          updated_at: nowIso,
+        }),
+      })
+      await supabaseFetchJson('privilege_activity_log', {
+        method: 'POST',
+        body: JSON.stringify({
+          client_id: activity.clientId,
+          client_name: activity.clientName,
+          member_number: activity.memberNumber,
+          level: activity.level,
+          action_type: activity.actionType,
+          summary: activity.summary,
+          detail: activity.detail,
+          admin_username: activity.adminUsername,
+          created_at: nowIso,
+        }),
+      })
+    } else {
+      db.clients[idx] = updated
+      db.activityLog.unshift(activity)
+      await writeLocalDatabase(db)
+    }
+
+    const profile = await getClientSafeProfile(clientId)
+    if (!profile) throw new Error('Profil introuvable.')
+    return { profile, username: nextUsername }
+  })
+}
+
+export async function recordClientGoogleReview(
+  clientId: string,
+  input: {
+    status: Exclude<GoogleReviewStatus, 'none'>
+    rating: number
+    comment?: string
+  }
+): Promise<ClientSafeProfile> {
+  return runExclusive(async () => {
+    const db = await loadAllData()
+    const idx = db.clients.findIndex((c) => c.id === clientId)
+    if (idx === -1) throw new Error('Compte introuvable.')
+
+    const target = db.clients[idx]
+    const safeRating = Math.max(1, Math.min(5, Math.round(Number(input.rating) || 5)))
+    const safeComment = String(input.comment || '').trim().slice(0, 1000)
+    const nowIso = new Date().toISOString()
+
+    const updated: PrivilegeClientRecord = {
+      ...target,
+      googleReviewStatus: input.status,
+      googleReviewRating: safeRating,
+      googleReviewComment: safeComment || target.googleReviewComment || null,
+      googleReviewUpdatedAt: nowIso,
+      updatedAt: nowIso,
+    }
+
+    const summary =
+      input.status === 'declared_published'
+        ? `Avis Google déclaré publié (${safeRating}★)`
+        : input.status === 'clicked'
+          ? `Lien Avis Google ouvert (${safeRating}★)`
+          : `Retour client envoyé (${safeRating}★)`
+
+    const detail = safeComment
+      ? `« ${safeComment.slice(0, 140)}${safeComment.length > 140 ? '…' : ''} » (${target.memberNumber})`
+      : `Note ${safeRating}/5 sans commentaire (${target.memberNumber})`
+
+    const activity: PrivilegeActivityRecord = {
+      id: generateId('act'),
+      clientId: updated.id,
+      clientName: `${updated.firstName} ${updated.lastName}`.trim(),
+      memberNumber: updated.memberNumber,
+      level: updated.level,
+      actionType: 'google_review',
+      summary,
+      detail,
+      pointsDelta: null,
+      oldBalance: null,
+      newBalance: null,
+      adminUsername: 'Client',
+      createdAt: nowIso,
+    }
+
+    if (hasLiveSupabase()) {
+      await supabaseFetchJson(`privilege_clients?id=eq.${encodeURIComponent(clientId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          google_review_status: updated.googleReviewStatus,
+          google_review_rating: updated.googleReviewRating,
+          google_review_comment: updated.googleReviewComment,
+          google_review_updated_at: nowIso,
+          updated_at: nowIso,
+        }),
+      })
+      await supabaseFetchJson('privilege_activity_log', {
+        method: 'POST',
+        body: JSON.stringify({
+          client_id: activity.clientId,
+          client_name: activity.clientName,
+          member_number: activity.memberNumber,
+          level: activity.level,
+          action_type: activity.actionType,
+          summary: activity.summary,
+          detail: activity.detail,
+          admin_username: activity.adminUsername,
+          created_at: nowIso,
+        }),
+      })
+    } else {
+      db.clients[idx] = updated
+      db.activityLog.unshift(activity)
+      await writeLocalDatabase(db)
+    }
+
+    const profile = await getClientSafeProfile(clientId)
+    if (!profile) throw new Error('Profil introuvable.')
+    return profile
   })
 }

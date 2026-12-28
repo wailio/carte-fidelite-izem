@@ -20,6 +20,7 @@ import {
   Loader2,
   Calendar,
   Pencil,
+  Star,
 } from 'lucide-react'
 import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import {
@@ -656,6 +657,59 @@ export function ClientDetailDrawer({
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Google Review Intent / Status Card */}
+              <div className="bg-white rounded-2xl border border-black/[0.06] px-4 py-3 shadow-2xs flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[12.5px] font-bold text-slate-900">
+                        Avis Google
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${
+                          detail.googleReviewStatus === 'declared_published'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : detail.googleReviewStatus === 'clicked'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : detail.googleReviewStatus === 'private_feedback'
+                                ? 'bg-slate-100 text-slate-700 border-slate-200'
+                                : 'bg-slate-50 text-slate-400 border-slate-200/70'
+                        }`}
+                      >
+                        {detail.googleReviewStatus === 'declared_published'
+                          ? 'Déclaré publié par le client'
+                          : detail.googleReviewStatus === 'clicked'
+                            ? 'Lien Google ouvert'
+                            : detail.googleReviewStatus === 'private_feedback'
+                              ? 'Retour privé agence'
+                              : 'Pas encore laissé'}
+                      </span>
+                      {detail.googleReviewRating ? (
+                        <span className="text-[11px] font-bold text-amber-700 tnum">
+                          {detail.googleReviewRating}/5★
+                        </span>
+                      ) : null}
+                    </div>
+                    {detail.googleReviewComment && (
+                      <p className="text-[11.5px] text-slate-600 mt-1 break-words">
+                        « {detail.googleReviewComment} »
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {detail.googleReviewUpdatedAt && (
+                  <span className="text-[10.5px] text-slate-400 shrink-0 tnum">
+                    {new Date(detail.googleReviewUpdatedAt).toLocaleDateString('fr-FR', {
+                      day: '2-digit',
+                      month: 'short',
+                    })}
+                  </span>
+                )}
               </div>
 
               {/* Action Tabs */}

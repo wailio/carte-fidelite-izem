@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
 import {
   Award,
@@ -10,6 +11,8 @@ import {
   Check,
   ChevronRight,
   Coffee,
+  Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   Fuel,
@@ -20,6 +23,7 @@ import {
   Pencil,
   Phone,
   Plane,
+  ShieldCheck,
   Sparkles,
   SquareParking,
   Star,
@@ -46,21 +50,27 @@ const PrivilegeCardIntro = dynamic(
 const MOCKUP_PROFILES: Record<PrivilegeLevel, ClientSafeProfile> = {
   silver: {
     id: 'demo-silver',
-    memberNumber: 'IZM-005',
     firstName: 'Nassim',
     lastName: 'Kaci',
     fullName: 'Nassim Kaci',
     initials: 'NK',
+    phone: '0551 12 34 56',
+    username: 'nassim.kaci',
     level: 'silver',
     lastSeenLevel: 'silver',
     levelUpPending: false,
     levelUpFrom: null,
     pointsBalance: 120,
+    rentalsCount: 2,
     nextLevel: 'gold',
     nextThreshold: 300,
     pointsToNext: 180,
     progressPercent: 40,
     headlineStatus: 'Plus que 180 points avant Gold',
+    googleReviewStatus: 'none',
+    googleReviewRating: null,
+    googleReviewComment: null,
+    googleReviewUpdatedAt: null,
     rentals: [
       {
         id: 'demo-r1',
@@ -82,21 +92,27 @@ const MOCKUP_PROFILES: Record<PrivilegeLevel, ClientSafeProfile> = {
   },
   gold: {
     id: 'demo-gold',
-    memberNumber: 'IZM-001',
     firstName: 'Karim',
     lastName: 'Benali',
     fullName: 'Karim Benali',
     initials: 'KB',
+    phone: '0550 84 19 20',
+    username: 'karim.benali',
     level: 'gold',
     lastSeenLevel: 'gold',
     levelUpPending: false,
     levelUpFrom: null,
     pointsBalance: 385,
+    rentalsCount: 4,
     nextLevel: 'platinum',
     nextThreshold: 500,
     pointsToNext: 115,
     progressPercent: 77,
     headlineStatus: 'Plus que 115 points avant Platinum',
+    googleReviewStatus: 'clicked',
+    googleReviewRating: 5,
+    googleReviewComment: 'Service impeccable dès l’arrivée à Alger.',
+    googleReviewUpdatedAt: '2026-12-20T14:00:00Z',
     rentals: [
       {
         id: 'demo-r3',
@@ -118,21 +134,27 @@ const MOCKUP_PROFILES: Record<PrivilegeLevel, ClientSafeProfile> = {
   },
   platinum: {
     id: 'demo-platinum',
-    memberNumber: 'IZM-002',
     firstName: 'Amina',
     lastName: 'Dahmani',
     fullName: 'Amina Dahmani',
     initials: 'AD',
+    phone: '0770 31 44 10',
+    username: 'amina.dahmani',
     level: 'platinum',
     lastSeenLevel: 'platinum',
     levelUpPending: false,
     levelUpFrom: null,
     pointsBalance: 620,
+    rentalsCount: 7,
     nextLevel: null,
     nextThreshold: null,
     pointsToNext: 0,
     progressPercent: 100,
-    headlineStatus: 'Niveau maximum',
+    headlineStatus: 'Niveau maximum · Cumul illimité',
+    googleReviewStatus: 'declared_published',
+    googleReviewRating: 5,
+    googleReviewComment: 'Toujours ponctuels à l’aéroport Houari Boumediene.',
+    googleReviewUpdatedAt: '2026-12-18T11:30:00Z',
     rentals: [
       {
         id: 'demo-r5',
@@ -221,14 +243,45 @@ function IosSheetWrapper({
   onClose,
   title,
   contained = false,
+  reducedMotion = false,
   children,
 }: {
   open: boolean
   onClose: () => void
   title: string
   contained?: boolean
+  reducedMotion?: boolean
   children: React.ReactNode
 }) {
+  const [mounted, setMounted] = useState(open)
+  const [shown, setShown] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      if (reducedMotion) {
+        setShown(true)
+        return
+      }
+      let raf2 = 0
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setShown(true))
+      })
+      return () => {
+        cancelAnimationFrame(raf1)
+        cancelAnimationFrame(raf2)
+      }
+    } else {
+      setShown(false)
+      if (reducedMotion) {
+        setMounted(false)
+        return
+      }
+      const timer = setTimeout(() => setMounted(false), 260)
+      return () => clearTimeout(timer)
+    }
+  }, [open, reducedMotion])
+
   useEffect(() => {
     if (!open || contained) return
     const onKey = (e: KeyboardEvent) => {
@@ -238,26 +291,46 @@ function IosSheetWrapper({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, contained, onClose])
 
-  if (!open) return null
+  if (!mounted) return null
 
-  return (
+  const sheetNode = (
     <div
-      className={`${
-        contained ? 'absolute' : 'fixed'
-      } inset-0 z-40 flex items-end justify-center bg-black/45 backdrop-blur-[2px]`}
+      className={
+        contained
+          ? 'fixed top-[12px] bottom-[12px] left-[12px] right-[12px] rounded-[43px] overflow-hidden z-50 flex items-end justify-center'
+          : 'fixed inset-0 z-[9990] flex items-end justify-center'
+      }
+      style={{
+        backgroundColor: shown ? 'rgba(15, 23, 42, 0.36)' : 'rgba(15, 23, 42, 0)',
+        backdropFilter: shown ? 'blur(12px)' : 'blur(0px)',
+        WebkitBackdropFilter: shown ? 'blur(12px)' : 'blur(0px)',
+        transition: reducedMotion
+          ? 'none'
+          : 'background-color 280ms cubic-bezier(0.32, 0.72, 0, 1), backdrop-filter 280ms cubic-bezier(0.32, 0.72, 0, 1)',
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[430px] bg-white rounded-t-[26px] shadow-2xl border-t border-black/[0.06] overflow-hidden max-h-[82%] flex flex-col"
+        className="w-full max-w-[430px] bg-white rounded-t-[28px] shadow-[0_-16px_48px_rgba(15,23,42,0.22)] border-t border-black/[0.06] overflow-hidden max-h-[88dvh] flex flex-col"
+        style={{
+          maxHeight: contained ? '86%' : '88dvh',
+          transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)',
+          transition: reducedMotion
+            ? 'none'
+            : shown
+              ? 'transform 360ms cubic-bezier(0.32, 0.72, 0, 1)'
+              : 'transform 240ms cubic-bezier(0.4, 0, 1, 1)',
+          willChange: 'transform',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="pt-2.5 pb-1 flex justify-center">
+        <div className="pt-2.5 pb-1 flex justify-center shrink-0">
           <span className="w-10 h-1 rounded-full bg-black/15" />
         </div>
-        <div className="px-5 py-2.5 flex items-center justify-between border-b border-black/[0.06]">
+        <div className="px-5 py-2.5 flex items-center justify-between border-b border-black/[0.06] shrink-0">
           <h3 className="text-[16px] font-bold text-[#111827] tracking-tight">
             {title}
           </h3>
@@ -265,15 +338,25 @@ function IosSheetWrapper({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-[#111827] cursor-pointer transition-colors"
+            className="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-[#111827] cursor-pointer active:scale-[0.94] transition-[transform,background-color] duration-150"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 overflow-y-auto">{children}</div>
+        <div
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4 pb-7"
+          style={{ paddingBottom: 'calc(28px + env(safe-area-inset-bottom))' }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   )
+
+  if (!contained && typeof document !== 'undefined') {
+    return createPortal(sheetNode, document.body)
+  }
+  return sheetNode
 }
 
 function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
@@ -655,11 +738,26 @@ export function PrivilegeClientView({
   const [sheetRentals, setSheetRentals] = useState(false)
   const [sheetReview, setSheetReview] = useState(false)
   const [sheetAssistance, setSheetAssistance] = useState(false)
+  const [sheetProfile, setSheetProfile] = useState(false)
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
-  // Review flow state (matching CustomerAppView.tsx)
-  const [selectedStar, setSelectedStar] = useState<number>(0)
+  // Review flow state (copy-to-clipboard + Google Maps + publish confirmation)
+  const [selectedStar, setSelectedStar] = useState<number>(5)
   const [reviewComment, setReviewComment] = useState('')
-  const [reviewSubmitted, setReviewSubmitted] = useState(false)
+  const [reviewStep, setReviewStep] = useState<'compose' | 'confirm' | 'done'>('compose')
+  const [reviewCopied, setReviewCopied] = useState(false)
+  const [reviewSaving, setReviewSaving] = useState(false)
+
+  // Profile self-service account edit state
+  const [editUsername, setEditUsername] = useState('')
+  const [usernameSaving, setUsernameSaving] = useState(false)
+  const [usernameMsg, setUsernameMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassFields, setShowPassFields] = useState(false)
+  const [passwordSaving, setPasswordSaving] = useState(false)
+  const [passwordMsg, setPasswordMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
   const checkSession = useCallback(async () => {
     if (isMockup || externalProfile !== undefined || initialChecked) return
@@ -733,6 +831,8 @@ export function PrivilegeClientView({
   }, [introMode])
 
   const handleLogout = async () => {
+    setShowLogoutConfirm(false)
+    setSheetProfile(false)
     if (isMockup) {
       onMockupScreenChange?.('login')
       return
@@ -748,6 +848,192 @@ export function PrivilegeClientView({
     }
     setIntroMode(null)
     setLiveProfile(null)
+  }
+
+  const openProfileSheet = () => {
+    if (!activeProfile) return
+    setEditUsername(activeProfile.username)
+    setUsernameMsg(null)
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmPassword('')
+    setShowPassFields(false)
+    setPasswordMsg(null)
+    setShowLogoutConfirm(false)
+    setSheetProfile(true)
+  }
+
+  const handleSaveUsername = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!activeProfile) return
+    if (isMockup) {
+      setUsernameMsg({ type: 'ok', text: 'Aperçu démo : identifiant prêt à être modifié.' })
+      return
+    }
+    const clean = editUsername.trim().toLowerCase()
+    if (!/^[a-z0-9._-]{3,32}$/.test(clean)) {
+      setUsernameMsg({
+        type: 'err',
+        text: '3 à 32 caractères autorisés (lettres, chiffres, point, tiret).',
+      })
+      return
+    }
+    if (clean === activeProfile.username) {
+      setUsernameMsg({ type: 'err', text: 'Saisissez un nouvel identifiant.' })
+      return
+    }
+    setUsernameSaving(true)
+    setUsernameMsg(null)
+    try {
+      const res = await fetch('/api/privilege/account', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: clean }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setUsernameMsg({ type: 'err', text: data.error || 'Modification impossible.' })
+        return
+      }
+      if (data.profile) setLiveProfile(data.profile as ClientSafeProfile)
+      setEditUsername(clean)
+      setUsernameMsg({ type: 'ok', text: 'Identifiant mis à jour et synchronisé.' })
+    } catch {
+      setUsernameMsg({ type: 'err', text: 'Erreur réseau. Réessayez.' })
+    } finally {
+      setUsernameSaving(false)
+    }
+  }
+
+  const handleSavePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (isMockup) {
+      setPasswordMsg({ type: 'ok', text: 'Aperçu démo : mot de passe prêt à être modifié.' })
+      return
+    }
+    if (!currentPassword || !newPassword) {
+      setPasswordMsg({ type: 'err', text: 'Remplissez votre mot de passe actuel et le nouveau.' })
+      return
+    }
+    if (newPassword.length < 6) {
+      setPasswordMsg({ type: 'err', text: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' })
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({ type: 'err', text: 'Les deux mots de passe ne correspondent pas.' })
+      return
+    }
+    setPasswordSaving(true)
+    setPasswordMsg(null)
+    try {
+      const res = await fetch('/api/privilege/account', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setPasswordMsg({ type: 'err', text: data.error || 'Modification impossible.' })
+        return
+      }
+      if (data.profile) setLiveProfile(data.profile as ClientSafeProfile)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordMsg({ type: 'ok', text: 'Mot de passe mis à jour avec succès.' })
+    } catch {
+      setPasswordMsg({ type: 'err', text: 'Erreur réseau. Réessayez.' })
+    } finally {
+      setPasswordSaving(false)
+    }
+  }
+
+  const copyReviewText = async (text: string) => {
+    const clean = text.trim()
+    if (!clean || typeof document === 'undefined') return false
+
+    // Try modern Clipboard API first (HTTPS / localhost)
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(clean)
+        setReviewCopied(true)
+        return true
+      } catch {
+        // Fall through to execCommand fallback
+      }
+    }
+
+    // Fallback for HTTP LAN testing (e.g. http://192.168.100.7:3000) & older mobile webviews
+    try {
+      const ta = document.createElement('textarea')
+      ta.value = clean
+      ta.setAttribute('readonly', '')
+      ta.style.position = 'fixed'
+      ta.style.left = '-9999px'
+      ta.style.top = '0'
+      document.body.appendChild(ta)
+      ta.focus()
+      ta.select()
+      const ok = document.execCommand('copy')
+      document.body.removeChild(ta)
+      if (ok) {
+        setReviewCopied(true)
+        return true
+      }
+    } catch {
+      // Ignore if clipboard blocked
+    }
+    return false
+  }
+
+  const submitGoogleReviewEvent = async (
+    status: 'clicked' | 'declared_published' | 'private_feedback'
+  ) => {
+    if (isMockup) return
+    setReviewSaving(true)
+    try {
+      const res = await fetch('/api/privilege/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          status,
+          rating: selectedStar || 5,
+          comment: reviewComment.trim(),
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.profile) {
+        setLiveProfile(data.profile as ClientSafeProfile)
+      }
+    } catch {
+      // keep non-blocking for external Google Maps navigation
+    } finally {
+      setReviewSaving(false)
+    }
+  }
+
+  const handleOpenGoogleReview = async () => {
+    const fallbackText =
+      reviewComment.trim() ||
+      `Très satisfait de mon expérience avec IZEM MOTORS à l'Aéroport d'Alger (${selectedStar || 5}/5).`
+    // Copy synchronously/immediately and open Google Maps inside the user gesture so iOS Safari does not block it
+    const copiedPromise = copyReviewText(fallbackText)
+    if (typeof window !== 'undefined') {
+      window.open(PRIVILEGE_GOOGLE_REVIEWS.reviewUrl, '_blank', 'noopener,noreferrer')
+    }
+    setReviewStep('confirm')
+    await Promise.all([copiedPromise, submitGoogleReviewEvent('clicked')])
+  }
+
+  const handleConfirmGooglePublished = async () => {
+    await submitGoogleReviewEvent('declared_published')
+    setReviewStep('done')
+  }
+
+  const handleSendPrivateFeedback = async () => {
+    await submitGoogleReviewEvent('private_feedback')
+    setReviewStep('done')
   }
 
   if (checkingAuth) {
@@ -810,23 +1096,20 @@ export function PrivilegeClientView({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div
-              title={`Membre ${activeProfile.memberNumber}`}
-              className="w-9 h-9 rounded-full bg-[#0F172A] text-white text-[12px] font-bold flex items-center justify-center shadow-xs select-none"
-            >
+          <button
+            type="button"
+            onClick={openProfileSheet}
+            title="Mon compte Privilège"
+            aria-label="Ouvrir mon profil"
+            className="inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full bg-white border border-black/[0.06] shadow-2xs hover:bg-black/[0.02] cursor-pointer active:scale-[0.96] transition-transform shrink-0"
+          >
+            <span className="w-7 h-7 rounded-full bg-[#0F172A] text-white text-[11px] font-bold flex items-center justify-center">
               {activeProfile.initials}
-            </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Se déconnecter"
-              aria-label="Se déconnecter"
-              className="w-9 h-9 rounded-full bg-white border border-black/[0.06] text-[#4B5563] hover:text-[#111827] flex items-center justify-center shadow-2xs cursor-pointer active:scale-[0.95] transition-transform"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+            </span>
+            <span className="text-[12px] font-semibold text-[#111827]">
+              Profil
+            </span>
+          </button>
         </header>
 
         {/* Greeting */}
@@ -900,9 +1183,6 @@ export function PrivilegeClientView({
                     >
                       {def.upperName}
                     </span>
-                    <span className="text-[10.5px] font-mono text-white/60">
-                      {activeProfile.memberNumber}
-                    </span>
                   </div>
                 </div>
               </div>
@@ -960,7 +1240,7 @@ export function PrivilegeClientView({
                 ) : (
                   <>
                     <p className="text-[11.5px] font-semibold text-white/95 mb-2">
-                      Statut maximal · PLATINUM
+                      Niveau maximal · Cumul illimité
                     </p>
                     <div className="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
                       <div
@@ -971,7 +1251,7 @@ export function PrivilegeClientView({
                       />
                     </div>
                     <p className="text-[11px] font-medium text-white/75 mt-1.5 tnum">
-                      {activeProfile.pointsBalance} pts · Avantages Platinum actifs
+                      {activeProfile.pointsBalance} pts cumulés · Aucun plafond
                     </p>
                   </>
                 )}
@@ -994,7 +1274,7 @@ export function PrivilegeClientView({
               ) : nextDef ? (
                 <>Niveau supérieur débloqué</>
               ) : (
-                <>Tous les privilèges Platinum sont activés sur votre carte</>
+                <>Privilèges Platinum actifs — vos points continuent de s&apos;accumuler</>
               )}
             </p>
           </div>
@@ -1049,9 +1329,11 @@ export function PrivilegeClientView({
           ) : (
             <div className="space-y-2.5">
               {recentRentals.map((r) => (
-                <div
+                <button
                   key={r.id}
-                  className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#F9FAFB] border border-black/[0.04]"
+                  type="button"
+                  onClick={() => setSheetRentals(true)}
+                  className="w-full text-left flex items-center gap-3 p-2.5 rounded-2xl bg-[#F9FAFB] hover:bg-[#F3F4F6] border border-black/[0.04] active:scale-[0.99] transition-transform cursor-pointer"
                 >
                   <div className="w-9 h-9 rounded-xl bg-white border border-black/[0.06] flex items-center justify-center text-[#0B7584] shrink-0">
                     <Car className="w-4 h-4" />
@@ -1070,7 +1352,7 @@ export function PrivilegeClientView({
                   <span className="px-2.5 py-1 rounded-full bg-[#E6F7F4] text-[#0B7584] text-[11.5px] font-bold shrink-0 tnum">
                     {r.pointsEarned !== null ? `+${r.pointsEarned} pts` : 'Validée'}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -1108,13 +1390,13 @@ export function PrivilegeClientView({
         {/* Google Reviews Card — Exact shape preserved from CustomerAppView.tsx */}
         <section
           aria-label="Avis Google IZEM MOTORS"
-          className="bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] flex items-center justify-between gap-3"
+          className="bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] flex items-center justify-between gap-2.5"
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
             <div className="w-11 h-11 rounded-[14px] bg-white border border-black/[0.06] shadow-2xs flex items-center justify-center shrink-0">
               <GoogleLogoSvg />
             </div>
-            <div className="min-w-0">
+            <div className="flex-1 min-w-0">
               <p className="text-[13px] font-bold text-[#111827] leading-snug">
                 Avis Google · IZEM MOTORS
               </p>
@@ -1122,7 +1404,7 @@ export function PrivilegeClientView({
                 <span className="text-[13px] font-bold text-[#111827] tnum">
                   {PRIVILEGE_GOOGLE_REVIEWS.rating}
                 </span>
-                <div className="flex items-center gap-0.5" aria-hidden="true">
+                <div className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
                   {[0, 1, 2, 3, 4].map((i) => (
                     <Star
                       key={i}
@@ -1130,7 +1412,7 @@ export function PrivilegeClientView({
                     />
                   ))}
                 </div>
-                <span className="text-[11.5px] text-[#6B7280] tnum">
+                <span className="text-[11px] text-[#6B7280] tnum whitespace-nowrap">
                   ({PRIVILEGE_GOOGLE_REVIEWS.verifiedCount} avis vérifiés)
                 </span>
               </div>
@@ -1140,15 +1422,25 @@ export function PrivilegeClientView({
           <button
             type="button"
             onClick={() => {
-              setReviewSubmitted(false)
-              setSelectedStar(0)
-              setReviewComment('')
+              setSelectedStar(activeProfile.googleReviewRating || 5)
+              setReviewComment(activeProfile.googleReviewComment || '')
+              setReviewStep('compose')
+              setReviewCopied(false)
               setSheetReview(true)
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBF8FB] hover:bg-[#DCF1F6] text-[#0B7584] text-[12px] font-semibold shrink-0 cursor-pointer active:scale-[0.96] transition-transform"
           >
-            <Pencil className="w-3 h-3" />
-            Noter
+            {activeProfile.googleReviewStatus === 'declared_published' ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                Publié
+              </>
+            ) : (
+              <>
+                <Pencil className="w-3 h-3" />
+                Noter
+              </>
+            )}
           </button>
         </section>
 
@@ -1189,6 +1481,7 @@ export function PrivilegeClientView({
         onClose={() => setSheetBenefits(false)}
         title={`Avantages Niveau ${def.name}`}
         contained={isMockup}
+        reducedMotion={reducedMotion}
       >
         <div className="space-y-3">
           <div
@@ -1236,6 +1529,7 @@ export function PrivilegeClientView({
         onClose={() => setSheetRentals(false)}
         title={`Historique complet (${activeProfile.rentals.length})`}
         contained={isMockup}
+        reducedMotion={reducedMotion}
       >
         <div className="space-y-2.5">
           {activeProfile.rentals.map((r) => (
@@ -1259,34 +1553,105 @@ export function PrivilegeClientView({
               </span>
             </div>
           ))}
+          {activeProfile.rentalsCount > activeProfile.rentals.length && (
+            <p className="text-[11.5px] text-center text-[#6B7280] pt-1">
+              + {activeProfile.rentalsCount - activeProfile.rentals.length} location(s) antérieure(s) comptabilisée(s) sur votre dossier
+            </p>
+          )}
         </div>
       </IosSheetWrapper>
 
-      {/* SHEET 3: Google Review Sheet (same UX as CustomerAppView.tsx) */}
+      {/* SHEET 3: Google Review Sheet — Compose + Auto-Copy + Google Maps Link + Publish Confirmation */}
       <IosSheetWrapper
         open={sheetReview}
         onClose={() => setSheetReview(false)}
         title="Votre avis compte"
         contained={isMockup}
+        reducedMotion={reducedMotion}
       >
-        {reviewSubmitted ? (
-          <div className="text-center py-4 space-y-2.5">
+        {reviewStep === 'done' ? (
+          <div className="text-center py-5 space-y-2.5">
             <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto">
               <Check className="w-6 h-6" />
             </div>
             <p className="text-[15px] font-bold text-[#111827]">
-              Merci pour votre retour
+              Merci pour votre avis !
             </p>
-            <p className="text-[12.5px] text-[#6B7280]">
-              Notre équipe à l&apos;Aéroport d&apos;Alger prend en compte chaque message.
+            <p className="text-[12.5px] text-[#6B7280] leading-relaxed">
+              Votre retour est bien enregistré sur votre espace Privilège IZEM MOTORS.
             </p>
+            <button
+              type="button"
+              onClick={() => setSheetReview(false)}
+              className="mt-2 inline-flex items-center justify-center px-5 h-10 rounded-xl bg-[#111827] text-white text-[13px] font-semibold cursor-pointer"
+            >
+              Fermer
+            </button>
+          </div>
+        ) : reviewStep === 'confirm' ? (
+          <div className="space-y-4">
+            <div className="rounded-2xl p-3.5 bg-emerald-50 border border-emerald-200/80 flex items-start gap-2.5">
+              <Check className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="text-[12.5px] font-bold text-emerald-900">
+                  {reviewCopied
+                    ? 'Texte copié dans votre presse-papiers'
+                    : 'Lien Google Avis ouvert'}
+                </p>
+                <p className="text-[11.5px] text-emerald-800/90 mt-0.5">
+                  Sélectionnez {selectedStar}★ sur Google Maps, collez votre texte et appuyez sur <strong>Publier</strong>.
+                </p>
+              </div>
+              {reviewComment.trim() && (
+                <button
+                  type="button"
+                  onClick={() => copyReviewText(reviewComment)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-emerald-800 shrink-0 cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" />
+                  Copier
+                </button>
+              )}
+            </div>
+
+            <div className="rounded-2xl p-4 bg-[#F8FAFC] border border-black/[0.06] space-y-3 text-center">
+              <p className="text-[13.5px] font-bold text-[#111827]">
+                Avez-vous appuyé sur « Publier » sur Google ?
+              </p>
+              <button
+                type="button"
+                disabled={reviewSaving}
+                onClick={handleConfirmGooglePublished}
+                className="w-full h-11 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <Check className="w-4 h-4" />
+                Oui, j&apos;ai publié mon avis
+              </button>
+              <div className="flex items-center justify-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleOpenGoogleReview}
+                  className="text-[12px] font-semibold text-[#0B7584] hover:underline cursor-pointer"
+                >
+                  Rouvrir Google Maps
+                </button>
+                <span className="text-[#D1D5DB]">·</span>
+                <button
+                  type="button"
+                  onClick={() => setReviewStep('compose')}
+                  className="text-[12px] font-semibold text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                >
+                  Modifier mon texte
+                </button>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
             <p className="text-[13px] text-[#4B5563]">
-              Comment évaluez-vous votre expérience avec IZEM MOTORS ?
+              Choisissez votre note et rédigez votre avis — il sera copié automatiquement pour publication directe sur Google :
             </p>
-            <div className="flex items-center justify-center gap-2 py-2">
+            <div className="flex items-center justify-center gap-2 py-1">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
                   key={n}
@@ -1306,39 +1671,49 @@ export function PrivilegeClientView({
               ))}
             </div>
 
-            {selectedStar >= 5 && (
-              <div className="space-y-3 text-center">
-                <p className="text-[13px] font-medium text-[#111827]">
-                  Merci pour ces 5 étoiles ! Vous pouvez publier votre avis directement sur Google.
-                </p>
-                <a
-                  href="https://g.page/r/CfIZEMMotors/review"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full h-11 rounded-xl bg-[#0B7584] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 hover:bg-[#09626F]"
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="priv-google-review-text"
+                  className="text-[12px] font-semibold text-[#374151]"
                 >
-                  Publier sur Google Avis
-                </a>
+                  Votre message ({selectedStar}/5★)
+                </label>
+                {reviewCopied && (
+                  <span className="text-[11px] font-semibold text-emerald-700">
+                    Copié ✓
+                  </span>
+                )}
               </div>
-            )}
+              <textarea
+                id="priv-google-review-text"
+                rows={3}
+                placeholder="Ex : Accueil rapide à l'Aéroport d'Alger, véhicule propre et récent…"
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                className="w-full rounded-2xl bg-[#F5F5F7] p-3.5 text-[13px] text-[#111827] border border-black/10 outline-none focus:border-[#0B7584] focus:bg-white transition-colors"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={reviewSaving}
+              onClick={handleOpenGoogleReview}
+              className="w-full h-11 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
+            >
+              <ExternalLink className="w-4 h-4" />
+              Copier l&apos;avis et publier sur Google
+            </button>
 
             {selectedStar >= 1 && selectedStar <= 4 && (
-              <div className="space-y-3">
-                <textarea
-                  rows={3}
-                  placeholder="Dites-nous comment améliorer votre expérience…"
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                  className="w-full rounded-xl bg-[#F5F5F7] p-3 text-[13px] text-[#111827] border border-black/10 outline-none focus:border-[#0B7584]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setReviewSubmitted(true)}
-                  className="w-full h-10 rounded-xl bg-[#111827] text-white text-[13px] font-semibold cursor-pointer"
-                >
-                  Envoyer mon message à l&apos;agence
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={reviewSaving}
+                onClick={handleSendPrivateFeedback}
+                className="w-full h-10 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] text-[12.5px] font-semibold cursor-pointer"
+              >
+                Envoyer uniquement en privé à l&apos;agence
+              </button>
             )}
           </div>
         )}
@@ -1350,6 +1725,7 @@ export function PrivilegeClientView({
         onClose={() => setSheetAssistance(false)}
         title="Assistance 24/7 · Aéroport d'Alger"
         contained={isMockup}
+        reducedMotion={reducedMotion}
       >
         <div className="space-y-2.5">
           <p className="text-[12.5px] text-[#6B7280] mb-2">
@@ -1390,6 +1766,245 @@ export function PrivilegeClientView({
           ))}
         </div>
       </IosSheetWrapper>
+
+      {/* SHEET 5: Client Account / Profile Space (Info + Username + Password + Bottom Logout w/ iOS Confirmation) */}
+      <IosSheetWrapper
+        open={sheetProfile}
+        onClose={() => {
+          setShowLogoutConfirm(false)
+          setSheetProfile(false)
+        }}
+        title="Mon compte Privilège"
+        contained={isMockup}
+        reducedMotion={reducedMotion}
+      >
+        <div className="space-y-4">
+          {/* Identity Summary Header (zero client number shown) */}
+          <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.06]">
+            <div
+              className="w-12 h-12 rounded-full flex items-center justify-center text-[15px] font-extrabold text-white shrink-0 shadow-xs"
+              style={{
+                background: 'linear-gradient(145deg, #0F172A 0%, #1E293B 100%)',
+                boxShadow: `0 0 0 2px ${def.colors.badgeBorder}`,
+              }}
+            >
+              {activeProfile.initials}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15.5px] font-bold text-[#111827] truncate">
+                {activeProfile.fullName}
+              </p>
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10.5px] font-bold border"
+                  style={{
+                    backgroundColor: def.colors.badgeBg,
+                    color: def.colors.badgeText,
+                    borderColor: def.colors.badgeBorder,
+                  }}
+                >
+                  Niveau {def.name}
+                </span>
+                <span className="text-[11.5px] text-[#6B7280] font-medium tnum">
+                  {activeProfile.pointsBalance} pts · {activeProfile.rentalsCount} location(s)
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Client Personal Information */}
+          <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] divide-y divide-black/[0.05]">
+            <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <span className="text-[12px] text-[#6B7280] font-medium">Nom complet</span>
+              <span className="text-[13px] font-semibold text-[#111827]">
+                {activeProfile.fullName}
+              </span>
+            </div>
+            <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <span className="text-[12px] text-[#6B7280] font-medium">Téléphone</span>
+              <span className="text-[13px] font-semibold text-[#111827] tnum">
+                {activeProfile.phone || '—'}
+              </span>
+            </div>
+            <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <span className="text-[12px] text-[#6B7280] font-medium">Identifiant actuel</span>
+              <span className="text-[12.5px] font-mono font-semibold text-[#0F172A]">
+                @{activeProfile.username}
+              </span>
+            </div>
+          </div>
+
+          {/* Change Username Form */}
+          <form
+            onSubmit={handleSaveUsername}
+            className="rounded-2xl bg-white border border-black/[0.07] p-3.5 space-y-2.5"
+          >
+            <div className="flex items-center gap-2">
+              <User className="w-4 h-4 text-[#0B7584]" />
+              <p className="text-[13px] font-bold text-[#111827]">
+                Modifier mon identifiant
+              </p>
+            </div>
+            <input
+              type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              value={editUsername}
+              onChange={(e) => setEditUsername(e.target.value)}
+              placeholder="Nouvel identifiant"
+              className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[13.5px] text-[#111827] outline-none transition-colors"
+            />
+            {usernameMsg && (
+              <p
+                className={`text-[12px] font-medium ${
+                  usernameMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-600'
+                }`}
+              >
+                {usernameMsg.text}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={usernameSaving}
+              className="w-full h-10 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[12.5px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
+            >
+              {usernameSaving ? 'Enregistrement…' : "Enregistrer l'identifiant"}
+            </button>
+          </form>
+
+          {/* Change Password Form */}
+          <form
+            onSubmit={handleSavePassword}
+            className="rounded-2xl bg-white border border-black/[0.07] p-3.5 space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#0B7584]" />
+                <p className="text-[13px] font-bold text-[#111827]">
+                  Changer mon mot de passe
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPassFields((v) => !v)}
+                className="text-[11.5px] font-semibold text-[#6B7280] hover:text-[#111827] flex items-center gap-1 cursor-pointer"
+              >
+                {showPassFields ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {showPassFields ? 'Masquer' : 'Afficher'}
+              </button>
+            </div>
+            <input
+              type={showPassFields ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Mot de passe actuel"
+              className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[13.5px] text-[#111827] outline-none transition-colors"
+            />
+            <input
+              type={showPassFields ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Nouveau mot de passe (min. 6 caractères)"
+              className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[13.5px] text-[#111827] outline-none transition-colors"
+            />
+            <input
+              type={showPassFields ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Confirmer le nouveau mot de passe"
+              className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[13.5px] text-[#111827] outline-none transition-colors"
+            />
+            {passwordMsg && (
+              <p
+                className={`text-[12px] font-medium ${
+                  passwordMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-600'
+                }`}
+              >
+                {passwordMsg.text}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={passwordSaving}
+              className="w-full h-10 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[12.5px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
+            >
+              {passwordSaving ? 'Mise à jour…' : 'Mettre à jour le mot de passe'}
+            </button>
+          </form>
+
+          {/* Bottom-most Sign-out Row (asks Apple/iOS confirmation) */}
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setShowLogoutConfirm(true)}
+              className="w-full h-11 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-red-200/80 text-[#DC2626] text-[13.5px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985] transition-transform"
+            >
+              <LogOut className="w-4 h-4" />
+              Se déconnecter
+            </button>
+          </div>
+        </div>
+      </IosSheetWrapper>
+
+      {/* Apple / iOS Logout Confirmation Action Sheet */}
+      {showLogoutConfirm &&
+        (() => {
+          const confirmNode = (
+            <div
+              className={
+                isMockup
+                  ? 'fixed top-[12px] bottom-[12px] left-[12px] right-[12px] rounded-[43px] overflow-hidden z-[60] flex items-end justify-center p-3'
+                  : 'fixed inset-0 z-[9998] flex items-end sm:items-center justify-center p-3.5'
+              }
+              style={{
+                backgroundColor: 'rgba(15, 23, 42, 0.42)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+              }}
+              role="alertdialog"
+              aria-modal="true"
+              aria-label="Confirmation de déconnexion"
+              onClick={() => setShowLogoutConfirm(false)}
+            >
+              <div
+                className="w-full max-w-[390px] space-y-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="rounded-[20px] bg-white/95 backdrop-blur-xl shadow-2xl border border-black/[0.06] overflow-hidden divide-y divide-black/[0.08] text-center">
+                  <div className="px-4 py-3.5">
+                    <p className="text-[14px] font-bold text-[#111827]">
+                      Se déconnecter de votre compte ?
+                    </p>
+                    <p className="text-[12px] text-[#6B7280] mt-1 leading-snug">
+                      Vous devrez ressaisir votre identifiant et mot de passe lors de votre prochaine visite.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full py-3.5 text-[15px] font-bold text-[#DC2626] hover:bg-red-50/70 active:bg-red-100/70 transition-colors cursor-pointer"
+                  >
+                    Se déconnecter
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutConfirm(false)}
+                  className="w-full py-3.5 rounded-[20px] bg-white text-[15px] font-bold text-[#007AFF] shadow-xl border border-black/[0.06] hover:bg-[#F9FAFB] active:scale-[0.985] transition-transform cursor-pointer"
+                >
+                  Annuler
+                </button>
+              </div>
+            </div>
+          )
+          if (!isMockup && typeof document !== 'undefined') {
+            return createPortal(confirmNode, document.body)
+          }
+          return confirmNode
+        })()}
 
       {/* 3D Card Intro & Automatic Level-Up Overlay */}
       {!isMockup && introMode !== null && (

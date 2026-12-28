@@ -20,9 +20,20 @@ create table if not exists public.privilege_clients (
   manual_level boolean not null default false,
   past_rentals integer not null default 0 check (past_rentals >= 0),
   past_spending integer not null default 0 check (past_spending >= 0),
+  google_review_status text not null default 'none' check (google_review_status in ('none', 'clicked', 'declared_published', 'private_feedback')),
+  google_review_rating integer,
+  google_review_comment text,
+  google_review_updated_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Safe additive migration if table already existed
+alter table public.privilege_clients
+  add column if not exists google_review_status text not null default 'none',
+  add column if not exists google_review_rating integer,
+  add column if not exists google_review_comment text,
+  add column if not exists google_review_updated_at timestamptz;
 
 create table if not exists public.privilege_rentals (
   id uuid primary key default gen_random_uuid(),
