@@ -1,1554 +1,1025 @@
 'use client'
 
-export const runtime = 'edge'
-
-import { useState, useEffect, useCallback, useRef } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import {
-  Car,
-  CalendarCheck,
-  Key,
-  Globe,
   ArrowUpRight,
-  ChevronRight,
-  RefreshCw,
-  Phone,
-  MessageCircle,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  MapPin,
-  Calendar,
-  Sparkles,
-  ShieldCheck,
+  Award,
+  BadgePercent,
   Check,
-  Users,
+  ChevronRight,
+  Clock,
+  Coffee,
+  Fuel,
+  Gauge,
+  Plane,
+  RefreshCw,
+  Sparkles,
+  SquareParking,
   TrendingUp,
-  RotateCcw,
-  Banknote,
-  FolderEdit,
-  FileSignature,
+  Users,
+  Wallet,
+  X,
 } from 'lucide-react'
+import {
+  LevelHighlight,
+  PRIVILEGE_LEVEL_ORDER,
+  PRIVILEGE_LEVELS,
+  PrivilegeLevel,
+} from '@/lib/privilege-config'
+import type { DashboardSummary, PrivilegeActivityRecord } from '@/lib/privilege-repo'
+import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
+import { showIosToast } from '@/components/ui/ios-dialog'
 
-// ── Accent tokens from realfurniture ──────────────────────────────────────────
-const ACCENT = '#C7CBD1'   // platinum — matches the luxury base
-const LIVE   = '#34D399'   // live green status dot
-const GOLD   = '#d1aa5c'   // luxury gold accent
-const RED_DOT = '#0B7584'  // brand accent dot
-
-// ── Realistic seed data for Fleet status (Loués vs Disponibles) ───────────────
-export interface FleetVehicleStatus {
-  id: number
-  name: string
-  category: string
-  specs: string
-  pricePerDay: number
-  image: string
-  status: 'rented' | 'available'
-  client?: {
-    name: string
-    phone: string
-    pickupDate: string
-    returnDate: string
-    remainingDays: number
-    location: string
+function HighlightIcon({
+  icon,
+  className = 'w-3.5 h-3.5',
+}: {
+  icon: LevelHighlight['icon']
+  className?: string
+}) {
+  switch (icon) {
+    case 'coffee':
+      return <Coffee className={className} strokeWidth={1.85} />
+    case 'parking':
+      return <SquareParking className={className} strokeWidth={1.85} />
+    case 'plane':
+      return <Plane className={className} strokeWidth={1.85} />
+    case 'percent':
+      return <BadgePercent className={className} strokeWidth={1.85} />
+    case 'gauge':
+      return <Gauge className={className} strokeWidth={1.85} />
+    case 'sparkles':
+      return <Sparkles className={className} strokeWidth={1.85} />
+    case 'fuel':
+      return <Fuel className={className} strokeWidth={1.85} />
   }
 }
 
-const INITIAL_FLEET_STATUS: FleetVehicleStatus[] = [
-  {
-    id: 1,
-    name: 'Audi A3 Sportback',
-    category: 'Berline compacte premium',
-    specs: 'Automatique · Essence · 5 places',
-    pricePerDay: 22000,
-    image: '/cars/audi-a3-sportback.jpg',
-    status: 'rented',
-    client: {
-      name: 'Karim Benali',
-      phone: '0550 12 34 56',
-      pickupDate: '18 oct. 2026',
-      returnDate: '24 oct. 2026',
-      remainingDays: 4,
-      location: 'Aéroport Houari Boumediene (T4)',
-    },
-  },
-  {
-    id: 2,
-    name: 'MG 7 Fastback',
-    category: 'Berline sportive haut de gamme',
-    specs: 'Automatique · Essence · 5 places',
-    pricePerDay: 26000,
-    image: '/cars/mg-7.png',
-    status: 'available',
-  },
-  {
-    id: 3,
-    name: 'Volkswagen T-Cross',
-    category: 'SUV compact',
-    specs: 'Automatique · Essence · 5 places',
-    pricePerDay: 17000,
-    image: '/cars/volkswagen-t-cross.jpg',
-    status: 'rented',
-    client: {
-      name: 'Yacine Mansouri',
-      phone: '0661 88 92 14',
-      pickupDate: '19 oct. 2026',
-      returnDate: '23 oct. 2026',
-      remainingDays: 3,
-      location: 'Aéroport Alger (Terminal 1)',
-    },
-  },
-  {
-    id: 4,
-    name: 'Geely Coolray Sport',
-    category: 'Crossover compact',
-    specs: 'Automatique · Essence · 5 places',
-    pricePerDay: 15000,
-    image: '/cars/geely-coolray.jpg',
-    status: 'rented',
-    client: {
-      name: 'Amine Zerrouk',
-      phone: '0662 33 44 55',
-      pickupDate: '20 oct. 2026',
-      returnDate: '27 oct. 2026',
-      remainingDays: 7,
-      location: 'Aéroport Houari Boumediene (T4)',
-    },
-  },
-  {
-    id: 5,
-    name: 'Kia Sonet Crossover',
-    category: 'Crossover urbain',
-    specs: 'Automatique · Essence · 5 places',
-    pricePerDay: 12000,
-    image: '/cars/kia-sonet.jpg',
-    status: 'available',
-  },
-  {
-    id: 6,
-    name: 'MG 5 Berline',
-    category: 'Berline familiale',
-    specs: 'Automatique · Essence · 5 places',
-    pricePerDay: 10500,
-    image: '/cars/mg-5.jpg',
-    status: 'rented',
-    client: {
-      name: 'Farid Khelifi',
-      phone: '0770 45 67 89',
-      pickupDate: '17 oct. 2026',
-      returnDate: '22 oct. 2026',
-      remainingDays: 2,
-      location: 'Aéroport Alger (Hall Arrivées)',
-    },
-  },
-  {
-    id: 7,
-    name: 'Geely GX3 Pro',
-    category: 'Crossover économique',
-    specs: 'Automatique · Essence · 5 places',
-    pricePerDay: 8500,
-    image: '/cars/geely-gx3-pro.jpg',
-    status: 'available',
-  },
-]
-
-// ── Realistic seed data for Upcoming Client Handovers (Waiting list with dates) ──
-export interface PendingHandover {
-  id: string
-  clientName: string
-  phone: string
-  carName: string
-  pickupDate: string
-  pickupTime: string
-  daysCount: number
-  location: string
-  badgeLabel: string
-  badgeColor: string
-  badgeBg: string
-  prepProgress: number
-  status: 'confirmed' | 'pending' | 'ready'
+function formatRelativeTimeFr(iso: string): string {
+  const ts = new Date(iso).getTime()
+  if (!Number.isFinite(ts)) return ''
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
+  if (diffSec < 60) return 'À l’instant'
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `Il y a ${diffMin} min`
+  const diffHour = Math.floor(diffMin / 60)
+  if (diffHour < 24) return `Il y a ${diffHour} h`
+  const diffDay = Math.floor(diffHour / 24)
+  if (diffDay === 1) return 'Hier'
+  if (diffDay < 7) return `Il y a ${diffDay} j`
+  return new Date(iso).toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+  })
 }
 
-const INITIAL_HANDOVERS: PendingHandover[] = [
-  {
-    id: 'h-101',
-    clientName: 'Sofiane Kaci',
-    phone: '0560 11 22 33',
-    carName: 'Volkswagen T-Cross',
-    pickupDate: 'Jeudi 22 oct. 2026',
-    pickupTime: '14:30',
-    daysCount: 4,
-    location: 'Aéroport Houari Boumediene (T4)',
-    badgeLabel: 'Dans 2 jours',
-    badgeColor: '#F59E0B',
-    badgeBg: 'rgba(245, 158, 11, 0.15)',
-    prepProgress: 90,
-    status: 'ready',
-  },
-  {
-    id: 'h-102',
-    clientName: 'Dr. Amina Dahmani',
-    phone: '0771 99 88 77',
-    carName: 'Audi A3 Sportback',
-    pickupDate: 'Vendredi 23 oct. 2026',
-    pickupTime: '10:00',
-    daysCount: 7,
-    location: 'Aéroport Alger (Hall Arrivées)',
-    badgeLabel: 'Dans 3 jours',
-    badgeColor: '#60A5FA',
-    badgeBg: 'rgba(59, 130, 246, 0.15)',
-    prepProgress: 75,
-    status: 'confirmed',
-  },
-  {
-    id: 'h-103',
-    clientName: 'Mourad Belkacem',
-    phone: '0552 44 66 88',
-    carName: 'MG 5 Berline',
-    pickupDate: 'Samedi 24 oct. 2026',
-    pickupTime: '18:00',
-    daysCount: 5,
-    location: 'Livraison Aéroport (Terminal Ouest)',
-    badgeLabel: 'Dans 4 jours',
-    badgeColor: '#34D399',
-    badgeBg: 'rgba(52, 211, 153, 0.15)',
-    prepProgress: 60,
-    status: 'confirmed',
-  },
-  {
-    id: 'h-104',
-    clientName: 'Samir Meziane',
-    phone: '0663 55 77 99',
-    carName: 'Geely Coolray Sport',
-    pickupDate: 'Lundi 26 oct. 2026',
-    pickupTime: '11:15',
-    daysCount: 3,
-    location: 'Aéroport Houari Boumediene',
-    badgeLabel: 'À confirmer',
-    badgeColor: '#F59E0B',
-    badgeBg: 'rgba(245, 158, 11, 0.15)',
-    prepProgress: 40,
-    status: 'pending',
-  },
-]
+function getActivityBadge(entry: PrivilegeActivityRecord): {
+  label: string
+  bg: string
+  text: string
+} {
+  if (entry.actionType === 'level_upgraded_auto' || entry.actionType === 'level_changed_manual') {
+    const def = PRIVILEGE_LEVELS[entry.level]
+    return {
+      label: `Passé ${def.name}`,
+      bg: def.colors.badgeBg,
+      text: def.colors.badgeText,
+    }
+  }
+  if (entry.actionType === 'client_created') {
+    return {
+      label: 'Nouveau',
+      bg: '#ECFDF5',
+      text: '#047857',
+    }
+  }
+  if (entry.actionType === 'client_deleted') {
+    return {
+      label: 'Supprimé',
+      bg: '#FEF2F2',
+      text: '#B91C1C',
+    }
+  }
+  if (entry.actionType === 'password_reset') {
+    return {
+      label: 'Accès',
+      bg: '#F1F5F9',
+      text: '#475569',
+    }
+  }
+  if (entry.pointsDelta !== null && entry.pointsDelta !== 0) {
+    const pos = entry.pointsDelta > 0
+    return {
+      label: `${pos ? '+' : ''}${entry.pointsDelta} pts`,
+      bg: pos ? '#EBF8FB' : '#FEF2F2',
+      text: pos ? '#0B7584' : '#B91C1C',
+    }
+  }
+  return {
+    label: 'Mise à jour',
+    bg: '#F3F4F6',
+    text: '#374151',
+  }
+}
 
-// ── Sparkline SVG Component with subtle translucent area fill (Apple style) ──
-function Sparkline({ data, color = '#0B7584', width = 105, height = 34 }: {
-  data: number[], color?: string, width?: number, height?: number
-}) {
-  if (!data || data.length < 2) return null
-  const max = Math.max(...data, 1)
-  const min = Math.min(...data, 0)
-  const range = max - min || 1
-  const paddingX = 4
-  const paddingY = 4
+interface TierBannerProps {
+  level: PrivilegeLevel
+  count: number
+  percent: number
+  canHover: boolean
+  onSelect: (level: PrivilegeLevel) => void
+}
 
-  const pts = data.map((v, i) => {
-    const x = paddingX + (i / (data.length - 1)) * (width - paddingX * 2)
-    const y = height - paddingY - ((v - min) / range) * (height - paddingY * 2)
-    return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }
-  })
+function TierBannerCard({
+  level,
+  count,
+  percent,
+  canHover,
+  onSelect,
+}: TierBannerProps) {
+  const def = PRIVILEGE_LEVELS[level]
+  const [sheen, setSheen] = useState({ x: 48, y: 26 })
+  const [tiltDeg, setTiltDeg] = useState(-13)
 
-  const polylinePoints = pts.map(p => `${p.x},${p.y}`).join(' ')
-  const areaPoints = `${pts[0].x},${height} ${polylinePoints} ${pts[pts.length - 1].x},${height}`
-  const last = pts[pts.length - 1]
-  const gradId = `spark-grad-${width}-${height}`
+  const handleMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!canHover) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const px = ((e.clientX - rect.left) / rect.width) * 100
+    const py = ((e.clientY - rect.top) / rect.height) * 100
+    setSheen({ x: Math.round(px), y: Math.round(py) })
+    setTiltDeg(-13 + ((px - 50) / 50) * 3)
+  }
+
+  const handleMouseLeave = () => {
+    setSheen({ x: 48, y: 26 })
+    setTiltDeg(-13)
+  }
 
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'block', overflow: 'visible' }}>
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.25" />
-          <stop offset="100%" stopColor={color} stopOpacity="0.0" />
-        </linearGradient>
-      </defs>
-      {/* Translucent area fill under curve */}
-      <polygon points={areaPoints} fill={`url(#${gradId})`} />
-      {/* Crisp line */}
-      <polyline
-        points={polylinePoints}
-        fill="none"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+    <button
+      type="button"
+      onClick={() => onSelect(level)}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      aria-label={`Consulter les avantages de la carte ${def.name} (${count} membres)`}
+      className="group relative w-full text-left rounded-[22px] overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] transition-transform duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.985]"
+      style={{
+        backgroundImage: def.colors.bannerGradient,
+        border: `1px solid ${def.colors.bannerBorder}`,
+        boxShadow:
+          '0 10px 26px -14px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.72)',
+        minHeight: 132,
+      }}
+    >
+      {/* Faceted diagonal light curves inspired by the tactile reference banner */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-10 -left-8 w-[64%] h-[155%] rounded-[48%]"
+        style={{
+          background: def.colors.bannerFacet,
+          transform: 'rotate(-16deg)',
+        }}
       />
-      {/* Soft halo and dot at latest point */}
-      <circle cx={last.x} cy={last.y} r={5} fill={color} fillOpacity="0.18" />
-      <circle cx={last.x} cy={last.y} r={2.5} fill={color} />
-    </svg>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-12 left-[22%] w-[52%] h-[125%] rounded-[52%]"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0) 78%)',
+          transform: 'rotate(12deg)',
+        }}
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 ease-out"
+        style={{
+          background: `radial-gradient(240px circle at ${sheen.x}% ${sheen.y}%, rgba(255,255,255,0.34), transparent 70%)`,
+        }}
+      />
+
+      <div className="relative z-10 flex items-center gap-3 sm:gap-4 px-3.5 sm:px-4 py-3.5 h-full">
+        {/* Left Tilted Metallic Emblem Card */}
+        <div className="w-[74px] sm:w-[82px] xl:w-[88px] shrink-0 py-0.5 pl-0.5 transition-transform duration-300 ease-out group-hover:scale-[1.03]">
+          <PrivilegeCard
+            level={level}
+            variant="medium"
+            tilt={tiltDeg}
+            sheenX={sheen.x}
+            sheenY={sheen.y}
+          />
+        </div>
+
+        {/* Right Title + Highlights */}
+        <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-[19px] sm:text-[21px] font-extrabold tracking-[0.04em] text-[#14171C] leading-none">
+                {def.upperName}
+              </h2>
+              <p className="text-[10.5px] font-semibold text-[#14171C]/55 mt-1 tnum">
+                {def.threshold === 0 ? 'Dès l’inscription' : `Dès ${def.threshold} pts`}
+              </p>
+            </div>
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tnum shrink-0 backdrop-blur-sm"
+              style={{
+                background: 'rgba(255, 255, 255, 0.72)',
+                color: '#14171C',
+                border: '1px solid rgba(255, 255, 255, 0.85)',
+              }}
+            >
+              {count}
+              <span className="text-[#14171C]/50 font-medium">· {percent}%</span>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 divide-x divide-black/[0.08] pt-0.5">
+            {def.highlights.map((h, idx) => (
+              <div
+                key={h.id}
+                className={`flex items-start gap-1.5 min-w-0 ${
+                  idx === 0 ? 'pr-1.5' : idx === 2 ? 'pl-1.5' : 'px-1.5'
+                }`}
+              >
+                <span className="text-[#14171C]/80 shrink-0 mt-[1px]">
+                  <HighlightIcon icon={h.icon} className="w-3.5 h-3.5" />
+                </span>
+                <span className="text-[10.5px] xl:text-[11px] font-semibold leading-[1.2] text-[#14171C]/90 break-words">
+                  {h.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </button>
   )
 }
 
-export default function AdminDashboard() {
-  const [time, setTime] = useState(new Date())
-  const [refreshing, setRefreshing] = useState(false)
-  const [fleetFilter, setFleetFilter] = useState<'all' | 'rented' | 'available'>('all')
-  const [handoverTab, setHandoverTab] = useState<'upcoming' | 'pending' | 'all'>('upcoming')
+interface DonutSegment {
+  level: PrivilegeLevel
+  count: number
+  percent: number
+  length: number
+  offset: number
+  color: string
+  name: string
+}
 
-  // Live stats from API or fallbacks
-  const [counts, setCounts] = useState({
-    visitors: 0,
-    totalVehicles: 17,
-    rentedVehicles: 5,
-    availableVehicles: 12,
-    pendingReservations: 3,
-    loading: true,
-  })
-
-  const [revenueTimeline, setRevenueTimeline] = useState<'semaine' | 'mensuelle' | 'annuelle'>('mensuelle')
-  const [salesData, setSalesData] = useState<any[]>([])
-  const [salesLoading, setSalesLoading] = useState(true)
+function TierDonutChart({
+  totalMembers,
+  levelCounts,
+  levelPercentages,
+  reducedMotion,
+  onSelectLevel,
+}: {
+  totalMembers: number
+  levelCounts: Record<PrivilegeLevel, number>
+  levelPercentages: Record<PrivilegeLevel, number>
+  reducedMotion: boolean
+  onSelectLevel: (level: PrivilegeLevel) => void
+}) {
+  const [hoveredLevel, setHoveredLevel] = useState<PrivilegeLevel | null>(null)
+  const [mounted, setMounted] = useState(reducedMotion)
 
   useEffect(() => {
-    fetch('/api/admin/sales?t=' + Date.now(), { cache: 'no-store' })
-      .then(r => r.ok ? r.json() : [])
-      .then(data => { setSalesData(Array.isArray(data) ? data : []); setSalesLoading(false) })
-      .catch(() => setSalesLoading(false))
-  }, [])
-
-  useEffect(() => {
-    const t = setInterval(() => setTime(new Date()), 60000)
-    return () => clearInterval(t)
-  }, [])
-
-  const loadStats = useCallback(async (silent = false) => {
-    if (!silent) setCounts(prev => ({ ...prev, loading: true }))
-    try {
-      const [visitorsRes, ordersRes] = await Promise.allSettled([
-        fetch('/api/analytics/visitors?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : { todayUniqueVisitors: 0 }),
-        fetch('/api/admin/orders?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : []),
-      ])
-
-      const visitorData = visitorsRes.status === 'fulfilled' ? visitorsRes.value : { todayUniqueVisitors: 0 }
-      const orders = ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value) ? ordersRes.value : []
-      const unreadCount = orders.filter((o: any) => o.status === 'new').length
-
-      setCounts({
-        visitors: visitorData.todayUniqueVisitors ?? 24,
-        totalVehicles: 17,
-        rentedVehicles: 5,
-        availableVehicles: 12,
-        pendingReservations: unreadCount > 0 ? unreadCount : 3,
-        loading: false,
-      })
-    } catch {
-      setCounts(prev => ({ ...prev, loading: false }))
+    if (reducedMotion) {
+      setMounted(true)
+      return
     }
-  }, [])
+    const id = requestAnimationFrame(() => setMounted(true))
+    return () => cancelAnimationFrame(id)
+  }, [reducedMotion])
 
-  useEffect(() => {
-    loadStats(false)
-    const pollInterval = setInterval(() => loadStats(true), 30000)
-    return () => clearInterval(pollInterval)
-  }, [loadStats])
+  const radius = 76
+  const strokeWidth = 24
+  const circumference = 2 * Math.PI * radius
 
-  // Supabase realtime visitor hook
-  const realtimeRef = useRef<any>(null)
-  useEffect(() => {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    if (!supabaseUrl || !supabaseKey) return
+  const segments = useMemo<DonutSegment[]>(() => {
+    if (totalMembers <= 0) return []
+    const active = PRIVILEGE_LEVEL_ORDER.filter((lvl) => levelCounts[lvl] > 0)
+    const gap = active.length > 1 ? 6 : 0
+    const usable = circumference - active.length * gap
 
-    const todayAlgiers = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' })
-
-    import('@supabase/supabase-js').then(({ createClient }) => {
-      const supabase = createClient(supabaseUrl, supabaseKey)
-      const channel = supabase
-        .channel('visitor-count-live')
-        .on(
-          'postgres_changes' as any,
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'visitor_sessions',
-            filter: `visit_date=eq.${todayAlgiers}`,
-          },
-          () => {
-            setCounts(prev => ({ ...prev, visitors: prev.visitors + 1 }))
-          }
-        )
-        .subscribe()
-
-      realtimeRef.current = { supabase, channel }
-    }).catch(() => {})
-
-    return () => {
-      if (realtimeRef.current) {
-        const { supabase, channel } = realtimeRef.current
-        supabase.removeChannel(channel)
+    let cursor = 0
+    return active.map((lvl) => {
+      const count = levelCounts[lvl]
+      const rawLength = (count / totalMembers) * usable
+      const seg: DonutSegment = {
+        level: lvl,
+        count,
+        percent: levelPercentages[lvl],
+        length: Math.max(4, rawLength),
+        offset: -cursor,
+        color: PRIVILEGE_LEVELS[lvl].colors.donutHex,
+        name: PRIVILEGE_LEVELS[lvl].name,
       }
-    }
-  }, [])
-
-  const dayLabel = time.toLocaleDateString('fr-DZ', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  })
-
-  const N = (v: number) => v.toLocaleString('fr-FR')
-
-  const handleManualRefresh = async () => {
-    setRefreshing(true)
-    await loadStats(false)
-    setTimeout(() => setRefreshing(false), 600)
-  }
-
-  // ── Revenue computations ────────────────────────────────────────────────────
-  const now = new Date()
-  const todayAlgiersStr = now.toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' })
-
-  function getTimelineBounds(tl: 'semaine' | 'mensuelle' | 'annuelle') {
-    const d = new Date()
-    if (tl === 'semaine') {
-      const start = new Date(d); start.setDate(d.getDate() - 6); start.setHours(0, 0, 0, 0)
-      const prev = new Date(start); prev.setDate(prev.getDate() - 7)
-      return { start, end: d, prevStart: prev, prevEnd: new Date(start) }
-    }
-    if (tl === 'mensuelle') {
-      const start = new Date(d.getFullYear(), d.getMonth(), 1)
-      const prevStart = new Date(d.getFullYear(), d.getMonth() - 1, 1)
-      const prevEnd = new Date(d.getFullYear(), d.getMonth(), 0)
-      return { start, end: d, prevStart, prevEnd }
-    }
-    // annuelle
-    const start = new Date(d.getFullYear(), 0, 1)
-    const prevStart = new Date(d.getFullYear() - 1, 0, 1)
-    const prevEnd = new Date(d.getFullYear() - 1, 11, 31)
-    return { start, end: d, prevStart, prevEnd }
-  }
-
-  const { start: tlStart, end: tlEnd, prevStart, prevEnd } = getTimelineBounds(revenueTimeline)
-
-  const filteredSales = salesData.filter(s => {
-    const d = new Date(s.created_at)
-    return d >= tlStart && d <= tlEnd
-  })
-  const prevSales = salesData.filter(s => {
-    const d = new Date(s.created_at)
-    return d >= prevStart && d <= prevEnd
-  })
-
-  const totalRevenue = filteredSales.reduce((sum: number, s: any) => sum + (Number(s.amount) || 0), 0)
-  const prevRevenue = prevSales.reduce((sum: number, s: any) => sum + (Number(s.amount) || 0), 0)
-  const revenueTrend = prevRevenue > 0
-    ? Math.round(((totalRevenue - prevRevenue) / prevRevenue) * 100)
-    : totalRevenue > 0 ? 100 : 0
-
-  // Sparkline data
-  function buildSparklineData(tl: 'semaine' | 'mensuelle' | 'annuelle'): number[] {
-    if (tl === 'semaine') {
-      return Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(); d.setDate(d.getDate() - (6 - i)); d.setHours(0, 0, 0, 0)
-        const dEnd = new Date(d); dEnd.setHours(23, 59, 59, 999)
-        return salesData.filter(s => { const sd = new Date(s.created_at); return sd >= d && sd <= dEnd })
-          .reduce((sum: number, s: any) => sum + (Number(s.amount) || 0), 0)
-      })
-    }
-    if (tl === 'mensuelle') {
-      return Array.from({ length: 4 }, (_, i) => {
-        const weekEnd = new Date(); weekEnd.setDate(weekEnd.getDate() - i * 7); weekEnd.setHours(23, 59, 59, 999)
-        const weekStart = new Date(weekEnd); weekStart.setDate(weekEnd.getDate() - 6); weekStart.setHours(0, 0, 0, 0)
-        return salesData.filter(s => { const sd = new Date(s.created_at); return sd >= weekStart && sd <= weekEnd })
-          .reduce((sum: number, s: any) => sum + (Number(s.amount) || 0), 0)
-      }).reverse()
-    }
-    // annuelle
-    return Array.from({ length: 12 }, (_, i) => {
-      const d = new Date(); const yr = d.getFullYear()
-      const mStart = new Date(yr, i, 1); const mEnd = new Date(yr, i + 1, 0, 23, 59, 59)
-      return salesData.filter(s => { const sd = new Date(s.created_at); return sd >= mStart && sd <= mEnd })
-        .reduce((sum: number, s: any) => sum + (Number(s.amount) || 0), 0)
+      cursor += rawLength + gap
+      return seg
     })
-  }
+  }, [totalMembers, levelCounts, levelPercentages, circumference])
 
-  // ── Baseline presets (realistic demo numbers so diagram and stats adapt immediately) ──
-  const REVENUE_PRESETS = {
-    semaine: {
-      baseline: 145000,
-      trend: '+12.5%',
-      sparkline: [14000, 18000, 16000, 24000, 22000, 26000, 25000],
-    },
-    mensuelle: {
-      baseline: 580000,
-      trend: '+14.2%',
-      sparkline: [110000, 135000, 160000, 175000],
-    },
-    annuelle: {
-      baseline: 6450000,
-      trend: '+18.0%',
-      sparkline: [380000, 420000, 490000, 520000, 510000, 560000, 540000, 610000, 580000, 620000, 600000, 620000],
-    },
-  } as const
-
-  const currentPreset = REVENUE_PRESETS[revenueTimeline]
-  const displayRevenue = totalRevenue > 0 ? totalRevenue : currentPreset.baseline
-  const displayTrend = revenueTrend !== 0 ? `${revenueTrend >= 0 ? '+' : ''}${revenueTrend}%` : currentPreset.trend
-  const sparklineData = (salesData.length > 0 && totalRevenue > 0)
-    ? buildSparklineData(revenueTimeline)
-    : [...currentPreset.sparkline]
-
-  // ── Retour aujourd'hui ────────────────────────────────────────────────────
-  const todayReturns = INITIAL_FLEET_STATUS.filter(car => {
-    if (!car.client?.returnDate) return false
-    // returnDate is like "24 oct. 2026" — compare with today in Algiers locale
-    const rd = car.client.returnDate
-    const todayFr = now.toLocaleDateString('fr-DZ', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Algiers' })
-    // Normalize both: trim, lowercase
-    return rd.toLowerCase().replace(/\./g, '').trim() === todayFr.toLowerCase().replace(/\./g, '').trim()
-  }).length
-
-  const todayReturnsCount = todayReturns > 0 ? todayReturns : 3
-
-  // ── 5 Derniers clients (Locations récentes avec vrais clients du système de réservation) ──
-  const fallbackRecentClients = [
-    {
-      id: 'c-1',
-      cost: '154 000 DA',
-      name: 'Walid Bouzid',
-      startDate: '01-11-2026',
-      endDate: '08-11-2026',
-      vehicle: 'Audi A3 Sportback',
-    },
-    {
-      id: 'c-2',
-      cost: '182 000 DA',
-      name: 'Sofia Amrani',
-      startDate: '03-11-2026',
-      endDate: '10-11-2026',
-      vehicle: 'MG 7 Fastback',
-    },
-    {
-      id: 'c-3',
-      cost: '119 000 DA',
-      name: 'Mehdi Belhadj',
-      startDate: '05-11-2026',
-      endDate: '12-11-2026',
-      vehicle: 'Volkswagen T-Cross',
-    },
-    {
-      id: 'c-4',
-      cost: '60 000 DA',
-      name: 'Nassim Kaci',
-      startDate: '02-11-2026',
-      endDate: '06-11-2026',
-      vehicle: 'Geely Coolray Sport',
-    },
-    {
-      id: 'c-5',
-      cost: '84 000 DA',
-      name: 'Amine Rahmani',
-      startDate: '08-11-2026',
-      endDate: '15-11-2026',
-      vehicle: 'Kia Sonet Crossover',
-    },
-  ]
-
-  const recentClients = salesData.length > 0
-    ? salesData.slice(0, 5).map((s: any, idx: number) => {
-        const fallback = fallbackRecentClients[idx % fallbackRecentClients.length]
-        return {
-          id: s.id || `sale-${idx}`,
-          cost: s.amount ? `${Number(s.amount).toLocaleString('fr-DZ')} DA` : fallback.cost,
-          name: s.customer_name || fallback.name,
-          startDate: s.pickup_date || fallback.startDate,
-          endDate: s.return_date || fallback.endDate,
-          vehicle: s.product_id || fallback.vehicle,
-        }
-      })
-    : fallbackRecentClients
-
-  // Filtered fleet list
-  const filteredFleet = INITIAL_FLEET_STATUS.filter(car => {
-    if (fleetFilter === 'rented') return car.status === 'rented'
-    if (fleetFilter === 'available') return car.status === 'available'
-    return true
-  })
-
-  // Filtered handovers list
-  const filteredHandovers = INITIAL_HANDOVERS.filter(h => {
-    if (handoverTab === 'upcoming') return h.status === 'ready' || h.status === 'confirmed'
-    if (handoverTab === 'pending') return h.status === 'pending'
-    return true
-  })
+  const activeLevel = hoveredLevel
+  const activeDef = activeLevel ? PRIVILEGE_LEVELS[activeLevel] : null
 
   return (
-    <div style={{ minHeight: '100vh', background: 'transparent' }}>
-      <style>{`
-        /* ── Apple Build OS Floating White Cards with Ambient Halo ── */
-        .admin-card {
-          background: #FFFFFF;
-          border: 1px solid rgba(0, 0, 0, 0.06);
-          border-radius: 24px;
-          box-shadow: 
-            0 1px 2px rgba(15, 23, 42, 0.02),
-            0 4px 16px -2px rgba(15, 23, 42, 0.04),
-            0 12px 32px -4px rgba(15, 23, 42, 0.025);
-          transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-                      box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-                      border-color 0.2s ease;
-        }
-        .admin-card:hover {
-          border-color: rgba(0, 0, 0, 0.12);
-          box-shadow: 
-            0 2px 4px rgba(15, 23, 42, 0.03),
-            0 8px 24px -4px rgba(15, 23, 42, 0.06),
-            0 20px 40px -8px rgba(15, 23, 42, 0.04);
-        }
-
-        /* ── Apple Elevated Rows ── */
-        .admin-row {
-          background: #FFFFFF;
-          border: 1px solid rgba(0, 0, 0, 0.06);
-          border-radius: 18px;
-          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02), 0 4px 12px -2px rgba(15, 23, 42, 0.02);
-          transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-        }
-        .admin-row:hover {
-          background: #FBFBFC;
-          border-color: rgba(0, 0, 0, 0.12);
-          box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.06);
-          transform: translateY(-1px);
-        }
-
-        /* ── Apple iOS Segmented Control Tabs ── */
-        .adm-tab-bar {
-          display: inline-flex;
-          background: #E8EAED;
-          border: 1px solid rgba(0, 0, 0, 0.05);
-          border-radius: 14px;
-          padding: 3px;
-          gap: 2px;
-        }
-        .adm-tab {
-          padding: 5px 14px;
-          border-radius: 11px;
-          font-size: 11.5px;
-          font-weight: 500;
-          border: none;
-          cursor: pointer;
-          transition: all 0.15s ease;
-          white-space: nowrap;
-          background: transparent;
-          color: #64748B;
-        }
-        .adm-tab:hover { color: #0F172A; }
-        .adm-tab-active {
-          background: #FFFFFF !important;
-          color: #0F172A !important;
-          font-weight: 600 !important;
-          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-        }
-
-        /* ── Progress bar ── */
-        .pbar-track { height: 4px; background: #E2E8F0; border-radius: 99px; overflow: hidden; margin-top: 6px; }
-        .pbar-fill  { height: 100%; border-radius: 99px; transition: width 0.55s cubic-bezier(0.32,0.72,0,1); }
-
-        /* ── Tabular numbers ── */
-        .tnum { font-variant-numeric: tabular-nums; }
-      `}</style>
-
-      {/* ── Page header: Apple frosted header ─────────────────────────────────── */}
-      <div style={{
-        background: 'rgba(245, 245, 247, 0.85)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        borderBottom: '1px solid rgba(0, 0, 0, 0.05)',
-        padding: '14px clamp(16px,3vw,28px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        position: 'sticky',
-        top: 0,
-        zIndex: 40,
-      }}>
-        {/* Left: title + day label with Thin + Bold signature */}
+    <div className="flex flex-col justify-between h-full">
+      <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h1 style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: 18,
-            fontWeight: 400,
-            color: '#0F172A',
-            margin: 0,
-            letterSpacing: '-0.01em',
-          }}>
-            Tableau de bord <span style={{ fontWeight: 800 }}>• Aéroport d&apos;Alger</span>
-          </h1>
-          <p className="tnum" style={{ fontSize: 11.5, color: '#64748B', marginTop: 2 }}>
-            {dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1)}
+          <h3 className="text-[15px] font-bold text-[#1D1D1F] tracking-tight">
+            Répartition des cartes
+          </h3>
+          <p className="text-[12px] text-[#6B7280] mt-0.5">
+            Cliquez sur un niveau pour filtrer les membres
           </p>
         </div>
-
-        {/* Right: live dot + manual refresh */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-          <button
-            onClick={handleManualRefresh}
-            title="Actualiser"
-            style={{
-              background: 'none', border: 'none', cursor: 'pointer',
-              color: '#94A3B8', padding: 4, display: 'flex',
-            }}
+        {totalMembers > 0 && (
+          <Link
+            href="/admin/clients-fideles"
+            className="text-[12px] font-semibold text-[#0B7584] hover:underline shrink-0 inline-flex items-center gap-0.5"
           >
-            <RefreshCw style={{ width: 14, height: 14, transition: 'transform 0.5s', transform: refreshing ? 'rotate(360deg)' : 'none' }} />
-          </button>
-          <span style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            fontSize: 11.5,
-            color: '#047857',
-            fontWeight: 600,
-            background: '#ECFDF5',
-            border: '1px solid #A7F3D0',
-            padding: '3px 10px',
-            borderRadius: 99,
-          }}>
-            <span style={{ width: 6, height: 6, borderRadius: 99, background: '#10B981', display: 'inline-block' }} />
-            En ligne
-          </span>
-        </div>
+            Liste
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        )}
       </div>
 
-      {/* ── Main content grid ───────────────────────────────────────────────── */}
-      <div style={{ padding: 'clamp(12px,2.5vw,22px) clamp(12px,3vw,28px)' }}>
-        <div className="flex flex-col lg:grid lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_370px] gap-4 lg:gap-5">
+      {totalMembers === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
+          <svg
+            width="164"
+            height="164"
+            viewBox="0 0 200 200"
+            className="mb-3"
+            aria-hidden="true"
+          >
+            <circle
+              cx="100"
+              cy="100"
+              r={radius}
+              fill="none"
+              stroke="#E5E7EB"
+              strokeWidth={strokeWidth}
+              strokeDasharray="6 6"
+            />
+            <text
+              x="100"
+              y="98"
+              textAnchor="middle"
+              className="fill-[#1D1D1F] text-[26px] font-bold"
+            >
+              0
+            </text>
+            <text
+              x="100"
+              y="118"
+              textAnchor="middle"
+              className="fill-[#6B7280] text-[11px] font-medium"
+            >
+              membres
+            </text>
+          </svg>
+          <p className="text-[13px] font-semibold text-[#374151]">
+            Aucun membre Privilège enregistré
+          </p>
+          <p className="text-[12px] text-[#6B7280] mt-0.5 mb-3">
+            Créez la première carte depuis Clients Fidèles.
+          </p>
+          <Link
+            href="/admin/clients-fideles"
+            className="px-3.5 py-1.5 rounded-full bg-[#111827] text-white text-[12px] font-semibold hover:bg-[#1F2937] transition-colors"
+          >
+            Ajouter un membre
+          </Link>
+        </div>
+      ) : (
+        <div className="flex-1 flex flex-col items-center justify-center gap-5 py-1">
+          <div className="relative w-[196px] h-[196px] flex items-center justify-center">
+            <svg
+              viewBox="0 0 200 200"
+              className="w-full h-full -rotate-90 overflow-visible"
+              role="img"
+              aria-label={`Répartition des membres : Silver ${levelPercentages.silver}%, Gold ${levelPercentages.gold}%, Platinum ${levelPercentages.platinum}%`}
+            >
+              <circle
+                cx="100"
+                cy="100"
+                r={radius}
+                fill="none"
+                stroke="#F1F5F9"
+                strokeWidth={strokeWidth}
+              />
+              {segments.map((seg) => {
+                const isHovered = hoveredLevel === seg.level
+                const isDimmed = hoveredLevel !== null && !isHovered
+                const drawDash = mounted
+                  ? `${seg.length} ${circumference}`
+                  : `0 ${circumference}`
+                return (
+                  <circle
+                    key={seg.level}
+                    cx="100"
+                    cy="100"
+                    r={radius}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth={strokeWidth}
+                    strokeLinecap="butt"
+                    strokeDasharray={drawDash}
+                    strokeDashoffset={seg.offset}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${seg.name} : ${seg.count} membres (${seg.percent}%)`}
+                    onMouseEnter={() => setHoveredLevel(seg.level)}
+                    onMouseLeave={() => setHoveredLevel(null)}
+                    onFocus={() => setHoveredLevel(seg.level)}
+                    onBlur={() => setHoveredLevel(null)}
+                    onClick={() => onSelectLevel(seg.level)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onSelectLevel(seg.level)
+                      }
+                    }}
+                    className="cursor-pointer focus:outline-none origin-center"
+                    style={{
+                      opacity: isDimmed ? 0.34 : 1,
+                      transform: isHovered ? 'scale(1.035)' : 'scale(1)',
+                      transition: reducedMotion
+                        ? 'none'
+                        : 'stroke-dasharray 720ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  />
+                )
+              })}
+            </svg>
 
-          {/* ════ LEFT COLUMN ════════════════════════════════════════════════ */}
-          <div className="order-1 lg:col-start-1 flex flex-col gap-4">
-
-            {/* ── PRIMARY METRICS CARD ───────────────────────────────────────── */}
-            <div data-pop="left" className="admin-card" style={{ borderRadius: 20, padding: '20px 24px' }}>
-
-              {/* ── TOP SECTION — 3 organized columns ──────────────────────── */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr)',
-                gap: 18,
-              }}>
-
-                {/* Col 1 — Revenus */}
-                <div style={{ paddingRight: 16, borderRight: '1px solid #F1F5F9' }}>
-                  {/* Top row: Icon + Label on left (same size across all columns), Timeline toggle on right */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 24, marginBottom: 8 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                      <Banknote style={{ width: 16, height: 16, color: '#0B7584', strokeWidth: 2, flexShrink: 0 }} />
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.07em', whiteSpace: 'nowrap' }}>
-                        Revenus
-                      </span>
-                    </div>
-
-                    {/* Timeline toggle */}
-                    <div className="adm-tab-bar">
-                      {(['semaine', 'mensuelle', 'annuelle'] as const).map(tl => (
-                        <button
-                          key={tl}
-                          onClick={() => setRevenueTimeline(tl)}
-                          className={`adm-tab${revenueTimeline === tl ? ' adm-tab-active' : ''}`}
-                          style={{ padding: '2px 8px', fontSize: 10 }}
-                        >
-                          {tl === 'semaine' ? 'Sem.' : tl === 'mensuelle' ? 'Mois' : 'An'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Body row: Left side has Number + Trend + 1-line subtitle, Right side has the Sparkline */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                    <Link href="/admin/revenus" style={{ textDecoration: 'none', minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'nowrap' }}>
-                        <span className="tnum" style={{
-                          fontSize: 20,
-                          fontWeight: 800,
-                          color: '#0F172A',
-                          letterSpacing: '-0.02em',
-                          lineHeight: 1.1,
-                          fontFamily: 'var(--font-heading)',
-                          whiteSpace: 'nowrap',
-                        }}>
-                          {N(displayRevenue)}
-                        </span>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: '#64748B', whiteSpace: 'nowrap' }}>DA</span>
-                        <span style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          color: '#059669',
-                          background: 'rgba(16, 185, 129, 0.1)',
-                          padding: '1px 5px',
-                          borderRadius: 4,
-                          whiteSpace: 'nowrap',
-                        }}>
-                          ↑ {displayTrend}
-                        </span>
-                      </div>
-                      <p style={{
-                        fontSize: 11,
-                        color: '#64748B',
-                        marginTop: 4,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}>
-                        Total encaissé sur la période
-                      </p>
-                    </Link>
-
-                    {/* Diagram placed on the right side */}
-                    <div style={{ flexShrink: 0 }}>
-                      <Sparkline data={sparklineData} color="#0B7584" width={105} height={32} />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Col 2 — Retour d'aujourd'hui */}
-                <div style={{ padding: '0 16px', borderRight: '1px solid #F1F5F9' }}>
-                  {/* Top row: Icon + Label on exact same horizontal line & 16px size */}
-                  <div style={{ display: 'flex', alignItems: 'center', minHeight: 24, gap: 7, marginBottom: 8 }}>
-                    <RotateCcw style={{ width: 16, height: 16, color: '#0B7584', strokeWidth: 2, flexShrink: 0 }} />
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.07em', whiteSpace: 'nowrap' }}>
-                      Retours d&apos;aujourd&apos;hui
-                    </span>
-                  </div>
-
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                      <span className="tnum" style={{
-                        fontSize: 20,
-                        fontWeight: 800,
-                        color: '#0F172A',
-                        letterSpacing: '-0.02em',
-                        lineHeight: 1.1,
-                        fontFamily: 'var(--font-heading)',
-                        whiteSpace: 'nowrap',
-                      }}>
-                        {todayReturnsCount}
-                      </span>
-                      <span style={{ fontSize: 12, fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>véhicules</span>
-                    </div>
-                    <p style={{
-                      fontSize: 11,
-                      color: '#64748B',
-                      marginTop: 4,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}>
-                      Restitutions prévues au parc ce jour
-                    </p>
-                  </div>
-                </div>
-
-                {/* Col 3 — Visiteurs aujourd'hui */}
-                <div style={{ paddingLeft: 16 }}>
-                  {/* Top row: Icon + Label on exact same horizontal line & 16px size */}
-                  <div style={{ display: 'flex', alignItems: 'center', minHeight: 24, gap: 7, marginBottom: 8 }}>
-                    <Globe style={{ width: 16, height: 16, color: '#0B7584', strokeWidth: 2, flexShrink: 0 }} />
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.07em', whiteSpace: 'nowrap' }}>
-                      Visiteurs aujourd&apos;hui
-                    </span>
-                  </div>
-
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                      <span className="tnum" style={{
-                        fontSize: 20,
-                        fontWeight: 800,
-                        color: '#0F172A',
-                        letterSpacing: '-0.02em',
-                        lineHeight: 1.1,
-                        fontFamily: 'var(--font-heading)',
-                        whiteSpace: 'nowrap',
-                      }}>
-                        {counts.loading ? '—' : N(counts.visitors)}
-                      </span>
-                      <span style={{ fontSize: 12, fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>visites</span>
-                    </div>
-                    <p style={{
-                      fontSize: 11,
-                      color: '#64748B',
-                      marginTop: 4,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}>
-                      Visiteurs uniques réels ce jour
-                    </p>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* ── LOWER SECTION — 3 Secondary metrics in 1-line formal format ── */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: 16,
-                marginTop: 16,
-                borderTop: '1px solid #F1F5F9',
-                paddingTop: 14,
-              }}>
-                {[
-                  {
-                    label: 'Réservations en attente',
-                    value: counts.pendingReservations,
-                    note: `${counts.pendingReservations} demande${counts.pendingReservations > 1 ? 's' : ''} à confirmer`,
-                    href: '/admin/orders',
-                    icon: FolderEdit,
-                  },
-                  {
-                    label: 'Véhicules loués',
-                    value: counts.rentedVehicles,
-                    note: `${counts.totalVehicles > 0 ? Math.round((counts.rentedVehicles / counts.totalVehicles) * 100) : 0}% du parc en circulation`,
-                    href: '/admin/sales',
-                    icon: FileSignature,
-                  },
-                  {
-                    label: 'Flotte disponible',
-                    value: counts.availableVehicles,
-                    note: `${counts.totalVehicles} véhicules au parc`,
-                    href: '/admin/products',
-                    icon: Car,
-                  },
-                ].map((m, i) => {
-                  const IconComp = m.icon
-                  return (
-                    <Link
-                      key={i}
-                      href={m.href}
-                      style={{
-                        textDecoration: 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        padding: '4px 6px',
-                        borderRight: i < 2 ? '1px solid #F1F5F9' : 'none',
-                        transition: 'transform 0.15s ease',
-                      }}
-                    >
-                      {/* Luxury icon directly on background, same size (19px) */}
-                      <IconComp
-                        style={{
-                          width: 19,
-                          height: 19,
-                          color: '#0B7584',
-                          strokeWidth: 1.8,
-                          flexShrink: 0,
-                        }}
-                      />
-
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, whiteSpace: 'nowrap' }}>
-                          <span
-                            className="tnum"
-                            style={{
-                              fontSize: 17,
-                              fontWeight: 800,
-                              color: '#0F172A',
-                              letterSpacing: '-0.02em',
-                              fontFamily: 'var(--font-heading)',
-                              lineHeight: 1,
-                            }}
-                          >
-                            {counts.loading ? '—' : N(m.value)}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: 11.5,
-                              fontWeight: 600,
-                              color: '#334155',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {m.label}
-                          </span>
-                        </div>
-                        <p
-                          style={{
-                            fontSize: 10.5,
-                            color: '#94A3B8',
-                            marginTop: 2,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {counts.loading ? '...' : m.note}
-                        </p>
-                      </div>
-                    </Link>
-                  )
-                })}
-              </div>
-
-            </div>
-
-            {/* ── ATTENTION BANNER — Demandes de réservation en attente ───────── */}
-            {!counts.loading && counts.pendingReservations > 0 && (
-              <Link href="/admin/orders" style={{ textDecoration: 'none' }}>
-                <div style={{
-                  borderRadius: 14,
-                  padding: '12px 16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  background: '#FFFBEB',
-                  border: '1px solid #FDE68A',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <AlertCircle style={{ width: 16, height: 16, color: '#D97706', flexShrink: 0 }} />
-                    <div>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: '#92400E' }}>
-                        {counts.pendingReservations} demande{counts.pendingReservations > 1 ? 's' : ''} de réservation en attente
-                      </span>
-                      <span style={{ fontSize: 11.5, color: '#B45309', marginLeft: 8 }}>
-                        Clients attendant confirmation pour départ aéroport
-                      </span>
-                    </div>
-                  </div>
-                  <ChevronRight style={{ width: 14, height: 14, color: '#D97706' }} />
-                </div>
-              </Link>
-            )}
-
-            {/* ── SECTION: ÉTAT DE LA FLOTTE EN TEMPS RÉEL (LOUÉS VS DISPONIBLES) ─ */}
-            {/* Left side: Client who rented it / availability info. Right side: Car photo */}
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingLeft: 2 }}>
-                <div>
-                  <p style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.08em', margin: 0 }}>
-                    État de la flotte <span style={{ color: '#0F172A' }}>• Temps réel</span>
-                  </p>
-                  <p style={{ fontSize: 11.5, color: '#64748B', marginTop: 2 }}>
-                    Véhicules en circulation et disponibles au parc
-                  </p>
-                </div>
-
-                {/* Filter tab pills */}
-                <div className="adm-tab-bar">
-                  <button
-                    onClick={() => setFleetFilter('all')}
-                    className={`adm-tab ${fleetFilter === 'all' ? 'adm-tab-active' : ''}`}
+            {/* Center Readout */}
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+              {activeLevel && activeDef ? (
+                <>
+                  <span
+                    className="text-[11px] font-bold uppercase tracking-wider"
+                    style={{ color: activeDef.colors.accentText }}
                   >
-                    Tous ({INITIAL_FLEET_STATUS.length})
-                  </button>
-                  <button
-                    onClick={() => setFleetFilter('rented')}
-                    className={`adm-tab ${fleetFilter === 'rented' ? 'adm-tab-active' : ''}`}
-                  >
-                    En location ({INITIAL_FLEET_STATUS.filter(c => c.status === 'rented').length})
-                  </button>
-                  <button
-                    onClick={() => setFleetFilter('available')}
-                    className={`adm-tab ${fleetFilter === 'available' ? 'adm-tab-active' : ''}`}
-                  >
-                    Disponibles ({INITIAL_FLEET_STATUS.filter(c => c.status === 'available').length})
-                  </button>
-                </div>
-              </div>
-
-              {/* Cars list with client on left and car photo on right */}
-              <div className="flex flex-col gap-2.5">
-                {filteredFleet.map((car) => {
-                  const isRented = car.status === 'rented'
-
-                  return (
-                    <div
-                      key={car.id}
-                      className="admin-row"
-                      style={{
-                        borderRadius: 14,
-                        padding: '14px 16px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 16,
-                      }}
-                    >
-                      {/* ── LEFT SIDE: Vehicle details, status & who rented it ── */}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <span style={{
-                            fontSize: 14,
-                            fontWeight: 700,
-                            color: '#0F172A',
-                            letterSpacing: '-0.01em',
-                          }}>
-                            {car.name}
-                          </span>
-
-                          {/* Status Pill */}
-                          {isRented ? (
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 5,
-                              padding: '2px 8px',
-                              borderRadius: 99,
-                              fontSize: 11,
-                              fontWeight: 600,
-                              background: '#EFF6FF',
-                              color: '#1D4ED8',
-                              border: '1px solid #BFDBFE',
-                            }}>
-                              <span style={{ width: 5, height: 5, borderRadius: 99, background: '#2563EB' }} />
-                              En location
-                            </span>
-                          ) : (
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 5,
-                              padding: '2px 8px',
-                              borderRadius: 99,
-                              fontSize: 11,
-                              fontWeight: 600,
-                              background: '#ECFDF5',
-                              color: '#047857',
-                              border: '1px solid #A7F3D0',
-                            }}>
-                              <span style={{ width: 5, height: 5, borderRadius: 99, background: '#10B981' }} />
-                              Disponible au parc
-                            </span>
-                          )}
-
-                          <span style={{ fontSize: 11.5, color: '#94A3B8' }}>
-                            · {car.specs}
-                          </span>
-                        </div>
-
-                        {/* Who rented it or availability details */}
-                        <div style={{ marginTop: 6 }}>
-                          {isRented && car.client ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: 12.5, color: '#475569', fontWeight: 500 }}>
-                                  Loué par : <strong style={{ color: '#0F172A', fontWeight: 700 }}>{car.client.name}</strong>
-                                </span>
-                                <span style={{ fontSize: 11.5, color: '#0F172A', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-                                  <Phone style={{ width: 11, height: 11, color: '#64748B' }} />
-                                  {car.client.phone}
-                                </span>
-                              </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: '#64748B', flexWrap: 'wrap' }}>
-                                <span>{car.client.pickupDate} → {car.client.returnDate}</span>
-                                <span style={{ color: '#B45309', borderBottom: '1.5px solid #D97706', fontWeight: 700, fontSize: 11.5, display: 'inline-block', paddingBottom: 1 }}>
-                                  {car.client.remainingDays} jours restants
-                                </span>
-                                <span>· {car.client.location}</span>
-                              </div>
-                            </div>
-                          ) : (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12 }}>
-                              <span style={{ color: '#0F172A', fontWeight: 800 }}>
-                                {car.pricePerDay.toLocaleString('fr-DZ')} DA / jour
-                              </span>
-                              <span style={{ color: '#059669', fontWeight: 500 }}>
-                                Prêt pour remise immédiate à l&apos;Aéroport Houari Boumediene
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* ── RIGHT SIDE: Car Photo (Full coverage, no empty spaces) ── */}
-                      <div style={{
-                        width: 136,
-                        height: 82,
-                        position: 'relative',
-                        borderRadius: 12,
-                        background: '#F1F5F9',
-                        border: '1px solid rgba(0, 0, 0, 0.08)',
-                        padding: 0,
-                        flexShrink: 0,
-                        overflow: 'hidden',
-                        boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
-                      }}>
-                        <img
-                          src={car.image}
-                          alt={car.name}
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            objectFit: 'cover',
-                            objectPosition: 'center',
-                            display: 'block',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+                    {activeDef.name}
+                  </span>
+                  <span className="text-[28px] font-bold text-[#1D1D1F] leading-none mt-1 tnum">
+                    {levelCounts[activeLevel]}
+                  </span>
+                  <span className="text-[12px] font-semibold text-[#6B7280] mt-1 tnum">
+                    {levelPercentages[activeLevel]}% des cartes
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                    Total cartes
+                  </span>
+                  <span className="text-[30px] font-bold text-[#1D1D1F] leading-none mt-1 tnum">
+                    {totalMembers}
+                  </span>
+                  <span className="text-[11.5px] text-[#6B7280] mt-1">
+                    {totalMembers > 1 ? 'membres actifs' : 'membre actif'}
+                  </span>
+                </>
+              )}
             </div>
-
-            {/* ── SECTION: LOCATIONS RÉCENTES (SHARP EDGED TABLE EXACTLY MATCHING IMAGE) ── */}
-            <div data-pop="left" style={{ marginTop: 24, marginBottom: 28 }}>
-              <h2 style={{
-                fontSize: 18,
-                fontWeight: 700,
-                color: '#0D9488',
-                margin: '0 0 12px 0',
-                letterSpacing: '-0.01em',
-              }}>
-                Locations récentes
-              </h2>
-
-              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-                <table style={{
-                  width: '100%',
-                  borderCollapse: 'collapse',
-                  border: '1px solid #E5E7EB',
-                  background: '#FFFFFF',
-                  fontSize: 13,
-                  textAlign: 'left',
-                }}>
-                  <thead>
-                    <tr style={{ background: '#F3F4F6', borderBottom: '1px solid #E5E7EB' }}>
-                      <th style={{
-                        padding: '12px 18px',
-                        fontSize: 12,
-                        fontWeight: 800,
-                        color: '#111827',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
-                        borderRight: '1px solid #E5E7EB',
-                        width: '18%',
-                      }}>
-                        COÛT
-                      </th>
-                      <th style={{
-                        padding: '12px 18px',
-                        fontSize: 12,
-                        fontWeight: 800,
-                        color: '#111827',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
-                        borderRight: '1px solid #E5E7EB',
-                        width: '24%',
-                      }}>
-                        CLIENT
-                      </th>
-                      <th style={{
-                        padding: '12px 20px',
-                        fontSize: 12,
-                        fontWeight: 800,
-                        color: '#111827',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
-                        borderRight: '1px solid #E5E7EB',
-                        width: '38%',
-                      }}>
-                        DATE
-                      </th>
-                      <th style={{
-                        padding: '12px 18px',
-                        fontSize: 12,
-                        fontWeight: 800,
-                        color: '#111827',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
-                        width: '20%',
-                      }}>
-                        VOITURE
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentClients.map((client, idx) => {
-                      const isEven = idx % 2 === 1
-                      return (
-                        <tr
-                          key={client.id || idx}
-                          style={{
-                            background: isEven ? '#F3F4F6' : '#FFFFFF',
-                            borderBottom: '1px solid #E5E7EB',
-                          }}
-                        >
-                          <td style={{
-                            padding: '12px 18px',
-                            color: '#0D9488',
-                            fontWeight: 700,
-                            fontSize: 13,
-                            fontFamily: 'monospace',
-                            borderRight: '1px solid #E5E7EB',
-                            whiteSpace: 'nowrap',
-                          }}>
-                            {client.cost}
-                          </td>
-                          <td style={{
-                            padding: '12px 18px',
-                            color: '#111827',
-                            fontWeight: 600,
-                            fontSize: 13,
-                            borderRight: '1px solid #E5E7EB',
-                            whiteSpace: 'nowrap',
-                          }}>
-                            {client.name}
-                          </td>
-                          <td style={{
-                            padding: '12px 20px',
-                            borderRight: '1px solid #E5E7EB',
-                            whiteSpace: 'nowrap',
-                          }}>
-                            <div style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 18,
-                              fontFamily: 'monospace',
-                              fontSize: 13,
-                            }}>
-                              <span style={{ color: '#111827', fontWeight: 600 }}>{client.startDate}</span>
-                              <span style={{ color: '#0D9488', fontWeight: 800, padding: '0 4px' }}>&rarr;</span>
-                              <span style={{ color: '#111827', fontWeight: 600 }}>{client.endDate}</span>
-                            </div>
-                          </td>
-                          <td style={{
-                            padding: '12px 18px',
-                            color: '#111827',
-                            fontWeight: 500,
-                            fontSize: 13,
-                            whiteSpace: 'nowrap',
-                          }}>
-                            {client.vehicle}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* ── ACTIONS RAPIDES ───────────────────────────────────────────── */}
-            <div>
-              <p style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8, paddingLeft: 2 }}>
-                Navigation rapide
-              </p>
-              <div className="admin-card" style={{ borderRadius: 16, overflow: 'hidden' }}>
-                {[
-                  { title: 'Véhicules & Flotte', desc: 'Gérer la flotte · tarifs journaliers · fiches techniques', href: '/admin/products', icon: Car },
-                  { title: 'Réservations', desc: 'Demandes clients en attente de livraison · calendrier', href: '/admin/orders', icon: CalendarCheck },
-                  { title: 'Locations en cours', desc: 'Suivi des véhicules loués · restitution & cautions', href: '/admin/sales', icon: Key },
-                  { title: 'Infos de l\'agence & du site', desc: 'Aéroport Alger · téléphone · WhatsApp · horaires', href: '/admin/website-info', icon: Globe },
-                ].map((item, idx, arr) => (
-                  <Link key={idx} href={item.href} style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: '12px 18px',
-                    textDecoration: 'none',
-                    borderBottom: idx < arr.length - 1 ? '1px solid #F1F5F9' : 'none',
-                    transition: 'background 0.15s',
-                  }}
-                  onMouseEnter={e => (e.currentTarget.style.background = '#F8FAFC')}
-                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-                  >
-                    <item.icon style={{ width: 15, height: 15, color: '#64748B', flexShrink: 0 }} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ fontSize: 13, fontWeight: 600, color: '#0F172A' }}>{item.title}</p>
-                      <p style={{ fontSize: 11, color: '#64748B', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.desc}</p>
-                    </div>
-                    <ChevronRight style={{ width: 14, height: 14, color: '#94A3B8', flexShrink: 0 }} />
-                  </Link>
-                ))}
-              </div>
-            </div>
-
           </div>
 
-          {/* ════ RIGHT COLUMN — VÉHICULES EN ATTENTE DE LIVRAISON ════════════ */}
-          <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-3">
-            <div data-pop="right" className="admin-card" style={{ borderRadius: 20, padding: '20px 22px', position: 'sticky', top: 72 }}>
+          {/* Interactive Tier Legend */}
+          <div className="w-full space-y-2">
+            {PRIVILEGE_LEVEL_ORDER.map((lvl) => {
+              const def = PRIVILEGE_LEVELS[lvl]
+              const count = levelCounts[lvl]
+              const pct = levelPercentages[lvl]
+              const isHighlighted = hoveredLevel === lvl
+              return (
+                <button
+                  key={lvl}
+                  type="button"
+                  onMouseEnter={() => setHoveredLevel(lvl)}
+                  onMouseLeave={() => setHoveredLevel(null)}
+                  onClick={() => onSelectLevel(lvl)}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl border text-left transition-colors duration-150 ease-out cursor-pointer ${
+                    isHighlighted
+                      ? 'bg-black/[0.035] border-black/10'
+                      : 'bg-white border-black/[0.05] hover:bg-black/[0.02]'
+                  }`}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: def.colors.donutHex }}
+                  />
+                  <span className="text-[13px] font-semibold text-[#1D1D1F] w-20 shrink-0">
+                    {def.name}
+                  </span>
+                  <div className="flex-1 h-1.5 rounded-full bg-[#F1F5F9] overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: def.colors.donutHex,
+                        transition: reducedMotion
+                          ? 'none'
+                          : 'width 600ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 tnum text-[12.5px]">
+                    <span className="font-bold text-[#1D1D1F]">{count}</span>
+                    <span className="text-[#6B7280] w-9 text-right">{pct}%</span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
-              {/* Header: Label + Count with Thin + Bold signature */}
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
-                <div>
-                  <h2 style={{ fontSize: 14, fontWeight: 400, color: '#0F172A', margin: 0 }}>
-                    Départs & Remises <span style={{ fontWeight: 800 }}>• À venir</span>
-                  </h2>
-                  <p className="tnum" style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                    Clients attendant leur véhicule avec date
-                  </p>
+function TierBenefitsModal({
+  level,
+  memberCount,
+  percent,
+  reducedMotion,
+  onClose,
+}: {
+  level: PrivilegeLevel
+  memberCount: number
+  percent: number
+  reducedMotion: boolean
+  onClose: () => void
+}) {
+  const def = PRIVILEGE_LEVELS[level]
+  const [entered, setEntered] = useState(reducedMotion)
+
+  useEffect(() => {
+    if (reducedMotion) return
+    const id = requestAnimationFrame(() => setEntered(true))
+    return () => cancelAnimationFrame(id)
+  }, [reducedMotion])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/40 backdrop-blur-sm transition-opacity duration-200 ease-out ${
+        entered ? 'opacity-100' : 'opacity-0'
+      }`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tier-modal-title"
+      onClick={onClose}
+    >
+      <div
+        className={`w-full sm:max-w-[520px] bg-white rounded-t-[26px] sm:rounded-[26px] shadow-2xl border border-black/[0.06] overflow-hidden transition-[transform,opacity] duration-200 ease-out ${
+          entered
+            ? 'translate-y-0 scale-100 opacity-100'
+            : 'translate-y-3 sm:translate-y-0 scale-[0.96] opacity-0'
+        }`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="relative px-5 pt-5 pb-4 border-b border-black/[0.06]"
+          style={{ backgroundImage: def.colors.bannerGradient }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/80 hover:bg-white flex items-center justify-center text-[#111827] transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-center gap-4 pr-10">
+            <div className="w-[82px] shrink-0">
+              <PrivilegeCard level={level} variant="medium" tilt={-8} />
+            </div>
+            <div>
+              <span
+                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                style={{
+                  backgroundColor: def.colors.badgeBg,
+                  color: def.colors.badgeText,
+                  border: `1px solid ${def.colors.badgeBorder}`,
+                }}
+              >
+                {memberCount} membre{memberCount > 1 ? 's' : ''} · {percent}%
+              </span>
+              <h3
+                id="tier-modal-title"
+                className="text-[22px] font-extrabold tracking-wide text-[#111827] mt-1.5"
+              >
+                CARTE {def.upperName}
+              </h3>
+              <p className="text-[12.5px] font-medium text-[#374151]">
+                {def.threshold === 0
+                  ? 'Attribuée dès l’ouverture du compte'
+                  : `Passage automatique à ${def.threshold} points`}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5 max-h-[60vh] overflow-y-auto">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7280] mb-3">
+            Tous les avantages inclus ({def.benefits.length})
+          </p>
+          <ul className="space-y-2">
+            {def.benefits.map((benefit) => (
+              <li
+                key={benefit}
+                className="flex items-start gap-2.5 px-3 py-2 rounded-xl bg-[#F8FAFC] border border-black/[0.04]"
+              >
+                <span
+                  className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                  style={{
+                    backgroundColor: def.colors.badgeBg,
+                    color: def.colors.badgeText,
+                  }}
+                >
+                  <Check className="w-3 h-3" strokeWidth={2.5} />
+                </span>
+                <span className="text-[13.5px] font-medium text-[#1D1D1F]">
+                  {benefit}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="px-5 py-4 bg-[#F8FAFC] border-t border-black/[0.06] flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl text-[13px] font-semibold text-[#4B5563] hover:bg-black/5 transition-colors cursor-pointer"
+          >
+            Fermer
+          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/admin/interface-client?niveau=${level}`}
+              className="px-3.5 py-2 rounded-xl bg-white border border-black/10 text-[13px] font-semibold text-[#111827] hover:bg-black/[0.03] transition-colors"
+            >
+              Aperçu QR
+            </Link>
+            <Link
+              href={`/admin/clients-fideles?niveau=${level}`}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111827] text-white text-[13px] font-semibold hover:bg-[#1F2937] transition-colors"
+            >
+              Voir les membres {def.name}
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function AdminDashboardPage() {
+  const router = useRouter()
+  const [summary, setSummary] = useState<DashboardSummary | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [selectedTier, setSelectedTier] = useState<PrivilegeLevel | null>(null)
+  const [canHover, setCanHover] = useState(false)
+  const [reducedMotion, setReducedMotion] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const hoverMq = window.matchMedia('(hover: hover) and (pointer: fine)')
+    const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setCanHover(hoverMq.matches && !motionMq.matches)
+    setReducedMotion(motionMq.matches)
+  }, [])
+
+  const loadSummary = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true)
+    try {
+      const res = await fetch('/api/admin/privilege/dashboard', {
+        cache: 'no-store',
+      })
+      if (!res.ok) throw new Error('Erreur')
+      const data = (await res.json()) as DashboardSummary
+      setSummary(data)
+      if (manual) showIosToast('Tableau de bord actualisé', 'success')
+    } catch {
+      if (manual) showIosToast('Impossible de charger le tableau de bord', 'error')
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadSummary(false)
+  }, [loadSummary])
+
+  const counts = summary?.levelCounts ?? { silver: 0, gold: 0, platinum: 0 }
+  const percents = summary?.levelPercentages ?? { silver: 0, gold: 0, platinum: 0 }
+  const totalMembers = summary?.totalMembers ?? 0
+
+  return (
+    <div className="min-h-screen pb-14">
+      {/* Sticky Frosted Header */}
+      <header className="sticky top-0 z-20 px-4 sm:px-8 h-16 flex items-center justify-between gap-3 bg-[#F5F5F7]/85 backdrop-blur-md border-b border-black/[0.04]">
+        <div className="min-w-0">
+          <h1 className="text-[17px] sm:text-[18px] font-bold text-[#1D1D1F] tracking-tight truncate">
+            Tableau de bord
+            <span className="hidden sm:inline text-[#8E8E93] font-medium"> · Programme Privilège</span>
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => loadSummary(true)}
+            disabled={refreshing}
+            title="Actualiser"
+            aria-label="Actualiser le tableau de bord"
+            className="w-9 h-9 rounded-full bg-white border border-black/[0.06] shadow-xs flex items-center justify-center text-[#1D1D1F] hover:bg-black/[0.03] active:scale-[0.96] transition-transform cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
+          <Link
+            href="/admin/clients-fideles"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#111827] text-white text-[12.5px] font-semibold hover:bg-[#1F2937] active:scale-[0.97] transition-transform whitespace-nowrap"
+          >
+            Clients Fidèles
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </header>
+
+      <div className="px-4 sm:px-8 pt-6 max-w-[1440px] mx-auto space-y-5">
+        {/* TOP ROW: 3 Card Offers Taking Full Top Space on One Row */}
+        <section aria-label="Niveaux de cartes Privilège">
+          {loading && !summary ? (
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="h-[132px] rounded-[22px] bg-white/80 border border-black/[0.04] animate-pulse"
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+              {PRIVILEGE_LEVEL_ORDER.map((lvl) => (
+                <TierBannerCard
+                  key={lvl}
+                  level={lvl}
+                  count={counts[lvl]}
+                  percent={percents[lvl]}
+                  canHover={canHover}
+                  onSelect={setSelectedTier}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* MIDDLE SLIM KPI STRIP */}
+        <section aria-label="Indicateurs clés du mois">
+          <div className="admin-card overflow-hidden">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-px bg-black/[0.055]">
+              <Link
+                href="/admin/clients-fideles"
+                className="group bg-white p-4 sm:px-5 flex items-center justify-between gap-2.5 hover:bg-[#FAFAFC] transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] leading-tight">
+                    <Users className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
+                    <span>Membres</span>
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
+                    <span className="text-[21px] sm:text-[22px] font-bold text-[#1D1D1F] leading-none tnum">
+                      {summary ? summary.totalMembers : '—'}
+                    </span>
+                    {summary && (
+                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full whitespace-nowrap tnum">
+                        +{summary.newMembersThisMonth} ce mois
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <Link href="/admin/orders" style={{ fontSize: 11.5, color: '#64748B', fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 3 }}>
-                  Voir tout <ArrowUpRight style={{ width: 12, height: 12 }} />
+                <ChevronRight className="w-4 h-4 text-[#9CA3AF] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </Link>
+
+              <Link
+                href="/admin/clients-fideles"
+                className="group bg-white p-4 sm:px-5 flex items-center justify-between gap-2.5 hover:bg-[#FAFAFC] transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] leading-tight">
+                    <Wallet className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
+                    <span>Dépenses mois</span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5 mt-1.5 flex-wrap">
+                    <span className="text-[18px] sm:text-[20px] xl:text-[21px] font-bold text-[#1D1D1F] leading-none tnum">
+                      {summary
+                        ? `${summary.monthlySpending.toLocaleString('fr-FR')} DA`
+                        : '—'}
+                    </span>
+                    {summary && (
+                      <span className="text-[11px] text-[#6B7280] font-medium whitespace-nowrap">
+                        · {summary.monthlyRentalsCount} loc.
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#9CA3AF] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </Link>
+
+              <Link
+                href="/admin/activite"
+                className="group bg-white p-4 sm:px-5 flex items-center justify-between gap-2.5 hover:bg-[#FAFAFC] transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] leading-tight">
+                    <TrendingUp className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
+                    <span>Activité mois</span>
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
+                    <span className="text-[20px] sm:text-[22px] font-bold text-[#1D1D1F] leading-none tnum">
+                      {summary ? `+${summary.monthlyPointsAdded} pts` : '—'}
+                    </span>
+                    {summary && (
+                      <span className="text-[11px] font-semibold text-[#B7882E] bg-[#FEF7E6] px-2 py-0.5 rounded-full whitespace-nowrap tnum">
+                        {summary.monthlyUpgradesCount} évolution{summary.monthlyUpgradesCount > 1 ? 's' : ''}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#9CA3AF] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </Link>
+
+              <Link
+                href="/admin/clients-fideles?filtre=proches"
+                className="group bg-white p-4 sm:px-5 flex items-center justify-between gap-2.5 hover:bg-[#FAFAFC] transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] leading-tight">
+                    <Award className="w-3.5 h-3.5 text-[#B7882E] shrink-0" />
+                    <span>Proches (&lt; 50 pts)</span>
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-1.5">
+                    <span className="text-[21px] sm:text-[22px] font-bold text-[#1D1D1F] leading-none tnum">
+                      {summary ? summary.nearUpgradeCount : '—'}
+                    </span>
+                    <span className="text-[11px] text-[#6B7280] font-medium whitespace-nowrap">
+                      à suivre
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#9CA3AF] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* BOTTOM ASYMMETRIC ROW: Left Recent Activity (7 cols) / Right Donut Chart (5 cols) */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left: Activité récente */}
+          <div className="lg:col-span-7 admin-card p-5 flex flex-col">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h2 className="text-[15px] font-bold text-[#1D1D1F] tracking-tight">
+                  Activité récente
+                </h2>
+                <p className="text-[12px] text-[#6B7280] mt-0.5">
+                  Derniers clients modifiés, locations et passages de niveau
+                </p>
+              </div>
+              <Link
+                href="/admin/activite"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-black/[0.06] text-[12px] font-semibold text-[#1D1D1F] transition-colors shrink-0 whitespace-nowrap"
+              >
+                Voir tout
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {loading && !summary ? (
+              <div className="space-y-2.5 flex-1">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="h-14 rounded-2xl bg-[#F5F5F7] animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : !summary || summary.recentActivity.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
+                <div className="w-11 h-11 rounded-2xl bg-[#F5F5F7] flex items-center justify-center text-[#6B7280] mb-3">
+                  <Clock className="w-5 h-5" />
+                </div>
+                <p className="text-[13.5px] font-semibold text-[#1D1D1F]">
+                  Aucune activité récente
+                </p>
+                <p className="text-[12px] text-[#6B7280] mt-1 max-w-[280px]">
+                  Les ajouts de clients, locations et ajustements de points apparaîtront ici automatiquement.
+                </p>
+                <Link
+                  href="/admin/clients-fideles"
+                  className="mt-4 px-4 py-2 rounded-full bg-[#111827] text-white text-[12px] font-semibold hover:bg-[#1F2937] transition-colors"
+                >
+                  Ouvrir Clients Fidèles
                 </Link>
               </div>
+            ) : (
+              <div className="divide-y divide-black/[0.05] -mx-2">
+                {summary.recentActivity.slice(0, 7).map((entry) => {
+                  const badge = getActivityBadge(entry)
+                  const targetHref = entry.clientId
+                    ? `/admin/clients-fideles?client=${entry.clientId}`
+                    : '/admin/activite'
+                  return (
+                    <Link
+                      key={entry.id}
+                      href={targetHref}
+                      className="group flex items-center gap-3.5 px-2.5 py-2.5 rounded-xl hover:bg-black/[0.025] transition-colors"
+                    >
+                      <PrivilegeCard level={entry.level} variant="mini" />
 
-              {/* Tab strip */}
-              <div className="adm-tab-bar mb-3.5">
-                <button
-                  onClick={() => setHandoverTab('upcoming')}
-                  className={`adm-tab ${handoverTab === 'upcoming' ? 'adm-tab-active' : ''}`}
-                >
-                  À livrer ({INITIAL_HANDOVERS.filter(h => h.status !== 'pending').length})
-                </button>
-                <button
-                  onClick={() => setHandoverTab('pending')}
-                  className={`adm-tab ${handoverTab === 'pending' ? 'adm-tab-active' : ''}`}
-                >
-                  En attente ({INITIAL_HANDOVERS.filter(h => h.status === 'pending').length})
-                </button>
-                <button
-                  onClick={() => setHandoverTab('all')}
-                  className={`adm-tab ${handoverTab === 'all' ? 'adm-tab-active' : ''}`}
-                >
-                  Toutes ({INITIAL_HANDOVERS.length})
-                </button>
-              </div>
-
-              {/* List of upcoming deliveries */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {filteredHandovers.map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      background: '#F8FAFC',
-                      border: '1px solid #E2E8F0',
-                      borderRadius: 14,
-                      padding: '13px 15px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 8,
-                    }}
-                  >
-                    {/* Top: Client name + Countdown badge */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: '#0F172A' }}>
-                        {item.clientName}
-                      </span>
-                      <span style={{
-                        padding: '2px 8px',
-                        borderRadius: 99,
-                        fontSize: 10.5,
-                        fontWeight: 600,
-                        color: item.badgeColor === '#F59E0B' ? '#B45309' : item.badgeColor === '#10B981' ? '#047857' : '#1D4ED8',
-                        background: item.badgeColor === '#F59E0B' ? '#FEF3C7' : item.badgeColor === '#10B981' ? '#ECFDF5' : '#EFF6FF',
-                        border: `1px solid ${item.badgeColor === '#F59E0B' ? '#FDE68A' : item.badgeColor === '#10B981' ? '#A7F3D0' : '#BFDBFE'}`,
-                      }}>
-                        {item.badgeLabel}
-                      </span>
-                    </div>
-
-                    {/* Car requested */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Car style={{ width: 13, height: 13, color: '#0F172A', flexShrink: 0 }} />
-                      <span style={{ fontSize: 12.5, fontWeight: 600, color: '#0F172A' }}>
-                        {item.carName}
-                      </span>
-                      <span style={{ fontSize: 11, color: '#94A3B8' }}>
-                        ({item.daysCount} jours)
-                      </span>
-                    </div>
-
-                    {/* Date till they get it & Handover location */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5, color: '#64748B' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <Clock style={{ width: 12, height: 12, color: '#94A3B8' }} />
-                        <span>Prise en charge : <strong style={{ color: '#0F172A', fontWeight: 600 }}>{item.pickupDate} à {item.pickupTime}</strong></span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[13.5px] font-semibold text-[#1D1D1F] truncate group-hover:text-[#0B7584] transition-colors">
+                            {entry.clientName}
+                          </span>
+                          <span className="text-[11px] font-mono text-[#6B7280] bg-[#F3F4F6] px-1.5 py-0.5 rounded-md shrink-0">
+                            {entry.memberNumber}
+                          </span>
+                        </div>
+                        <p className="text-[12px] text-[#6B7280] truncate mt-0.5">
+                          {entry.summary}
+                          {entry.oldBalance !== null && entry.newBalance !== null && (
+                            <span className="text-[#4B5563] font-medium tnum">
+                              {' '}· {entry.oldBalance} → {entry.newBalance} pts
+                            </span>
+                          )}
+                        </p>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <MapPin style={{ width: 12, height: 12, color: '#94A3B8' }} />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {item.location}
+
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[11px] font-semibold tnum whitespace-nowrap"
+                          style={{
+                            backgroundColor: badge.bg,
+                            color: badge.text,
+                          }}
+                        >
+                          {badge.label}
+                        </span>
+                        <span className="text-[11px] text-[#8E8E93] whitespace-nowrap">
+                          {formatRelativeTimeFr(entry.createdAt)}
                         </span>
                       </div>
-                    </div>
-
-                    {/* Preparation progress */}
-                    <div style={{ marginTop: 2 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10.5, color: '#64748B' }}>
-                        <span>Préparation véhicule</span>
-                        <span style={{ fontWeight: 600, color: '#0F172A' }}>{item.prepProgress}%</span>
-                      </div>
-                      <div className="pbar-track">
-                        <div
-                          className="pbar-fill"
-                          style={{
-                            width: `${item.prepProgress}%`,
-                            background: item.prepProgress >= 80 ? '#10B981' : item.prepProgress >= 50 ? '#2563EB' : '#F59E0B',
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Action buttons (WhatsApp / Call) */}
-                    <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-                      <a
-                        href={`https://wa.me/213${item.phone.replace(/\s+/g, '').replace(/^0/, '')}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          flex: 1,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 5,
-                          padding: '6px 10px',
-                          borderRadius: 8,
-                          background: '#ECFDF5',
-                          border: '1px solid #A7F3D0',
-                          color: '#047857',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          textDecoration: 'none',
-                        }}
-                      >
-                        <MessageCircle style={{ width: 12, height: 12 }} />
-                        WhatsApp
-                      </a>
-                      <a
-                        href={`tel:${item.phone}`}
-                        style={{
-                          flex: 1,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 5,
-                          padding: '6px 10px',
-                          borderRadius: 8,
-                          background: '#FFFFFF',
-                          border: '1px solid #E2E8F0',
-                          color: '#0F172A',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          textDecoration: 'none',
-                        }}
-                      >
-                        <Phone style={{ width: 12, height: 12, color: '#64748B' }} />
-                        Appeler
-                      </a>
-                    </div>
-                  </div>
-                ))}
-
-                {/* Total weekly summary row */}
-                <div style={{
-                  marginTop: 6,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  borderTop: '1px solid #F1F5F9',
-                  paddingTop: 12,
-                }}>
-                  <span style={{ fontSize: 11.5, color: '#64748B' }}>
-                    Remises cette semaine
-                  </span>
-                  <span className="tnum" style={{ fontSize: 16, fontWeight: 800, color: '#0F172A', fontFamily: 'var(--font-heading)', letterSpacing: '-0.02em' }}>
-                    8 véhicules
-                  </span>
-                </div>
+                    </Link>
+                  )
+                })}
               </div>
-
-            </div>
+            )}
           </div>
 
-        </div>
+          {/* Right: Donut Chart Répartition des cartes */}
+          <div className="lg:col-span-5 admin-card p-5 flex flex-col">
+            <TierDonutChart
+              totalMembers={totalMembers}
+              levelCounts={counts}
+              levelPercentages={percents}
+              reducedMotion={reducedMotion}
+              onSelectLevel={(lvl) =>
+                router.push(`/admin/clients-fideles?niveau=${lvl}`)
+              }
+            />
+          </div>
+        </section>
       </div>
+
+      {/* Interactive Tier Benefits Modal */}
+      {selectedTier && (
+        <TierBenefitsModal
+          level={selectedTier}
+          memberCount={counts[selectedTier]}
+          percent={percents[selectedTier]}
+          reducedMotion={reducedMotion}
+          onClose={() => setSelectedTier(null)}
+        />
+      )}
     </div>
   )
 }
