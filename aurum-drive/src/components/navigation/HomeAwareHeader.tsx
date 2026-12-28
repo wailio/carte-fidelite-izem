@@ -14,7 +14,8 @@ export function HomeAwareHeader() {
     pathname === "/contact" ||
     pathname?.startsWith("/admin") ||
     pathname?.startsWith("/car/") ||
-    pathname?.startsWith("/c/")
+    pathname?.startsWith("/c/") ||
+    pathname?.startsWith("/privilege")
   ) {
     return null;
   }

@@ -28,7 +28,8 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
   if (
     pathname?.startsWith("/admin") ||
     pathname?.startsWith("/car/") ||
-    pathname?.startsWith("/c/")
+    pathname?.startsWith("/c/") ||
+    pathname?.startsWith("/privilege")
   ) {
     return <>{children}</>;
   }
