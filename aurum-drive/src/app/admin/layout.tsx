@@ -37,6 +37,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               const perms: string[] = Array.isArray(user?.permissions) ? user.permissions : []
               const routePermMap: Record<string, string> = {
                 '/admin/dashboard': 'dashboard',
+                '/admin/clients-fideles': 'privilege',
+                '/admin/activite': 'privilege',
+                '/admin/interface-client': 'privilege',
                 '/admin/calendrier': 'sales',
                 '/admin/qr': 'sales',
                 '/admin/products': 'products',
@@ -49,7 +52,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
               for (const [route, perm] of Object.entries(routePermMap)) {
                 if (pathname === route || pathname.startsWith(route + '/')) {
-                  if (!perms.includes(perm)) {
+                  const hasAccess =
+                    perm === 'privilege'
+                      ? perms.includes('privilege') || perms.includes('sales')
+                      : perms.includes(perm)
+                  if (!hasAccess) {
                     const firstAllowed = perms.includes('orders')
                       ? '/admin/orders'
                       : perms.includes('sales')

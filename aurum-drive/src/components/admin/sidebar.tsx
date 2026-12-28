@@ -19,13 +19,16 @@ import {
   Menu,
   X,
   Users2,
+  Award,
+  History,
+  Smartphone,
 } from 'lucide-react'
 
 interface NavItem {
   label: string
   href: string
   icon: any
-  permKey?: 'dashboard' | 'products' | 'website-info' | 'orders' | 'sales' | 'users'
+  permKey?: 'dashboard' | 'privilege' | 'products' | 'website-info' | 'orders' | 'sales' | 'users'
   adminOnly?: boolean
 }
 
@@ -34,6 +37,14 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
     group: null,
     items: [
       { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard, permKey: 'dashboard' },
+    ],
+  },
+  {
+    group: 'Programme Privilège',
+    items: [
+      { label: 'Clients Fidèles', href: '/admin/clients-fideles', icon: Award, permKey: 'privilege' },
+      { label: 'Journal & Points', href: '/admin/activite', icon: History, permKey: 'privilege' },
+      { label: 'Interface client', href: '/admin/interface-client', icon: Smartphone, permKey: 'privilege' },
     ],
   },
   {
@@ -86,7 +97,7 @@ export default function AdminSidebar() {
     username: 'admin',
     role: 'admin',
     displayName: 'Admin',
-    permissions: ['dashboard', 'products', 'orders', 'sales', 'website-info', 'users'],
+    permissions: ['dashboard', 'privilege', 'products', 'orders', 'sales', 'website-info', 'users'],
   })
 
   // Close mobile drawer whenever route changes
@@ -174,6 +185,9 @@ export default function AdminSidebar() {
     const perms = Array.isArray(currentUser.permissions) ? currentUser.permissions : []
     if (item.adminOnly || item.permKey === 'users') {
       return perms.includes('users')
+    }
+    if (item.permKey === 'privilege') {
+      return perms.includes('privilege') || perms.includes('sales')
     }
     if (item.permKey) {
       return perms.includes(item.permKey)

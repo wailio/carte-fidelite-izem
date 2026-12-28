@@ -1,0 +1,1194 @@
+'use client'
+
+import React, { useState, useEffect } from 'react'
+import {
+  X,
+  Phone,
+  MessageCircle,
+  Car,
+  Plus,
+  Minus,
+  KeyRound,
+  Edit3,
+  Award,
+  Trash2,
+  RotateCw,
+  Check,
+  Copy,
+  Sparkles,
+  Loader2,
+  Calendar,
+  Pencil,
+} from 'lucide-react'
+import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
+import {
+  PRIVILEGE_LEVEL_ORDER,
+  PRIVILEGE_LEVELS,
+  PrivilegeLevel,
+  formatPhoneTel,
+  formatPhoneWhatsApp,
+  getLevelProgress,
+  resolveLevelAfterPointsChange,
+} from '@/lib/privilege-config'
+import type { AdminClientDetail, PrivilegePointsEntryRecord } from '@/lib/privilege-repo'
+import { fleet } from '@/content/fleet'
+import { showIosConfirm, showIosToast } from '@/components/ui/ios-dialog'
+
+type ActiveAction =
+  | null
+  | 'rental'
+  | 'points'
+  | 'level'
+  | 'password'
+  | 'edit'
+
+interface ClientDetailDrawerProps {
+  clientId: string | null
+  onClose: () => void
+  onChanged: () => void
+}
+
+function formatDateFr(str: string) {
+  try {
+    const d = new Date(str)
+    if (isNaN(d.getTime())) return str
+    return d.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
+  } catch {
+    return str
+  }
+}
+
+export function ClientDetailDrawer({
+  clientId,
+  onClose,
+  onChanged,
+}: ClientDetailDrawerProps) {
+  const [detail, setDetail] = useState<AdminClientDetail | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [cardSide, setCardSide] = useState<'front' | 'back'>('front')
+  const [activeAction, setActiveAction] = useState<ActiveAction>('rental')
+  const [submitting, setSubmitting] = useState(false)
+
+  // Add rental form state (Points field MUST always stay blank by default!)
+  const [carName, setCarName] = useState(fleet[0]?.name || 'Audi A3 Sportback')
+  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
+    return d.toISOString().slice(0, 10)
+  })
+  const [rentalAmount, setRentalAmount] = useState('')
+  const [rentalPoints, setRentalPoints] = useState('')
+
+  // Adjust points state
+  const [ptsDirection, setPtsDirection] = useState<'add' | 'sub'>('add')
+  const [ptsValue, setPtsValue] = useState('')
+  const [ptsNote, setPtsNote] = useState('')
+
+  // Level change state
+  const [selectedLevel, setSelectedLevel] = useState<PrivilegeLevel>('silver')
+
+  // Password reset state
+  const [newPassword, setNewPassword] = useState('')
+  const [savedPwPreview, setSavedPwPreview] = useState<string | null>(null)
+  const [copiedPw, setCopiedPw] = useState(false)
+
+  // Edit client profile state
+  const [editFirst, setEditFirst] = useState('')
+  const [editLast, setEditLast] = useState('')
+  const [editPhone, setEditPhone] = useState('')
+  const [editUsername, setEditUsername] = useState('')
+  const [editPastRentals, setEditPastRentals] = useState('0')
+  const [editPastSpending, setEditPastSpending] = useState('0')
+
+  // Edit points entry inline
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null)
+  const [editingDelta, setEditingDelta] = useState('')
+  const [editingNote, setEditingNote] = useState('')
+
+  const loadDetail = async (id: string) => {
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/admin/privilege/clients/${id}?t=${Date.now()}`, {
+        cache: 'no-store',
+      })
+      if (res.ok) {
+        const data = await res.json()
+        const c = data.client as AdminClientDetail
+        setDetail(c)
+        setSelectedLevel(c.level)
+        setEditFirst(c.firstName)
+        setEditLast(c.lastName)
+        setEditPhone(c.phone)
+        setEditUsername(c.username)
+        setEditPastRentals(String(c.pastRentals))
+        setEditPastSpending(String(c.pastSpending))
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!clientId) {
+      setDetail(null)
+      return
+    }
+    setCardSide('front')
+    setSavedPwPreview(null)
+    setRentalPoints('')
+    setRentalAmount('')
+    setPtsValue('')
+    setPtsNote('')
+    setNewPassword('')
+    loadDetail(clientId)
+  }, [clientId])
+
+  useEffect(() => {
+    if (!clientId) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [clientId, onClose])
+
+  if (!clientId) return null
+
+  const applyClientUpdate = (updated: AdminClientDetail) => {
+    setDetail(updated)
+    setSelectedLevel(updated.level)
+    setEditFirst(updated.firstName)
+    setEditLast(updated.lastName)
+    setEditPhone(updated.phone)
+    setEditUsername(updated.username)
+    setEditPastRentals(String(updated.pastRentals))
+    setEditPastSpending(String(updated.pastSpending))
+    onChanged()
+  }
+
+  async function handleAddRental(e: React.FormEvent) {
+    e.preventDefault()
+    if (!detail) return
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/admin/privilege/clients/${detail.id}/rentals`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          carName,
+          startDate,
+          endDate,
+          amount: Number(rentalAmount) || 0,
+          points: rentalPoints.trim() !== '' ? Number(rentalPoints) : null,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        showIosToast(data.error || 'Erreur ajout location', 'error')
+        return
+      }
+      applyClientUpdate(data.client)
+      setRentalAmount('')
+      setRentalPoints('')
+      if (data.autoUpgradedTo) {
+        showIosToast(
+          `Location ajoutée · Passage automatique en ${PRIVILEGE_LEVELS[data.autoUpgradedTo as PrivilegeLevel].name} !`
+        )
+      } else {
+        showIosToast('Location enregistrée')
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleAdjustPoints(e: React.FormEvent) {
+    e.preventDefault()
+    if (!detail) return
+    const rawAbs = Math.abs(Math.trunc(Number(ptsValue) || 0))
+    if (rawAbs === 0) {
+      showIosToast('Saisissez un nombre de points', 'error')
+      return
+    }
+    const delta = ptsDirection === 'add' ? rawAbs : -rawAbs
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/admin/privilege/clients/${detail.id}/points`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ delta, note: ptsNote }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        showIosToast(data.error || 'Erreur ajustement', 'error')
+        return
+      }
+      applyClientUpdate(data.client)
+      setPtsValue('')
+      setPtsNote('')
+      if (data.autoUpgradedTo) {
+        showIosToast(
+          `Points mis à jour · Passage automatique en ${PRIVILEGE_LEVELS[data.autoUpgradedTo as PrivilegeLevel].name} !`
+        )
+      } else {
+        showIosToast(`Solde mis à jour : ${data.client.pointsBalance} pts`)
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleLevelSave(e: React.FormEvent) {
+    e.preventDefault()
+    if (!detail) return
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/admin/privilege/clients/${detail.id}/level`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ level: selectedLevel }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        showIosToast(data.error || 'Erreur niveau', 'error')
+        return
+      }
+      applyClientUpdate(data.client)
+      showIosToast(`Carte passée en ${PRIVILEGE_LEVELS[selectedLevel].name}`)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handlePasswordReset(e: React.FormEvent) {
+    e.preventDefault()
+    if (!detail || newPassword.length < 4) return
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/admin/privilege/clients/${detail.id}/password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: newPassword }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        showIosToast(data.error || 'Erreur mot de passe', 'error')
+        return
+      }
+      setSavedPwPreview(newPassword)
+      setNewPassword('')
+      showIosToast('Nouveau mot de passe enregistré')
+      onChanged()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleEditProfile(e: React.FormEvent) {
+    e.preventDefault()
+    if (!detail) return
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/admin/privilege/clients/${detail.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firstName: editFirst,
+          lastName: editLast,
+          phone: editPhone,
+          username: editUsername,
+          pastRentals: Number(editPastRentals) || 0,
+          pastSpending: Number(editPastSpending) || 0,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        showIosToast(data.error || 'Erreur modification', 'error')
+        return
+      }
+      applyClientUpdate(data.client)
+      showIosToast('Profil client mis à jour')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleDeleteClient() {
+    if (!detail) return
+    const ok = await showIosConfirm({
+      title: `Supprimer ${detail.fullName} ?`,
+      message: `Toutes les locations et l'historique de points de ${detail.memberNumber} seront supprimés définitivement.`,
+      confirmText: 'Supprimer',
+      isDestructive: true,
+    })
+    if (!ok) return
+
+    const res = await fetch(`/api/admin/privilege/clients/${detail.id}`, {
+      method: 'DELETE',
+    })
+    if (res.ok) {
+      showIosToast('Client supprimé')
+      onChanged()
+      onClose()
+    } else {
+      showIosToast('Erreur lors de la suppression', 'error')
+    }
+  }
+
+  async function handleDeleteRental(rentalId: string, name: string) {
+    if (!detail) return
+    const ok = await showIosConfirm({
+      title: 'Supprimer cette location ?',
+      message: `La location "${name}" et les points éventuellement liés seront retirés du solde.`,
+      confirmText: 'Supprimer',
+      isDestructive: true,
+    })
+    if (!ok) return
+
+    const res = await fetch(
+      `/api/admin/privilege/clients/${detail.id}/rentals?rentalId=${encodeURIComponent(rentalId)}`,
+      { method: 'DELETE' }
+    )
+    const data = await res.json()
+    if (res.ok) {
+      applyClientUpdate(data.client)
+      showIosToast('Location retirée')
+    } else {
+      showIosToast(data.error || 'Erreur suppression', 'error')
+    }
+  }
+
+  async function handleSaveEntryEdit(entry: PrivilegePointsEntryRecord) {
+    if (!detail) return
+    const parsedDelta = Math.trunc(Number(editingDelta))
+    if (isNaN(parsedDelta)) {
+      showIosToast('Valeur invalide', 'error')
+      return
+    }
+    const res = await fetch(`/api/admin/privilege/clients/${detail.id}/points`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        entryId: entry.id,
+        delta: parsedDelta,
+        note: editingNote,
+      }),
+    })
+    const data = await res.json()
+    if (res.ok) {
+      applyClientUpdate(data.client)
+      setEditingEntryId(null)
+      showIosToast('Écriture de points mise à jour')
+    } else {
+      showIosToast(data.error || 'Erreur mise à jour', 'error')
+    }
+  }
+
+  async function handleDeleteEntry(entry: PrivilegePointsEntryRecord) {
+    if (!detail) return
+    const ok = await showIosConfirm({
+      title: 'Supprimer cette ligne de points ?',
+      message: `L'écriture (${entry.delta >= 0 ? '+' : ''}${entry.delta} pts) sera supprimée et le solde recalculé.`,
+      confirmText: 'Supprimer',
+      isDestructive: true,
+    })
+    if (!ok) return
+
+    const res = await fetch(
+      `/api/admin/privilege/clients/${detail.id}/points?entryId=${encodeURIComponent(entry.id)}`,
+      { method: 'DELETE' }
+    )
+    const data = await res.json()
+    if (res.ok) {
+      applyClientUpdate(data.client)
+      showIosToast('Écriture supprimée')
+    } else {
+      showIosToast(data.error || 'Erreur suppression', 'error')
+    }
+  }
+
+  // Live previews BEFORE saving points
+  const rentalPtsParsed =
+    rentalPoints.trim() !== '' ? Math.trunc(Number(rentalPoints)) : null
+  const rentalNewBalance =
+    detail && rentalPtsParsed !== null && !isNaN(rentalPtsParsed)
+      ? detail.pointsBalance + rentalPtsParsed
+      : null
+  const rentalAutoLevel =
+    detail && rentalNewBalance !== null
+      ? resolveLevelAfterPointsChange({
+          currentLevel: detail.level,
+          newBalance: rentalNewBalance,
+          manualLevel: detail.manualLevel,
+        })
+      : null
+
+  const adjustAbs = Math.abs(Math.trunc(Number(ptsValue) || 0))
+  const adjustSigned = ptsValue.trim() !== '' && adjustAbs > 0
+    ? ptsDirection === 'add'
+      ? adjustAbs
+      : -adjustAbs
+    : null
+  const adjustNewBalance =
+    detail && adjustSigned !== null ? detail.pointsBalance + adjustSigned : null
+  const adjustAutoLevel =
+    detail && adjustNewBalance !== null
+      ? resolveLevelAfterPointsChange({
+          currentLevel: detail.level,
+          newBalance: adjustNewBalance,
+          manualLevel: detail.manualLevel,
+        })
+      : null
+
+  const progress = detail ? getLevelProgress(detail.level, detail.pointsBalance) : null
+
+  return (
+    <div
+      className="fixed inset-0 z-[9980] flex justify-end"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Détail du client fidèle"
+    >
+      <div
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs"
+        onClick={onClose}
+      />
+
+      <div
+        className="relative z-10 w-full sm:w-[540px] h-full bg-[#F5F5F7] border-l border-black/10 shadow-2xl flex flex-col overflow-hidden"
+        style={{
+          animation: 'adminSlidePanel 0.28s cubic-bezier(0.16, 1, 0.3, 1) both',
+        }}
+      >
+        <style>{`
+          @keyframes adminSlidePanel {
+            from { opacity: 0; transform: translateX(28px); }
+            to { opacity: 1; transform: translateX(0); }
+          }
+        `}</style>
+
+        {/* Top Drawer Bar */}
+        <div className="px-5 py-3.5 bg-white/90 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <p className="text-[11px] font-mono font-bold text-slate-400 m-0">
+              {detail?.memberNumber || 'Chargement...'}
+            </p>
+            <h2 className="text-[16px] font-extrabold text-slate-900 truncate m-0">
+              {detail?.fullName || 'Dossier client'}
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {detail && (
+              <>
+                <a
+                  href={`https://wa.me/${formatPhoneWhatsApp(detail.phone)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">WhatsApp</span>
+                </a>
+                <a
+                  href={formatPhoneTel(detail.phone)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                </a>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer le panneau"
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          {loading && !detail ? (
+            <div className="space-y-4">
+              <div className="h-36 rounded-2xl bg-white animate-pulse" />
+              <div className="h-48 rounded-2xl bg-white animate-pulse" />
+            </div>
+          ) : detail ? (
+            <>
+              {/* Summary Header Card */}
+              <div className="bg-white rounded-2xl border border-black/[0.06] p-4 shadow-2xs flex flex-col sm:flex-row items-center gap-4">
+                <div className="w-36 shrink-0 flex flex-col items-center gap-1.5">
+                  <PrivilegeCard level={detail.level} variant="medium" side={cardSide} />
+                  <button
+                    type="button"
+                    onClick={() => setCardSide(cardSide === 'front' ? 'back' : 'front')}
+                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <RotateCw className="w-2.5 h-2.5" />
+                    {cardSide === 'front' ? 'Verso' : 'Recto'}
+                  </button>
+                </div>
+
+                <div className="flex-1 min-w-0 w-full space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="px-2.5 py-0.5 rounded-full text-xs font-bold"
+                      style={{
+                        background: PRIVILEGE_LEVELS[detail.level].colors.badgeBg,
+                        color: PRIVILEGE_LEVELS[detail.level].colors.badgeText,
+                        border: `1px solid ${PRIVILEGE_LEVELS[detail.level].colors.badgeBorder}`,
+                      }}
+                    >
+                      Niveau {PRIVILEGE_LEVELS[detail.level].name}
+                    </span>
+                    <span className="text-xs font-mono text-slate-400">
+                      @{detail.username}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-xl p-2 border border-slate-100 tnum">
+                    <div>
+                      <div className="text-[10px] text-slate-400 font-semibold uppercase">
+                        Points
+                      </div>
+                      <div className="text-[16px] font-extrabold text-slate-900">
+                        {detail.pointsBalance}
+                      </div>
+                    </div>
+                    <div className="border-x border-slate-200/70">
+                      <div className="text-[10px] text-slate-400 font-semibold uppercase">
+                        Locations
+                      </div>
+                      <div className="text-[16px] font-extrabold text-slate-900">
+                        {detail.rentalsCount}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-400 font-semibold uppercase">
+                        Dépensé
+                      </div>
+                      <div className="text-[13px] font-extrabold text-slate-900 leading-tight mt-0.5">
+                        {detail.totalSpent.toLocaleString('fr-FR')} DA
+                      </div>
+                    </div>
+                  </div>
+
+                  {progress && (
+                    <div>
+                      <div className="flex justify-between text-[11px] font-medium text-slate-500 mb-1">
+                        <span>{progress.headlineStatus}</span>
+                        {progress.nextThreshold && (
+                          <span className="tnum">
+                            {detail.pointsBalance} / {progress.nextThreshold}
+                          </span>
+                        )}
+                      </div>
+                      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${progress.progressPercent}%`,
+                            background: PRIVILEGE_LEVELS[detail.level].colors.donutHex,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Action Tabs */}
+              <div className="bg-white rounded-2xl border border-black/[0.06] overflow-hidden shadow-2xs">
+                <div className="p-2 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { id: 'rental', label: 'Location', icon: Car },
+                      { id: 'points', label: 'Ajuster points', icon: Plus },
+                      { id: 'level', label: 'Carte', icon: Award },
+                      { id: 'password', label: 'Mot de passe', icon: KeyRound },
+                      { id: 'edit', label: 'Modifier', icon: Edit3 },
+                    ] as const
+                  ).map((act) => {
+                    const active = activeAction === act.id
+                    const Icon = act.icon
+                    return (
+                      <button
+                        key={act.id}
+                        type="button"
+                        onClick={() =>
+                          setActiveAction(active ? null : act.id)
+                        }
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11.5px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#0F172A] text-white shadow-xs'
+                            : 'text-slate-600 hover:bg-slate-200/70'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{act.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Action Body */}
+                {activeAction === 'rental' && (
+                  <form onSubmit={handleAddRental} className="p-4 space-y-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                        Véhicule loué
+                      </label>
+                      <select
+                        value={carName}
+                        onChange={(e) => setCarName(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900 bg-white focus:outline-none focus:border-slate-900"
+                      >
+                        {fleet.map((v) => (
+                          <option key={v.id} value={v.name}>
+                            {v.name}
+                          </option>
+                        ))}
+                        <option value="Autre véhicule">Autre véhicule</option>
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Date de départ
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={startDate}
+                          onChange={(e) => setStartDate(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[12.5px] text-slate-900 focus:outline-none focus:border-slate-900 tnum"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Date de retour
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={endDate}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[12.5px] text-slate-900 focus:outline-none focus:border-slate-900 tnum"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Montant encaissé (DA)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={500}
+                          required
+                          value={rentalAmount}
+                          onChange={(e) => setRentalAmount(e.target.value)}
+                          placeholder="Ex : 85000"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900 focus:outline-none focus:border-slate-900 tnum"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Points (saisie manuelle)
+                        </label>
+                        <input
+                          type="number"
+                          value={rentalPoints}
+                          onChange={(e) => setRentalPoints(e.target.value)}
+                          placeholder="Laisser vide ou saisir"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900 focus:outline-none focus:border-slate-900 tnum"
+                        />
+                      </div>
+                    </div>
+
+                    {rentalNewBalance !== null && (
+                      <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs tnum">
+                        <span className="text-slate-600 font-medium">
+                          Solde après validation :
+                        </span>
+                        <span className="font-extrabold text-slate-900">
+                          {detail.pointsBalance} → {rentalNewBalance} pts
+                          {rentalAutoLevel?.direction === 'up' && (
+                            <span className="ml-2 text-emerald-700 font-bold">
+                              (Passera {PRIVILEGE_LEVELS[rentalAutoLevel.nextLevel].name})
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Enregistrer la location</span>
+                    </button>
+                  </form>
+                )}
+
+                {activeAction === 'points' && (
+                  <form onSubmit={handleAdjustPoints} className="p-4 space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPtsDirection('add')}
+                        className={`py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                          ptsDirection === 'add'
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-white text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Ajouter (+)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPtsDirection('sub')}
+                        className={`py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                          ptsDirection === 'sub'
+                            ? 'bg-red-600 text-white border-red-600'
+                            : 'bg-white text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                        Retirer (−)
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Points à {ptsDirection === 'add' ? 'ajouter' : 'retirer'}
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          required
+                          value={ptsValue}
+                          onChange={(e) => setPtsValue(e.target.value)}
+                          placeholder="Ex : 120"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900 focus:outline-none focus:border-slate-900 tnum"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Motif / Note
+                        </label>
+                        <input
+                          type="text"
+                          value={ptsNote}
+                          onChange={(e) => setPtsNote(e.target.value)}
+                          placeholder="Ex : Bonus fidélité"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900 focus:outline-none focus:border-slate-900"
+                        />
+                      </div>
+                    </div>
+
+                    {adjustNewBalance !== null && (
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs tnum">
+                        <span className="text-slate-600 font-medium">
+                          Aperçu avant enregistrement :
+                        </span>
+                        <span className="font-extrabold text-slate-900">
+                          {detail.pointsBalance} → {adjustNewBalance} pts
+                          {adjustAutoLevel?.direction === 'up' && (
+                            <span className="ml-2 text-emerald-700 font-bold">
+                              (Passera {PRIVILEGE_LEVELS[adjustAutoLevel.nextLevel].name})
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Confirmer l&apos;ajustement</span>
+                    </button>
+                  </form>
+                )}
+
+                {activeAction === 'level' && (
+                  <form onSubmit={handleLevelSave} className="p-4 space-y-3">
+                    <p className="text-xs text-slate-500 m-0">
+                      Le niveau évolue automatiquement à 300 pts (Gold) et 500 pts (Platinum). Vous pouvez également forcer un changement ici.
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {PRIVILEGE_LEVEL_ORDER.map((lvl) => {
+                        const def = PRIVILEGE_LEVELS[lvl]
+                        const selected = selectedLevel === lvl
+                        return (
+                          <button
+                            key={lvl}
+                            type="button"
+                            onClick={() => setSelectedLevel(lvl)}
+                            className="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                            style={{
+                              background: selected ? '#0F172A' : '#FFFFFF',
+                              color: selected ? '#FFFFFF' : '#334155',
+                              borderColor: selected ? '#0F172A' : '#E2E8F0',
+                            }}
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full"
+                              style={{ background: def.colors.donutHex }}
+                            />
+                            <span>{def.name}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={submitting || selectedLevel === detail.level}
+                      className="w-full py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Appliquer le niveau {PRIVILEGE_LEVELS[selectedLevel].name}
+                    </button>
+                  </form>
+                )}
+
+                {activeAction === 'password' && (
+                  <form onSubmit={handlePasswordReset} className="p-4 space-y-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                        Nouveau mot de passe pour @{detail.username}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={4}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Au moins 4 caractères"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] font-mono text-slate-900 focus:outline-none focus:border-slate-900"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={submitting || newPassword.length < 4}
+                      className="w-full py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Enregistrer le nouveau mot de passe
+                    </button>
+
+                    {savedPwPreview && (
+                      <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+                        <div className="text-xs text-emerald-900">
+                          <span className="font-semibold">Mot de passe mis à jour : </span>
+                          <code className="font-mono font-bold">{savedPwPreview}</code>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const origin =
+                              typeof window !== 'undefined' ? window.location.origin : ''
+                            const txt = `Identifiant : ${detail.username}\nMot de passe : ${savedPwPreview}\nLien : ${origin}/privilege?niveau=${detail.level}`
+                            navigator.clipboard?.writeText(txt).catch(() => {})
+                            setCopiedPw(true)
+                            setTimeout(() => setCopiedPw(false), 2000)
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-xs font-bold text-emerald-800 cursor-pointer"
+                        >
+                          {copiedPw ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                          {copiedPw ? 'Copié' : 'Copier'}
+                        </button>
+                      </div>
+                    )}
+                  </form>
+                )}
+
+                {activeAction === 'edit' && (
+                  <form onSubmit={handleEditProfile} className="p-4 space-y-3">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Prénom
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={editFirst}
+                          onChange={(e) => setEditFirst(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Nom
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={editLast}
+                          onChange={(e) => setEditLast(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Téléphone
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          value={editPhone}
+                          onChange={(e) => setEditPhone(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900 tnum"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Identifiant
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={editUsername}
+                          onChange={(e) => setEditUsername(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] font-mono text-slate-900"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Locations passées
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={editPastRentals}
+                          onChange={(e) => setEditPastRentals(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900 tnum"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Déjà dépensé (DA)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={editPastSpending}
+                          onChange={(e) => setEditPastSpending(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-[13px] text-slate-900 tnum"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={handleDeleteClient}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Supprimer
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Enregistrer
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+
+              {/* Rental History Section */}
+              <div className="bg-white rounded-2xl border border-black/[0.06] p-4 shadow-2xs">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-[13px] font-bold text-slate-900 m-0">
+                    Historique des locations ({detail.rentals.length})
+                  </h3>
+                  {detail.pastRentals > 0 && (
+                    <span className="text-[11px] text-slate-400 tnum">
+                      + {detail.pastRentals} antérieure{detail.pastRentals > 1 ? 's' : ''}
+                    </span>
+                  )}
+                </div>
+
+                {detail.rentals.length === 0 ? (
+                  <p className="text-xs text-slate-400 m-0">
+                    Aucune location enregistrée depuis la création de la carte.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {detail.rentals.map((r) => (
+                      <div
+                        key={r.id}
+                        className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-bold text-slate-900 truncate m-0">
+                            {r.carName}
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 tnum m-0">
+                            <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                            <span>
+                              {formatDateFr(r.startDate)} → {formatDateFr(r.endDate)}
+                            </span>
+                            <span>·</span>
+                            <strong className="text-slate-700">
+                              {r.amount.toLocaleString('fr-FR')} DA
+                            </strong>
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {r.pointsDelta !== null && (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 tnum">
+                              {r.pointsDelta >= 0 ? `+${r.pointsDelta}` : r.pointsDelta} pts
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRental(r.id, r.carName)}
+                            aria-label="Supprimer cette location"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Points Ledger History (Editable & Deletable) */}
+              <div className="bg-white rounded-2xl border border-black/[0.06] p-4 shadow-2xs">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-[13px] font-bold text-slate-900 m-0">
+                    Journal des points ({detail.pointsEntries.length})
+                  </h3>
+                  <span className="text-xs font-extrabold text-slate-900 tnum">
+                    Solde : {detail.pointsBalance} pts
+                  </span>
+                </div>
+
+                {detail.pointsEntries.length === 0 ? (
+                  <p className="text-xs text-slate-400 m-0">Aucune écriture de points.</p>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {detail.pointsEntries.map((entry) => {
+                      const isEditing = editingEntryId === entry.id
+                      return (
+                        <div key={entry.id} className="py-2.5 first:pt-0 last:pb-0">
+                          {isEditing ? (
+                            <div className="space-y-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                              <div className="grid grid-cols-3 gap-2">
+                                <input
+                                  type="number"
+                                  value={editingDelta}
+                                  onChange={(e) => setEditingDelta(e.target.value)}
+                                  className="col-span-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold bg-white tnum"
+                                />
+                                <input
+                                  type="text"
+                                  value={editingNote}
+                                  onChange={(e) => setEditingNote(e.target.value)}
+                                  className="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
+                                />
+                              </div>
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingEntryId(null)}
+                                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 cursor-pointer"
+                                >
+                                  Annuler
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveEntryEdit(entry)}
+                                  className="px-3 py-1 rounded-lg bg-[#0F172A] text-white text-[11px] font-semibold cursor-pointer"
+                                >
+                                  Enregistrer
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[12.5px] font-medium text-slate-800 leading-snug m-0">
+                                  {entry.note}
+                                </p>
+                                <p className="text-[10.5px] text-slate-400 mt-0.5 m-0 tnum">
+                                  {formatDateFr(entry.createdAt)} · @{entry.createdBy}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold tnum ${
+                                    entry.delta >= 0
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : 'bg-red-50 text-red-700 border border-red-200'
+                                  }`}
+                                >
+                                  {entry.delta >= 0 ? `+${entry.delta}` : entry.delta} pts
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingEntryId(entry.id)
+                                    setEditingDelta(String(entry.delta))
+                                    setEditingNote(entry.note)
+                                  }}
+                                  aria-label="Modifier l'écriture"
+                                  className="p-1 rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteEntry(entry)}
+                                  aria-label="Supprimer l'écriture"
+                                  className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
+}

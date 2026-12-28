@@ -94,7 +94,7 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       accentText: '#64748B',
       haloRgba: 'rgba(203, 213, 225, 0.34)',
       metallicGradient:
-        'linear-gradient(135deg, #FFFFFF 0%, #E2E8F0 28%, #94A3B8 62%, #F1F5F9 100%)',
+        'linear-gradient(135deg, #FFFFFF 0%, #D8DEE8 34%, #8892A0 70%, #EEF2F6 100%)',
       bannerGradient:
         'linear-gradient(125deg, #F6F7F9 0%, #E8EBEF 46%, #D2D8E0 100%)',
       bannerFacet: 'rgba(255, 255, 255, 0.55)',
@@ -179,9 +179,9 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       badgeText: '#0A5E6C',
       badgeBorder: '#B3DFE8',
       accentText: '#0B7584',
-      haloRgba: 'rgba(134, 211, 229, 0.36)',
+      haloRgba: 'rgba(116, 218, 240, 0.44)',
       metallicGradient:
-        'linear-gradient(135deg, #F5FBFF 0%, #CBE6F2 30%, #7BAAC2 66%, #E4F4FA 100%)',
+        'linear-gradient(135deg, #F5FDFF 0%, #AAE6F5 32%, #399CB2 68%, #DCF6FC 100%)',
       bannerGradient:
         'linear-gradient(125deg, #F0F9FB 0%, #D5EEF3 48%, #B2DDE7 100%)',
       bannerFacet: 'rgba(255, 255, 255, 0.58)',

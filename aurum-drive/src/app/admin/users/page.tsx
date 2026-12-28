@@ -58,6 +58,7 @@ const STATUS_META = {
 
 const AVAILABLE_PERMISSIONS = [
   { key: 'dashboard',    label: 'Dashboard',      desc: 'Vue globale et métriques' },
+  { key: 'privilege',    label: 'Privilège',      desc: 'Clients fidèles, points et interface mobile' },
   { key: 'products',     label: 'Produits',       desc: 'Catalogue et stocks' },
   { key: 'orders',       label: 'Commandes',      desc: 'Messages et demandes clients' },
   { key: 'sales',        label: 'Ventes CRM',     desc: 'Funnel et leads commerciaux' },
