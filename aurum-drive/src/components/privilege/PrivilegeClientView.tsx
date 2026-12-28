@@ -320,34 +320,34 @@ function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
     {
       level: 'silver',
       baseX: 0,
-      baseY: 6,
-      baseRot: -9,
-      depth: 0.8,
+      baseY: 7,
+      baseRot: -11,
+      depth: 0.85,
       zBase: 10,
-      sizeClass: 'w-[74px] sm:w-[82px]',
+      sizeClass: 'w-[94px] sm:w-[106px]',
       delayMs: 0,
-      overlapClass: '',
+      overlapClass: '-mr-5 sm:-mr-6',
     },
     {
       level: 'gold',
       baseX: 0,
-      baseY: -3,
-      baseRot: 0,
+      baseY: -6,
+      baseRot: -2,
       depth: 1.15,
-      zBase: 20,
-      sizeClass: 'w-[80px] sm:w-[88px]',
-      delayMs: 85,
-      overlapClass: '-ml-5 sm:-ml-6',
+      zBase: 30,
+      sizeClass: 'w-[108px] sm:w-[120px]',
+      delayMs: 75,
+      overlapClass: '',
     },
     {
       level: 'platinum',
       baseX: 0,
-      baseY: 6,
+      baseY: 10,
       baseRot: 9,
-      depth: 0.9,
-      zBase: 30,
-      sizeClass: 'w-[74px] sm:w-[82px]',
-      delayMs: 170,
+      depth: 0.92,
+      zBase: 20,
+      sizeClass: 'w-[94px] sm:w-[106px]',
+      delayMs: 150,
       overlapClass: '-ml-5 sm:-ml-6',
     },
   ]
@@ -356,28 +356,48 @@ function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
     <div
       onPointerMove={handlePointerMove}
       onPointerLeave={resetPointer}
-      className="relative flex items-center justify-center pt-2 pb-4 px-6 select-none"
-      style={{ perspective: 900 }}
+      className="relative flex items-center justify-center pt-3 pb-7 px-4 select-none"
+      style={{ perspective: 1000 }}
       aria-label="Cartes IZEM MOTORS Silver, Gold et Platinum"
     >
-      <div className="flex items-center justify-center">
+      {/* Ambient studio surface reflections & grounded contact shadow (matching reference) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-4 bottom-2 h-12"
+        style={{
+          background:
+            'radial-gradient(ellipse 36% 65% at 50% 48%, rgba(212, 168, 83, 0.24) 0%, transparent 74%), radial-gradient(ellipse 26% 52% at 22% 58%, rgba(100, 116, 139, 0.14) 0%, transparent 74%), radial-gradient(ellipse 28% 54% at 78% 60%, rgba(56, 189, 248, 0.16) 0%, transparent 74%)',
+          filter: 'blur(9px)',
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-3.5 w-[238px] sm:w-[270px] h-5 rounded-full"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(15, 23, 42, 0.24) 0%, rgba(15, 23, 42, 0.08) 54%, transparent 78%)',
+          filter: 'blur(6px)',
+        }}
+      />
+
+      <div className="relative z-10 flex items-center justify-center">
         {cards.map((c) => {
           const isHovered = hoveredLevel === c.level
-          const rx = fanPointer.active ? -fanPointer.ny * 9 * c.depth : 0
-          const ry = fanPointer.active ? fanPointer.nx * 11 * c.depth : 0
+          const rx = fanPointer.active ? -fanPointer.ny * 8.5 * c.depth : 0
+          const ry = fanPointer.active ? fanPointer.nx * 10.5 * c.depth : 0
           const spreadX =
             fanPointer.active && c.level === 'silver'
-              ? -4
+              ? -5
               : fanPointer.active && c.level === 'platinum'
-                ? 4
+                ? 5
                 : 0
-          const liftY = isHovered ? -6 : 0
-          const scale = isHovered ? 1.06 : 1
+          const liftY = isHovered ? -7 : 0
+          const scale = isHovered ? 1.045 : 1
 
           const restingTransform = `translate3d(${c.baseX + spreadX}px, ${c.baseY + liftY}px, 0) rotateX(${rx}deg) rotateY(${ry}deg) rotate(${
-            c.baseRot + (fanPointer.active ? fanPointer.nx * 2 : 0)
+            c.baseRot + (fanPointer.active ? fanPointer.nx * 1.8 : 0)
           }deg) scale(${scale})`
-          const enterTransform = `translate3d(62px, ${c.baseY}px, 0) rotate(${c.baseRot + 6}deg) scale(0.95)`
+          const enterTransform = `translate3d(56px, ${c.baseY}px, 0) rotate(${c.baseRot + 6}deg) scale(0.95)`
 
           return (
             <div
@@ -403,13 +423,13 @@ function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
                     : '0ms',
                 willChange: 'transform, opacity',
                 filter: isHovered
-                  ? 'drop-shadow(0 16px 24px rgba(15, 23, 42, 0.32))'
-                  : 'drop-shadow(0 12px 18px rgba(15, 23, 42, 0.22))',
+                  ? 'drop-shadow(0 18px 20px rgba(10, 14, 22, 0.24))'
+                  : 'drop-shadow(0 12px 14px rgba(10, 14, 22, 0.14))',
               }}
             >
               <PrivilegeCard
                 level={c.level}
-                variant="medium"
+                variant="showcase"
                 sheenX={fanPointer.sx}
                 sheenY={fanPointer.sy}
               />

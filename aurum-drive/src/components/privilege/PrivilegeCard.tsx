@@ -10,7 +10,7 @@ import {
 
 export interface PrivilegeCardProps {
   level: PrivilegeLevel
-  variant?: 'mini' | 'medium' | 'large'
+  variant?: 'mini' | 'medium' | 'large' | 'showcase'
   side?: 'front' | 'back'
   /** Optional interactive 3D flip toggle or automatic transform */
   tilt?: number
@@ -36,11 +36,36 @@ const LIGHT_SURFACE_GRADIENTS: Record<PrivilegeLevel, string> = {
     'linear-gradient(135deg, #075969 0%, #0E8A9F 38%, #47BFD4 68%, #0A6A7C 100%)',
 }
 
+const SHOWCASE_EMBLEM_GRADIENTS: Record<PrivilegeLevel, string> = {
+  silver:
+    'linear-gradient(112deg, #D8E0EA 0%, #FFFFFF 34%, #8E99A8 62%, #F1F5F9 84%, #A5B0BF 100%)',
+  gold:
+    'linear-gradient(112deg, #FFF3CC 0%, #E7C278 32%, #FFF7DB 50%, #B38332 76%, #E4BE72 100%)',
+  platinum:
+    'linear-gradient(108deg, #F8FAFC 0%, #CBD5E1 30%, #E2E8F0 44%, #7AE0F5 68%, #28B0CC 100%)',
+}
+
+const SHOWCASE_RIM_GRADIENTS: Record<PrivilegeLevel, string> = {
+  silver:
+    'linear-gradient(142deg, #F8FAFC 0%, #8A95A5 28%, #FFFFFF 52%, #5F6B7A 78%, #E2E8F0 100%)',
+  gold:
+    'linear-gradient(142deg, #FFF3CD 0%, #C59234 28%, #FFE7A2 54%, #745014 78%, #E9C778 100%)',
+  platinum:
+    'linear-gradient(142deg, #E2E8F0 0%, #435260 28%, #77DCF0 54%, #0E8FA8 78%, #B4F0FC 100%)',
+}
+
+const SHOWCASE_EDGE_SHADOWS: Record<PrivilegeLevel, string> = {
+  silver: '0 14px 24px -10px rgba(10, 14, 22, 0.44), 0 6px 14px -6px rgba(148, 163, 184, 0.22)',
+  gold: '0 20px 30px -10px rgba(8, 10, 16, 0.56), 0 10px 22px -6px rgba(212, 168, 83, 0.34)',
+  platinum: '0 15px 26px -10px rgba(8, 14, 22, 0.46), 0 8px 18px -6px rgba(40, 176, 204, 0.26)',
+}
+
 export function MetallicLionEmblem({
   level,
   width,
   height,
   surface = 'card',
+  gradientOverride,
   className = '',
   style = {},
 }: {
@@ -48,18 +73,20 @@ export function MetallicLionEmblem({
   width: number | string
   height: number | string
   surface?: 'card' | 'light'
+  gradientOverride?: string
   className?: string
   style?: React.CSSProperties
 }) {
   const def = PRIVILEGE_LEVELS[level]
   const bg =
-    surface === 'light'
+    gradientOverride ||
+    (surface === 'light'
       ? LIGHT_SURFACE_GRADIENTS[level]
-      : def.colors.metallicGradient
+      : def.colors.metallicGradient)
   const dropFilter =
     surface === 'light'
       ? 'drop-shadow(0 1px 2px rgba(15, 23, 42, 0.2))'
-      : `drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 12px ${def.colors.haloRgba})`
+      : `drop-shadow(0 2px 5px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 11px ${def.colors.haloRgba})`
 
   return (
     <div
@@ -148,6 +175,90 @@ export function PrivilegeCard({
           }}
         />
         <MetallicLionEmblem level={level} width={28} height={16} />
+      </div>
+    )
+  }
+
+  if (variant === 'showcase') {
+    const beamX = Math.max(22, Math.min(78, 44 + (sheenX - 50) * 0.45))
+    const beamY = Math.max(6, Math.min(44, 15 + (sheenY - 50) * 0.25))
+    const sheenOffset = (sheenX - 50) * 0.65
+
+    return (
+      <div
+        aria-label={`Carte IZEM MOTORS ${def.name}`}
+        className={`relative w-full select-none ${className}`}
+        style={{
+          aspectRatio: '1.03 / 1',
+          borderRadius: 19,
+          padding: 1.5,
+          backgroundImage: SHOWCASE_RIM_GRADIENTS[level],
+          boxShadow: SHOWCASE_EDGE_SHADOWS[level],
+          transform: tilt !== 0 ? `rotate(${tilt}deg)` : undefined,
+          ...style,
+        }}
+      >
+        <div
+          className="relative w-full h-full overflow-hidden flex items-center justify-center"
+          style={{
+            borderRadius: 17.5,
+            background: 'linear-gradient(155deg, #16181D 0%, #0A0B0E 48%, #040507 100%)',
+            boxShadow:
+              'inset 0 0 0 1px rgba(0, 0, 0, 0.8), inset 0 -10px 22px rgba(0, 0, 0, 0.65)',
+          }}
+        >
+          {/* Brushed anodized micro-grain across metal face */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundImage:
+                'repeating-linear-gradient(138deg, rgba(255,255,255,0.028) 0px, rgba(255,255,255,0.028) 1px, transparent 1px, transparent 2.5px)',
+              opacity: 0.8,
+              pointerEvents: 'none',
+            }}
+          />
+
+          {/* Angled overhead brushed metallic spotlight */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: '-10%',
+              background: `radial-gradient(ellipse 84% 58% at ${beamX}% ${beamY}%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 44%, transparent 74%)`,
+              transition: 'background 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+              pointerEvents: 'none',
+            }}
+          />
+
+          {/* Crisp diagonal specular metallic sweep */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: '-25%',
+              background:
+                'linear-gradient(124deg, rgba(255,255,255,0) 36%, rgba(255,255,255,0.045) 47%, rgba(255,255,255,0.11) 50%, rgba(255,255,255,0.04) 53%, rgba(255,255,255,0) 64%)',
+              transform: `translate3d(${sheenOffset}%, 0, 0)`,
+              transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+              pointerEvents: 'none',
+            }}
+          />
+
+          {/* Large sculptural lion-car emblem matching reference proportions */}
+          <div className="relative z-10 w-full h-full flex items-center justify-center px-1 py-1.5">
+            <MetallicLionEmblem
+              level={level}
+              width="94%"
+              height="86%"
+              gradientOverride={SHOWCASE_EMBLEM_GRADIENTS[level]}
+              style={{
+                transform: 'translateY(1px) scale(1.06)',
+              }}
+            />
+          </div>
+        </div>
       </div>
     )
   }
