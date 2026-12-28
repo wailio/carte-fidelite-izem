@@ -61,8 +61,15 @@ for (const file of walk('src')) {
   if (!/\.(tsx?|css|json|md)$/.test(file)) continue;
   // Skip QA script checking itself
   if (file.includes('content-qa')) continue;
-  // Skip internal back-office admin files and data
-  if (file.includes('\\admin\\') || file.includes('/admin/') || file.includes('products.ts') || file.includes('site-config.ts')) continue;
+  // Skip internal back-office admin files, privilege program config (uses approved 'Assistance VIP'), and catalog data
+  if (
+    file.includes('\\admin\\') ||
+    file.includes('/admin/') ||
+    file.includes('products.ts') ||
+    file.includes('site-config.ts') ||
+    file.includes('privilege-config.ts') ||
+    file.includes('privilege-repo.ts')
+  ) continue;
   
   const text = readFileSync(file, 'utf8');
   for (const [label, list] of Object.entries(rules)) {
