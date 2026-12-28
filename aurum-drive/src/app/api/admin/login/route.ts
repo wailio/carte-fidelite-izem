@@ -8,6 +8,7 @@ import {
   findUser,
 } from '@/lib/admin-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { isHttpsRequest } from '@/lib/privilege-auth'
 
 export const runtime = 'edge'
 
@@ -75,8 +76,8 @@ export async function POST(request: NextRequest) {
     // Set secure httpOnly cookie (valid for 24 hours)
     response.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
+      secure: isHttpsRequest(request),
+      sameSite: 'lax',
       maxAge: 60 * 60 * 24, // 24 hours
       path: '/',
     })

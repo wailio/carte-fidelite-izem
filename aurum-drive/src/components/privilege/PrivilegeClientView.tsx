@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import {
   Award,
   BadgePercent,
@@ -36,7 +37,11 @@ import {
 } from '@/lib/privilege-config'
 import type { ClientSafeProfile } from '@/lib/privilege-repo'
 import { MetallicLionEmblem, PrivilegeCard } from '@/components/privilege/PrivilegeCard'
-import { PrivilegeCardIntro } from '@/components/privilege/PrivilegeCardIntro'
+
+const PrivilegeCardIntro = dynamic(
+  () => import('@/components/privilege/PrivilegeCardIntro').then((m) => m.PrivilegeCardIntro),
+  { ssr: false }
+)
 
 const MOCKUP_PROFILES: Record<PrivilegeLevel, ClientSafeProfile> = {
   silver: {
@@ -617,6 +622,9 @@ export interface PrivilegeClientViewProps {
   /** Preloaded profile override (used in Step 5 level-up & intro wrapper) */
   externalProfile?: ClientSafeProfile | null
   onExternalLogout?: () => void
+  /** Server-resolved initial session so /privilege opens with zero loading spinner */
+  initialProfile?: ClientSafeProfile | null
+  initialChecked?: boolean
 }
 
 export function PrivilegeClientView({
@@ -627,9 +635,13 @@ export function PrivilegeClientView({
   onReplayCardIntro,
   externalProfile,
   onExternalLogout,
+  initialProfile = null,
+  initialChecked = false,
 }: PrivilegeClientViewProps) {
-  const [liveProfile, setLiveProfile] = useState<ClientSafeProfile | null>(null)
-  const [checkingAuth, setCheckingAuth] = useState(!isMockup && externalProfile === undefined)
+  const [liveProfile, setLiveProfile] = useState<ClientSafeProfile | null>(initialProfile)
+  const [checkingAuth, setCheckingAuth] = useState(
+    !isMockup && externalProfile === undefined && !initialChecked
+  )
   const [introMode, setIntroMode] = useState<'intro' | 'replay' | 'level-up' | null>(null)
   const [reducedMotion, setReducedMotion] = useState(false)
 
@@ -650,7 +662,7 @@ export function PrivilegeClientView({
   const [reviewSubmitted, setReviewSubmitted] = useState(false)
 
   const checkSession = useCallback(async () => {
-    if (isMockup || externalProfile !== undefined) return
+    if (isMockup || externalProfile !== undefined || initialChecked) return
     setCheckingAuth(true)
     try {
       const res = await fetch('/api/privilege/me', { cache: 'no-store' })
@@ -665,7 +677,7 @@ export function PrivilegeClientView({
     } finally {
       setCheckingAuth(false)
     }
-  }, [isMockup, externalProfile])
+  }, [isMockup, externalProfile, initialChecked])
 
   useEffect(() => {
     checkSession()

@@ -10,10 +10,8 @@ import "./globals.css";
 import { BRAND } from "@/lib/config";
 import { SmoothScroll } from "@/components/smooth-scroll/SmoothScroll";
 import { HomeAwareHeader } from "@/components/navigation/HomeAwareHeader";
-import { Footer } from "@/components/navigation/Footer";
 import { SkipLink } from "@/components/common/SkipLink";
-import { WhatsAppButton } from "@/components/common/WhatsAppButton";
-import { ScrollPopObserver } from "@/components/motion/ScrollPopObserver";
+import { PublicChrome } from "@/components/common/PublicChrome";
 
 /**
  * TYPE DUEL — Phase 2.2
@@ -169,7 +167,6 @@ export default function RootLayout({
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/site.webmanifest" />
-        <link rel="preload" as="image" href="/images/bgvidbg-poster.jpg" fetchPriority="high" />
         <meta name="apple-mobile-web-app-title" content="IZEM MOTORS" />
         <meta name="application-name" content="IZEM MOTORS" />
         <meta name="msapplication-TileColor" content="#0B7584" />
@@ -204,9 +201,7 @@ export default function RootLayout({
           <HomeAwareHeader />
           {/* div wrapper — pages each declare their own <main id="main"> */}
           <div className="flex-1 w-full">{children}</div>
-          <Footer />
-          <WhatsAppButton />
-          <ScrollPopObserver />
+          <PublicChrome />
         </SmoothScroll>
       </body>
     </html>

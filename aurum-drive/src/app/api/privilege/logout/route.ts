@@ -1,11 +1,11 @@
-import { NextResponse } from 'next/server'
-import { PRIVILEGE_COOKIE_NAME } from '@/lib/privilege-auth'
+import { NextRequest, NextResponse } from 'next/server'
+import { PRIVILEGE_COOKIE_NAME, isHttpsRequest } from '@/lib/privilege-auth'
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   const response = NextResponse.json({ success: true })
   response.cookies.set(PRIVILEGE_COOKIE_NAME, '', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttpsRequest(request),
     sameSite: 'lax',
     maxAge: 0,
     path: '/',

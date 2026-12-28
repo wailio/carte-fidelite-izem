@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import QRCode from 'qrcode'
 import {
   PRIVILEGE_CONTACT_NUMBERS,
   PRIVILEGE_LEVELS,
@@ -128,21 +127,32 @@ export function PrivilegeCard({
 
   useEffect(() => {
     if (side !== 'back') return
+    let cancelled = false
     const origin =
       qrBaseUrl ||
       (typeof window !== 'undefined' ? window.location.origin : 'https://izem.autos')
     const url = `${origin}/privilege`
-    QRCode.toDataURL(url, {
-      width: 240,
-      margin: 1,
-      color: {
-        dark: '#FFFFFF',
-        light: '#00000000',
-      },
-      errorCorrectionLevel: 'M',
-    })
-      .then(setQrDataUrl)
-      .catch(() => setQrDataUrl(''))
+    import('qrcode')
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(url, {
+          width: 240,
+          margin: 1,
+          color: {
+            dark: '#FFFFFF',
+            light: '#00000000',
+          },
+          errorCorrectionLevel: 'M',
+        })
+      )
+      .then((dataUrl) => {
+        if (!cancelled) setQrDataUrl(dataUrl)
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('')
+      })
+    return () => {
+      cancelled = true
+    }
   }, [side, level, qrBaseUrl])
 
   if (variant === 'mini') {

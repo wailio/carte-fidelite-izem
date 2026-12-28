@@ -1,7 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { Header } from "./Header";
+
+const Header = dynamic(
+  () => import("./Header").then((m) => m.Header),
+  { ssr: true }
+);
 
 /**
  * Renders the Header on every page EXCEPT the homepage.

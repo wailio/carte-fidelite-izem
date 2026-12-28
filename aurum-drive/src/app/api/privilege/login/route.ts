@@ -3,6 +3,7 @@ import { checkRateLimit } from '@/lib/rate-limit'
 import {
   PRIVILEGE_COOKIE_NAME,
   createPrivilegeSessionToken,
+  isHttpsRequest,
   verifyPrivilegePassword,
 } from '@/lib/privilege-auth'
 import {
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
 
     response.cookies.set(PRIVILEGE_COOKIE_NAME, token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttpsRequest(request),
       sameSite: 'lax',
       maxAge: 365 * 24 * 60 * 60,
       path: '/',

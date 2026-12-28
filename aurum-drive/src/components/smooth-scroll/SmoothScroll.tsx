@@ -14,7 +14,11 @@
 
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
-import { MotionProvider } from "@/components/motion/MotionProvider";
+
+const MotionProvider = dynamic(
+  () => import("@/components/motion/MotionProvider").then((m) => m.MotionProvider),
+  { ssr: true }
+);
 
 // Dynamic import — cursor is purely decorative and fine-pointer only.
 // noSSR prevents it from blocking hydration.

@@ -96,3 +96,19 @@ export async function requirePrivilegeSession(request: {
   if (!token) return null
   return await verifyPrivilegeSessionToken(token)
 }
+
+/**
+ * Only mark cookies Secure when the request actually arrived over HTTPS
+ * (works on Cloudflare/production HTTPS while allowing LAN HTTP testing with next start).
+ */
+export function isHttpsRequest(request: {
+  headers: { get: (name: string) => string | null }
+  nextUrl?: { protocol?: string }
+  url?: string
+}): boolean {
+  const protoHeader = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase()
+  if (protoHeader === 'https') return true
+  if (request.nextUrl?.protocol === 'https:') return true
+  if (request.url?.startsWith('https://')) return true
+  return false
+}

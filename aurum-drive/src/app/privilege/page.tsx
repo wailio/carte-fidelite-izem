@@ -1,34 +1,41 @@
-'use client'
-
-import React, { Suspense } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { cookies } from 'next/headers'
 import { isPrivilegeLevel, PrivilegeLevel } from '@/lib/privilege-config'
+import {
+  PRIVILEGE_COOKIE_NAME,
+  verifyPrivilegeSessionToken,
+} from '@/lib/privilege-auth'
+import { getClientSafeProfile } from '@/lib/privilege-repo'
 import { PrivilegeClientView } from '@/components/privilege/PrivilegeClientView'
 
-function PrivilegeRouteContent() {
-  const searchParams = useSearchParams()
-  const rawLevel = searchParams.get('niveau')
+export const dynamic = 'force-dynamic'
+
+export default async function PrivilegePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ niveau?: string }>
+}) {
+  const params = await searchParams
+  const rawLevel = params?.niveau
   const themeLevel: PrivilegeLevel = isPrivilegeLevel(rawLevel) ? rawLevel : 'gold'
+
+  const cookieStore = await cookies()
+  const token = cookieStore.get(PRIVILEGE_COOKIE_NAME)?.value
+  let initialProfile = null
+
+  if (token) {
+    const session = await verifyPrivilegeSessionToken(token)
+    if (session) {
+      initialProfile = await getClientSafeProfile(session.cid)
+    }
+  }
 
   return (
     <main id="main" className="min-h-[100dvh] bg-[#F7F6F2]">
-      <PrivilegeClientView initialThemeLevel={themeLevel} />
+      <PrivilegeClientView
+        initialThemeLevel={themeLevel}
+        initialProfile={initialProfile}
+        initialChecked={true}
+      />
     </main>
-  )
-}
-
-export default function PrivilegePage() {
-  return (
-    <Suspense
-      fallback={
-        <main id="main" className="min-h-[100dvh] bg-[#F7F6F2] flex items-center justify-center">
-          <div className="text-[13px] font-medium text-[#6B7280]">
-            Chargement…
-          </div>
-        </main>
-      }
-    >
-      <PrivilegeRouteContent />
-    </Suspense>
   )
 }
