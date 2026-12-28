@@ -107,7 +107,7 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       clientProgressBar:
         'linear-gradient(90deg, #94A3B8 0%, #E2E8F0 70%, #FFFFFF 100%)',
       rowWashGradient:
-        'linear-gradient(90deg, rgba(142, 152, 166, 0.17) 0%, rgba(142, 152, 166, 0.06) 28%, rgba(255, 255, 255, 0) 64%)',
+        'linear-gradient(90deg, rgba(142, 152, 166, 0.18) 0%, rgba(142, 152, 166, 0.06) 11%, rgba(255, 255, 255, 0) 24%)',
     },
   },
   gold: {
@@ -151,7 +151,7 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       clientProgressBar:
         'linear-gradient(90deg, #B98E3F 0%, #E7C986 72%, #FFF3CE 100%)',
       rowWashGradient:
-        'linear-gradient(90deg, rgba(209, 166, 84, 0.19) 0%, rgba(209, 166, 84, 0.07) 28%, rgba(255, 255, 255, 0) 64%)',
+        'linear-gradient(90deg, rgba(209, 166, 84, 0.20) 0%, rgba(209, 166, 84, 0.07) 11%, rgba(255, 255, 255, 0) 24%)',
     },
   },
   platinum: {
@@ -198,7 +198,7 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       clientProgressBar:
         'linear-gradient(90deg, #2D8CA1 0%, #8FD6E6 74%, #E8FAFF 100%)',
       rowWashGradient:
-        'linear-gradient(90deg, rgba(67, 163, 184, 0.18) 0%, rgba(67, 163, 184, 0.065) 28%, rgba(255, 255, 255, 0) 64%)',
+        'linear-gradient(90deg, rgba(67, 163, 184, 0.19) 0%, rgba(67, 163, 184, 0.065) 11%, rgba(255, 255, 255, 0) 24%)',
     },
   },
 }

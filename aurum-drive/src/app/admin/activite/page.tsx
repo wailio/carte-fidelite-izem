@@ -515,13 +515,18 @@ export default function AdminPrivilegeActivityPage() {
                           <td className="py-3.5 px-4 whitespace-nowrap border-y border-slate-200/70">
                             {isLevelEvent ? (
                               <span
-                                className="relative inline-flex items-center px-2.5 py-1 rounded-lg text-[12.5px] font-extrabold tnum"
+                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold tnum"
                                 style={{
-                                  color: def.colors.badgeText,
-                                  background: `linear-gradient(180deg, ${def.colors.haloRgba} 0%, rgba(255,255,255,0.72) 100%)`,
-                                  boxShadow: `inset 0 2.5px 0 ${def.colors.donutHex}, 0 -2px 10px -1px ${def.colors.haloRgba}`,
+                                  background:
+                                    'linear-gradient(135deg, #23262E 0%, #121419 100%)',
+                                  color: def.colors.cardBackAccent,
+                                  boxShadow: `0 4px 12px -2px ${def.colors.haloRgba}, inset 0 1px 0 rgba(255,255,255,0.16)`,
                                 }}
                               >
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: def.colors.cardBackAccent }}
+                                />
                                 {entry.summary}
                               </span>
                             ) : (
@@ -611,13 +616,18 @@ export default function AdminPrivilegeActivityPage() {
                           </p>
                           {isLevelEvent ? (
                             <span
-                              className="relative inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-extrabold shrink-0 tnum"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 tnum"
                               style={{
-                                color: def.colors.badgeText,
-                                background: `linear-gradient(180deg, ${def.colors.haloRgba} 0%, rgba(255,255,255,0.72) 100%)`,
-                                boxShadow: `inset 0 2px 0 ${def.colors.donutHex}, 0 -2px 8px -1px ${def.colors.haloRgba}`,
+                                background:
+                                  'linear-gradient(135deg, #23262E 0%, #121419 100%)',
+                                color: def.colors.cardBackAccent,
+                                boxShadow: `0 3px 10px -2px ${def.colors.haloRgba}, inset 0 1px 0 rgba(255,255,255,0.16)`,
                               }}
                             >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: def.colors.cardBackAccent }}
+                              />
                               {entry.summary}
                             </span>
                           ) : (
