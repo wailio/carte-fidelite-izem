@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
 import {
@@ -741,12 +741,21 @@ export function PrivilegeClientView({
   const [sheetProfile, setSheetProfile] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
-  // Review flow state (copy-to-clipboard + Google Maps + publish confirmation)
+  // Review flow state (compose empty -> 2s copy notice -> Google Maps -> confirm)
   const [selectedStar, setSelectedStar] = useState<number>(5)
   const [reviewComment, setReviewComment] = useState('')
-  const [reviewStep, setReviewStep] = useState<'compose' | 'confirm' | 'done'>('compose')
+  const [reviewStep, setReviewStep] = useState<'compose' | 'redirecting' | 'confirm' | 'done'>('compose')
   const [reviewCopied, setReviewCopied] = useState(false)
   const [reviewSaving, setReviewSaving] = useState(false)
+  const reviewRedirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (reviewRedirectTimerRef.current) {
+        clearTimeout(reviewRedirectTimerRef.current)
+      }
+    }
+  }, [])
 
   // Profile self-service account edit state
   const [editUsername, setEditUsername] = useState('')
@@ -1013,17 +1022,33 @@ export function PrivilegeClientView({
     }
   }
 
-  const handleOpenGoogleReview = async () => {
-    const fallbackText =
-      reviewComment.trim() ||
-      `Très satisfait de mon expérience avec IZEM MOTORS à l'Aéroport d'Alger (${selectedStar || 5}/5).`
-    // Copy synchronously/immediately and open Google Maps inside the user gesture so iOS Safari does not block it
-    const copiedPromise = copyReviewText(fallbackText)
+  const openGoogleUrlNow = () => {
+    if (reviewRedirectTimerRef.current) {
+      clearTimeout(reviewRedirectTimerRef.current)
+      reviewRedirectTimerRef.current = null
+    }
     if (typeof window !== 'undefined') {
       window.open(PRIVILEGE_GOOGLE_REVIEWS.reviewUrl, '_blank', 'noopener,noreferrer')
     }
     setReviewStep('confirm')
-    await Promise.all([copiedPromise, submitGoogleReviewEvent('clicked')])
+  }
+
+  const handleOpenGoogleReview = async () => {
+    const typed = reviewComment.trim()
+    if (typed) {
+      await copyReviewText(typed)
+    } else {
+      setReviewCopied(false)
+    }
+    void submitGoogleReviewEvent('clicked')
+    setReviewStep('redirecting')
+
+    if (reviewRedirectTimerRef.current) {
+      clearTimeout(reviewRedirectTimerRef.current)
+    }
+    reviewRedirectTimerRef.current = setTimeout(() => {
+      openGoogleUrlNow()
+    }, 2000)
   }
 
   const handleConfirmGooglePublished = async () => {
@@ -1387,10 +1412,22 @@ export function PrivilegeClientView({
           <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
         </button>
 
-        {/* Google Reviews Card — Exact shape preserved from CustomerAppView.tsx */}
-        <section
+        {/* Google Reviews Card — Whole card clickable */}
+        <button
+          type="button"
           aria-label="Avis Google IZEM MOTORS"
-          className="bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] flex items-center justify-between gap-2.5"
+          onClick={() => {
+            if (reviewRedirectTimerRef.current) {
+              clearTimeout(reviewRedirectTimerRef.current)
+              reviewRedirectTimerRef.current = null
+            }
+            setSelectedStar(activeProfile.googleReviewRating || 5)
+            setReviewComment('')
+            setReviewStep('compose')
+            setReviewCopied(false)
+            setSheetReview(true)
+          }}
+          className="w-full text-left bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] flex items-center justify-between gap-2.5 hover:bg-black/[0.015] active:scale-[0.985] transition-transform cursor-pointer"
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <div className="w-11 h-11 rounded-[14px] bg-white border border-black/[0.06] shadow-2xs flex items-center justify-center shrink-0">
@@ -1419,17 +1456,7 @@ export function PrivilegeClientView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedStar(activeProfile.googleReviewRating || 5)
-              setReviewComment(activeProfile.googleReviewComment || '')
-              setReviewStep('compose')
-              setReviewCopied(false)
-              setSheetReview(true)
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBF8FB] hover:bg-[#DCF1F6] text-[#0B7584] text-[12px] font-semibold shrink-0 cursor-pointer active:scale-[0.96] transition-transform"
-          >
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBF8FB] text-[#0B7584] text-[12px] font-semibold shrink-0">
             {activeProfile.googleReviewStatus === 'declared_published' ? (
               <>
                 <Check className="w-3.5 h-3.5" />
@@ -1441,8 +1468,8 @@ export function PrivilegeClientView({
                 Noter
               </>
             )}
-          </button>
-        </section>
+          </span>
+        </button>
 
         {/* Assistance 24/7 — Minimal understated text link bar (no card shape, no square icon box) */}
         <section
@@ -1559,10 +1586,16 @@ export function PrivilegeClientView({
         </div>
       </IosSheetWrapper>
 
-      {/* SHEET 3: Google Review Sheet — Compose + Auto-Copy + Google Maps Link + Publish Confirmation */}
+      {/* SHEET 3: Google Review Sheet — Empty Compose -> 2s Paste Notice -> Google Maps -> Publish Confirmation */}
       <IosSheetWrapper
         open={sheetReview}
-        onClose={() => setSheetReview(false)}
+        onClose={() => {
+          if (reviewRedirectTimerRef.current) {
+            clearTimeout(reviewRedirectTimerRef.current)
+            reviewRedirectTimerRef.current = null
+          }
+          setSheetReview(false)
+        }}
         title="Votre avis compte"
         contained={isMockup}
         reducedMotion={reducedMotion}
@@ -1575,8 +1608,8 @@ export function PrivilegeClientView({
             <p className="text-[15px] font-bold text-[#111827]">
               Merci pour votre avis !
             </p>
-            <p className="text-[12.5px] text-[#6B7280] leading-relaxed">
-              Votre retour est bien enregistré sur votre espace Privilège IZEM MOTORS.
+            <p className="text-[12.5px] text-[#6B7280]">
+              Votre retour est enregistré.
             </p>
             <button
               type="button"
@@ -1586,18 +1619,52 @@ export function PrivilegeClientView({
               Fermer
             </button>
           </div>
+        ) : reviewStep === 'redirecting' ? (
+          <div className="py-4 text-center space-y-3.5">
+            <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
+              <Check className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-[16px] font-bold text-[#111827]">
+                {reviewCopied ? 'Texte copié !' : 'C’est prêt !'}
+              </p>
+              <p className="text-[13.5px] font-medium text-[#374151]">
+                {reviewCopied
+                  ? 'Collez votre avis sur Google et appuyez sur Publier.'
+                  : 'Choisissez vos étoiles sur Google et appuyez sur Publier.'}
+              </p>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[#E5E7EB] overflow-hidden">
+              <div
+                className="h-full bg-[#0B7584] rounded-full"
+                style={{
+                  animation: 'privReviewProgress 2s linear forwards',
+                }}
+              />
+            </div>
+            <style>{`
+              @keyframes privReviewProgress {
+                from { width: 0%; }
+                to { width: 100%; }
+              }
+            `}</style>
+            <button
+              type="button"
+              onClick={openGoogleUrlNow}
+              className="text-[12px] font-semibold text-[#0B7584] underline underline-offset-4 cursor-pointer"
+            >
+              Ouvrir Google maintenant
+            </button>
+          </div>
         ) : reviewStep === 'confirm' ? (
           <div className="space-y-4">
-            <div className="rounded-2xl p-3.5 bg-emerald-50 border border-emerald-200/80 flex items-start gap-2.5">
-              <Check className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <p className="text-[12.5px] font-bold text-emerald-900">
+            <div className="rounded-2xl p-3.5 bg-emerald-50 border border-emerald-200/80 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Check className="w-4 h-4 text-emerald-700 shrink-0" />
+                <p className="text-[12.5px] font-semibold text-emerald-900">
                   {reviewCopied
-                    ? 'Texte copié dans votre presse-papiers'
-                    : 'Lien Google Avis ouvert'}
-                </p>
-                <p className="text-[11.5px] text-emerald-800/90 mt-0.5">
-                  Sélectionnez {selectedStar}★ sur Google Maps, collez votre texte et appuyez sur <strong>Publier</strong>.
+                    ? 'Texte copié — collez-le sur Google.'
+                    : 'Sélectionnez vos étoiles sur Google.'}
                 </p>
               </div>
               {reviewComment.trim() && (
@@ -1612,9 +1679,9 @@ export function PrivilegeClientView({
               )}
             </div>
 
-            <div className="rounded-2xl p-4 bg-[#F8FAFC] border border-black/[0.06] space-y-3 text-center">
+            <div className="rounded-2xl p-4 bg-[#F8FAFC] border border-black/[0.06] space-y-2.5 text-center">
               <p className="text-[13.5px] font-bold text-[#111827]">
-                Avez-vous appuyé sur « Publier » sur Google ?
+                Avez-vous appuyé sur « Publier » ?
               </p>
               <button
                 type="button"
@@ -1623,15 +1690,15 @@ export function PrivilegeClientView({
                 className="w-full h-11 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <Check className="w-4 h-4" />
-                Oui, j&apos;ai publié mon avis
+                Oui, j&apos;ai publié
               </button>
               <div className="flex items-center justify-center gap-3 pt-1">
                 <button
                   type="button"
-                  onClick={handleOpenGoogleReview}
+                  onClick={openGoogleUrlNow}
                   className="text-[12px] font-semibold text-[#0B7584] hover:underline cursor-pointer"
                 >
-                  Rouvrir Google Maps
+                  Ouvrir Google Maps
                 </button>
                 <span className="text-[#D1D5DB]">·</span>
                 <button
@@ -1639,16 +1706,13 @@ export function PrivilegeClientView({
                   onClick={() => setReviewStep('compose')}
                   className="text-[12px] font-semibold text-[#6B7280] hover:text-[#111827] cursor-pointer"
                 >
-                  Modifier mon texte
+                  Modifier
                 </button>
               </div>
             </div>
           </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-[13px] text-[#4B5563]">
-              Choisissez votre note et rédigez votre avis — il sera copié automatiquement pour publication directe sur Google :
-            </p>
             <div className="flex items-center justify-center gap-2 py-1">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
@@ -1669,24 +1733,17 @@ export function PrivilegeClientView({
               ))}
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="priv-google-review-text"
-                  className="text-[12px] font-semibold text-[#374151]"
-                >
-                  Votre message ({selectedStar}/5★)
-                </label>
-                {reviewCopied && (
-                  <span className="text-[11px] font-semibold text-emerald-700">
-                    Copié ✓
-                  </span>
-                )}
-              </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="priv-google-review-text"
+                className="text-[12px] font-semibold text-[#374151]"
+              >
+                Votre avis ({selectedStar}/5★)
+              </label>
               <textarea
                 id="priv-google-review-text"
                 rows={3}
-                placeholder="Ex : Accueil rapide à l'Aéroport d'Alger, véhicule propre et récent…"
+                placeholder="Écrivez votre avis ici…"
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
                 className="w-full rounded-2xl bg-[#F5F5F7] p-3.5 text-[13px] text-[#111827] border border-black/10 outline-none focus:border-[#0B7584] focus:bg-white transition-colors"
@@ -1700,7 +1757,7 @@ export function PrivilegeClientView({
               className="w-full h-11 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
             >
               <ExternalLink className="w-4 h-4" />
-              Copier l&apos;avis et publier sur Google
+              Terminé · Publier sur Google
             </button>
 
             {selectedStar >= 1 && selectedStar <= 4 && (
@@ -1710,7 +1767,7 @@ export function PrivilegeClientView({
                 onClick={handleSendPrivateFeedback}
                 className="w-full h-10 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] text-[12.5px] font-semibold cursor-pointer"
               >
-                Envoyer uniquement en privé à l&apos;agence
+                Envoyer en privé à l&apos;agence
               </button>
             )}
           </div>
