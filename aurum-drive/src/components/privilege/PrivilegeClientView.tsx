@@ -1444,20 +1444,18 @@ export function PrivilegeClientView({
           </button>
         </section>
 
-        {/* Assistance 24/7 Card — Exact shape preserved from CustomerAppView.tsx */}
+        {/* Assistance 24/7 — Minimal understated text link bar (no card shape, no square icon box) */}
         <section
           aria-label="Assistance 24/7 IZEM MOTORS"
-          className="bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] flex items-center justify-between gap-3"
+          className="px-2 pt-1.5 pb-1 flex items-center justify-between gap-3"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-[14px] bg-[#E8F8F5] text-[#0B7584] flex items-center justify-center shrink-0">
-              <Phone className="w-5 h-5" />
-            </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <Phone className="w-3.5 h-3.5 text-[#0B7584] shrink-0" strokeWidth={2} />
             <div className="min-w-0">
-              <p className="text-[13px] font-bold text-[#111827] leading-snug">
+              <p className="text-[11.5px] font-semibold text-[#4B5563] leading-tight truncate">
                 Assistance 24/7 IZEM MOTORS
               </p>
-              <p className="text-[11.5px] text-[#6B7280] mt-0.5 leading-snug">
+              <p className="text-[10.5px] text-[#6B7280] leading-tight truncate mt-0.5">
                 {activeProfile.level === 'platinum'
                   ? 'Ligne prioritaire · Aéroport d’Alger'
                   : 'Agent dédié à l’Aéroport d’Alger'}
@@ -1468,7 +1466,7 @@ export function PrivilegeClientView({
           <button
             type="button"
             onClick={() => setSheetAssistance(true)}
-            className="px-3 py-1.5 rounded-full bg-[#EBF8FB] hover:bg-[#DCF1F6] text-[#0B7584] text-[12px] font-semibold shrink-0 cursor-pointer active:scale-[0.96] transition-transform"
+            className="text-[12px] font-semibold text-[#0B7584] underline underline-offset-4 decoration-[#0B7584]/75 hover:decoration-[#0B7584] shrink-0 cursor-pointer active:opacity-70 transition-opacity py-1"
           >
             Appeler
           </button>
