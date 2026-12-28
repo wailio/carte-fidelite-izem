@@ -14,7 +14,7 @@ import {
   Phone,
   ChevronRight,
 } from 'lucide-react'
-import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
+import { MetallicLionEmblem } from '@/components/privilege/PrivilegeCard'
 import { ClientCreateModal } from '@/components/privilege/ClientCreateModal'
 import { ClientDetailDrawer } from '@/components/privilege/ClientDetailDrawer'
 import {
@@ -195,11 +195,11 @@ function ClientsFidelesContent() {
             0 4px 16px -2px rgba(15, 23, 42, 0.04);
         }
         .cf-row {
-          transition: background 0.12s ease;
-          border-bottom: 1px solid #F1F5F9;
+          transition: filter 0.14s ease, opacity 0.14s ease;
+          border-bottom: 1px solid rgba(226, 232, 240, 0.72);
         }
         .cf-row:last-child { border-bottom: none; }
-        .cf-row:hover { background: #F8FAFC; }
+        .cf-row:hover { filter: brightness(0.985); }
         .adm-tab-bar {
           display: inline-flex;
           background: #E8EAED;
@@ -455,10 +455,18 @@ function ClientsFidelesContent() {
                         key={c.id}
                         onClick={() => openClient(c.id)}
                         className="cf-row cursor-pointer group"
+                        style={{
+                          backgroundImage: PRIVILEGE_LEVELS[c.level].colors.rowWashGradient,
+                        }}
                       >
-                        {/* Far left: Mini card, zero card name */}
-                        <td className="py-3 pl-5 pr-2">
-                          <PrivilegeCard level={c.level} variant="mini" />
+                        {/* Far left: Unboxed metallic emblem in tier color */}
+                        <td className="py-3.5 pl-5 pr-2">
+                          <MetallicLionEmblem
+                            level={c.level}
+                            width={38}
+                            height={24}
+                            surface="light"
+                          />
                         </td>
                         <td className="py-3 px-3 whitespace-nowrap font-mono text-[12px] font-bold text-slate-600 tnum">
                           {c.memberNumber}
@@ -504,9 +512,17 @@ function ClientsFidelesContent() {
                     key={c.id}
                     type="button"
                     onClick={() => openClient(c.id)}
-                    className="w-full text-left p-4 flex items-center gap-3 active:bg-slate-50 cursor-pointer"
+                    className="w-full text-left p-4 flex items-center gap-3 active:opacity-80 cursor-pointer transition-opacity"
+                    style={{
+                      backgroundImage: PRIVILEGE_LEVELS[c.level].colors.rowWashGradient,
+                    }}
                   >
-                    <PrivilegeCard level={c.level} variant="mini" />
+                    <MetallicLionEmblem
+                      level={c.level}
+                      width={36}
+                      height={22}
+                      surface="light"
+                    />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-[14px] font-bold text-slate-900 truncate m-0">

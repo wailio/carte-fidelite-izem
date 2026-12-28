@@ -68,6 +68,9 @@ export function ClientCreateModal({
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [isMounted, setIsMounted] = useState(false)
+  const [isActive, setIsActive] = useState(false)
+  const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const [createdInfo, setCreatedInfo] = useState<{
     client: AdminClientDetail
     plainPassword: string
@@ -75,12 +78,34 @@ export function ClientCreateModal({
   const [copiedCreds, setCopiedCreds] = useState(false)
 
   useEffect(() => {
-    if (!open) return
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+    if (!open) {
+      setIsActive(false)
+      const t = setTimeout(() => {
+        setIsMounted(false)
+      }, 280)
+      return () => clearTimeout(t)
+    }
+    setIsMounted(true)
+    setIsActive(false)
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setIsActive(true)
+      })
+    })
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose()
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      window.removeEventListener('keydown', onKey)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -90,7 +115,7 @@ export function ClientCreateModal({
     }
   }, [firstName, lastName, usernameTouched])
 
-  if (!open) return null
+  if (!isMounted) return null
 
   const numericPts = Math.trunc(Number(initialPoints) || 0)
   const autoLevelByPts = thresholdLevelForPoints(numericPts)
@@ -118,8 +143,13 @@ export function ClientCreateModal({
   }
 
   function handleClose() {
-    resetForm()
-    onClose()
+    setIsActive(false)
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = setTimeout(() => {
+      setIsMounted(false)
+      resetForm()
+      onClose()
+    }, 260)
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -183,21 +213,31 @@ export function ClientCreateModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-[9990] flex items-center justify-center p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-client-title"
     >
       <div
-        className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm"
+        className={`fixed inset-0 transition-opacity duration-300 ease-out cursor-pointer ${
+          isActive ? 'opacity-100' : 'opacity-0'
+        }`}
+        style={{
+          backgroundColor: 'rgba(15, 23, 42, 0.48)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+        }}
         onClick={handleClose}
       />
 
       <div
-        className="relative z-10 w-full bg-white rounded-[26px] border border-black/10 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]"
+        className={`relative z-10 w-full bg-white rounded-[26px] border border-black/10 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] transition-[transform,opacity] duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          isActive
+            ? 'opacity-100 scale-100 translate-y-0'
+            : 'opacity-0 scale-[0.95] translate-y-2'
+        }`}
         style={{
           maxWidth: 'min(780px, calc(100vw - 24px))',
-          animation: 'adminPagePop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both',
         }}
       >
         {/* Header */}

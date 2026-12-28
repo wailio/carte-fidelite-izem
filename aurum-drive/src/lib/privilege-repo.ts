@@ -599,7 +599,7 @@ async function buildSeedDatabase(): Promise<PrivilegeDatabase> {
       memberNumber: 'IZM-006',
       level: 'gold',
       actionType: 'level_upgraded_auto',
-      summary: 'Passé Gold (+110 pts)',
+      summary: 'a atteint Gold (+110 pts)',
       detail: 'Volkswagen T-Cross (85 000 DA) · Solde passé de 210 à 320 pts · Passage automatique en Gold',
       pointsDelta: 110,
       oldBalance: 210,
@@ -629,7 +629,7 @@ async function buildSeedDatabase(): Promise<PrivilegeDatabase> {
       memberNumber: 'IZM-002',
       level: 'platinum',
       actionType: 'level_upgraded_auto',
-      summary: 'Passé Platinum (+140 pts)',
+      summary: 'a atteint Platinum (+140 pts)',
       detail: 'Audi A3 Sportback (110 000 DA) · Solde passé de 480 à 620 pts · Passage automatique en Platinum',
       pointsDelta: 140,
       oldBalance: 480,
@@ -1403,7 +1403,7 @@ export async function addClientRental(params: {
     const ptsLabel =
       ptsDelta !== null ? `${ptsDelta >= 0 ? '+' : ''}${ptsDelta} pts` : 'sans pts'
     const summary = autoUpgradedTo
-      ? `Passé ${PRIVILEGE_LEVELS[autoUpgradedTo].name} (${ptsLabel})`
+      ? `a atteint ${PRIVILEGE_LEVELS[autoUpgradedTo].name} (${ptsLabel})`
       : ptsDelta !== null
       ? ptsLabel
       : 'Nouvelle location'
@@ -1564,7 +1564,7 @@ export async function adjustClientPoints(params: {
       level: nextLevel,
       actionType: autoUpgradedTo ? 'level_upgraded_auto' : 'points_adjusted',
       summary: autoUpgradedTo
-        ? `Passé ${PRIVILEGE_LEVELS[autoUpgradedTo].name} (${ptsLabel})`
+        ? `a atteint ${PRIVILEGE_LEVELS[autoUpgradedTo].name} (${ptsLabel})`
         : ptsLabel,
       detail: `${entry.note} · Solde : ${oldBalance} → ${newBalance} pts${
         autoUpgradedTo ? ` · Passage automatique en ${PRIVILEGE_LEVELS[autoUpgradedTo].name}` : ''
@@ -1978,7 +1978,7 @@ export async function changeClientLevel(params: {
       memberNumber: client.memberNumber,
       level,
       actionType: 'level_changed_manual',
-      summary: `Passé ${PRIVILEGE_LEVELS[level].name}`,
+      summary: `a atteint ${PRIVILEGE_LEVELS[level].name}`,
       detail: `Changement manuel de carte : ${PRIVILEGE_LEVELS[client.level].name} → ${PRIVILEGE_LEVELS[level].name}`,
       pointsDelta: null,
       oldBalance: balance,

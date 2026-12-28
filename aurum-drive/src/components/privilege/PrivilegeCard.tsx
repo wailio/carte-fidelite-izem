@@ -27,20 +27,40 @@ export interface PrivilegeCardProps {
  * Metallic lion-car silhouette rendered via CSS alpha mask on public/images/izem-emblem.png.
  * Preserves exact brand geometry while tinting cleanly in Silver, Gold, or Icy Platinum.
  */
+const LIGHT_SURFACE_GRADIENTS: Record<PrivilegeLevel, string> = {
+  silver:
+    'linear-gradient(135deg, #475569 0%, #7C8797 38%, #A8B3C2 68%, #334155 100%)',
+  gold:
+    'linear-gradient(135deg, #8F6111 0%, #C69335 38%, #E1B764 68%, #9B6C18 100%)',
+  platinum:
+    'linear-gradient(135deg, #075969 0%, #0E8A9F 38%, #47BFD4 68%, #0A6A7C 100%)',
+}
+
 export function MetallicLionEmblem({
   level,
   width,
   height,
+  surface = 'card',
   className = '',
   style = {},
 }: {
   level: PrivilegeLevel
   width: number | string
   height: number | string
+  surface?: 'card' | 'light'
   className?: string
   style?: React.CSSProperties
 }) {
   const def = PRIVILEGE_LEVELS[level]
+  const bg =
+    surface === 'light'
+      ? LIGHT_SURFACE_GRADIENTS[level]
+      : def.colors.metallicGradient
+  const dropFilter =
+    surface === 'light'
+      ? 'drop-shadow(0 1px 2px rgba(15, 23, 42, 0.2))'
+      : `drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 12px ${def.colors.haloRgba})`
+
   return (
     <div
       aria-label={`Emblème IZEM MOTORS ${def.name}`}
@@ -48,7 +68,7 @@ export function MetallicLionEmblem({
       style={{
         width,
         height,
-        backgroundImage: def.colors.metallicGradient,
+        backgroundImage: bg,
         WebkitMaskImage: "url('/images/izem-emblem.png')",
         maskImage: "url('/images/izem-emblem.png')",
         WebkitMaskSize: 'contain',
@@ -58,7 +78,7 @@ export function MetallicLionEmblem({
         WebkitMaskPosition: 'center',
         maskPosition: 'center',
         maskMode: 'alpha',
-        filter: `drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 12px ${def.colors.haloRgba})`,
+        filter: dropFilter,
         ...style,
       }}
     />

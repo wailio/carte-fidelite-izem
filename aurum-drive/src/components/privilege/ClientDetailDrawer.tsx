@@ -72,6 +72,7 @@ export function ClientDetailDrawer({
   const [loading, setLoading] = useState(false)
   const [isMounted, setIsMounted] = useState(false)
   const [isActive, setIsActive] = useState(false)
+  const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const [cardSide, setCardSide] = useState<'front' | 'back'>('front')
   const [activeAction, setActiveAction] = useState<ActiveAction>('rental')
   const [submitting, setSubmitting] = useState(false)
@@ -137,18 +138,25 @@ export function ClientDetailDrawer({
 
   const handleClose = useCallback(() => {
     setIsActive(false)
-    setTimeout(() => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = setTimeout(() => {
       setIsMounted(false)
       onClose()
-    }, 320)
+    }, 340)
   }, [onClose])
 
   useEffect(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
     if (!clientId) {
       setIsActive(false)
-      setIsMounted(false)
-      setDetail(null)
-      return
+      const t = setTimeout(() => {
+        setIsMounted(false)
+        setDetail(null)
+      }, 340)
+      return () => clearTimeout(t)
     }
     setCardSide('front')
     setSavedPwPreview(null)
@@ -159,6 +167,7 @@ export function ClientDetailDrawer({
     setNewPassword('')
     loadDetail(clientId)
     setIsMounted(true)
+    setIsActive(false)
     let raf2 = 0
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
@@ -185,7 +194,7 @@ export function ClientDetailDrawer({
     }
   }, [isMounted, handleClose])
 
-  if (!clientId || !isMounted || typeof document === 'undefined') return null
+  if (!isMounted || typeof document === 'undefined') return null
 
   const applyClientUpdate = (updated: AdminClientDetail) => {
     setDetail(updated)
@@ -477,26 +486,40 @@ export function ClientDetailDrawer({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] overflow-hidden"
+      className="fixed inset-0 z-[9990] overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Détail du client fidèle"
     >
-      {/* Full-viewport blurred & dimmed backdrop covering sidebar and content */}
+      {/* Full-viewport iOS blurred & dimmed backdrop covering sidebar, headers, and content */}
       <div
-        className={`fixed inset-0 bg-slate-950/45 backdrop-blur-sm transition-opacity duration-300 ease-out cursor-pointer ${
+        className={`fixed inset-0 transition-opacity duration-300 ease-out cursor-pointer ${
           isActive ? 'opacity-100' : 'opacity-0'
         }`}
+        style={{
+          backgroundColor: 'rgba(15, 23, 42, 0.48)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+        }}
         onClick={handleClose}
       />
 
-      {/* Right-Side Slide-Over Panel matching Locations en cours */}
+      {/* Right-Side Slide-Over Panel matching Locations en cours with smooth iOS spring curve */}
       <div
-        className={`fixed inset-y-0 right-0 z-[101] max-w-full flex w-full sm:max-w-xl md:max-w-2xl transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`fixed inset-y-0 right-0 z-[9991] max-w-full flex w-full sm:max-w-xl md:max-w-2xl transition-transform duration-[360ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
           isActive ? 'translate-x-0' : 'translate-x-full'
         }`}
         style={{ willChange: 'transform' }}
       >
+        <style>{`
+          @keyframes privTabFade {
+            from { opacity: 0; transform: translateY(6px) scale(0.99); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .priv-tab-enter { animation: none !important; }
+          }
+        `}</style>
         <div
           className="w-full h-full bg-white border-l border-slate-200/90 shadow-[-24px_0_60px_-15px_rgba(0,0,0,0.3)] flex flex-col overflow-hidden text-slate-900 overscroll-contain"
           style={{ overscrollBehavior: 'contain' }}
@@ -669,7 +692,24 @@ export function ClientDetailDrawer({
                   })}
                 </div>
 
-                {/* Action Body */}
+                {/* Smooth Animated Action Body (open, switch, and close collapse cleanly) */}
+                <div
+                  className="grid transition-[grid-template-rows,opacity] duration-[280ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
+                  style={{
+                    gridTemplateRows: activeAction ? '1fr' : '0fr',
+                    opacity: activeAction ? 1 : 0,
+                  }}
+                >
+                  <div className="overflow-hidden min-h-0">
+                    {activeAction && (
+                      <div
+                        key={activeAction}
+                        className="priv-tab-enter"
+                        style={{
+                          animation:
+                            'privTabFade 240ms cubic-bezier(0.32, 0.72, 0, 1) both',
+                        }}
+                      >
                 {activeAction === 'rental' && (
                   <form onSubmit={handleAddRental} className="p-4 space-y-3">
                     <div>
@@ -934,7 +974,7 @@ export function ClientDetailDrawer({
                           onClick={() => {
                             const origin =
                               typeof window !== 'undefined' ? window.location.origin : ''
-                            const txt = `Identifiant : ${detail.username}\nMot de passe : ${savedPwPreview}\nLien : ${origin}/privilege?niveau=${detail.level}`
+                            const txt = `Identifiant : ${detail.username}\nMot de passe : ${savedPwPreview}\nLien : ${origin}/privilege`
                             navigator.clipboard?.writeText(txt).catch(() => {})
                             setCopiedPw(true)
                             setTimeout(() => setCopiedPw(false), 2000)
@@ -1051,6 +1091,10 @@ export function ClientDetailDrawer({
                     </div>
                   </form>
                 )}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Rental History Section */}

@@ -84,7 +84,7 @@ function getActivityBadge(entry: PrivilegeActivityRecord): {
   if (entry.actionType === 'level_upgraded_auto' || entry.actionType === 'level_changed_manual') {
     const def = PRIVILEGE_LEVELS[entry.level]
     return {
-      label: `Passé ${def.name}`,
+      label: `a atteint ${def.name}`,
       bg: def.colors.badgeBg,
       text: def.colors.badgeText,
     }
@@ -577,9 +577,14 @@ function TierBenefitsModal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/45 backdrop-blur-sm transition-opacity duration-200 ease-out ${
+      className={`fixed inset-0 z-[9990] flex items-end sm:items-center justify-center sm:p-4 transition-opacity duration-200 ease-out ${
         entered ? 'opacity-100' : 'opacity-0'
       }`}
+      style={{
+        backgroundColor: 'rgba(15, 23, 42, 0.48)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="tier-modal-title"

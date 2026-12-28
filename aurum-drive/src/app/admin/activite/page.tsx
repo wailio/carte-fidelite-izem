@@ -16,7 +16,7 @@ import {
   Car,
   X,
 } from 'lucide-react'
-import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
+import { MetallicLionEmblem } from '@/components/privilege/PrivilegeCard'
 import { PRIVILEGE_LEVELS, PrivilegeLevel } from '@/lib/privilege-config'
 import type { PrivilegeActivityRecord } from '@/lib/privilege-repo'
 
@@ -235,11 +235,11 @@ export default function AdminPrivilegeActivityPage() {
             0 4px 16px -2px rgba(15, 23, 42, 0.04);
         }
         .rev-row {
-          transition: background 0.14s ease;
-          border-bottom: 1px solid #F1F5F9;
+          transition: filter 0.14s ease, opacity 0.14s ease;
+          border-bottom: 1px solid rgba(226, 232, 240, 0.72);
         }
         .rev-row:last-child { border-bottom: none; }
-        .rev-row:hover { background: #F8FAFC; }
+        .rev-row:hover { filter: brightness(0.985); }
         .adm-tab-bar {
           display: inline-flex;
           background: #E8EAED;
@@ -466,6 +466,16 @@ export default function AdminPrivilegeActivityPage() {
                     {filtered.map((entry) => {
                       const meta = ACTION_META[entry.actionType] || ACTION_META.client_updated
                       const { date, time } = formatDateTimeFr(entry.createdAt)
+                      const isLevelEvent =
+                        entry.actionType === 'level_upgraded_auto' ||
+                        entry.actionType === 'level_changed_manual'
+                      const actionTextColor = isLevelEvent
+                        ? PRIVILEGE_LEVELS[entry.level].colors.accentText
+                        : entry.pointsDelta !== null && entry.pointsDelta > 0
+                        ? '#0B7584'
+                        : entry.pointsDelta !== null && entry.pointsDelta < 0
+                        ? '#B91C1C'
+                        : meta.text
                       return (
                         <tr
                           key={entry.id}
@@ -475,29 +485,34 @@ export default function AdminPrivilegeActivityPage() {
                             }
                           }}
                           className={`rev-row ${entry.clientId ? 'cursor-pointer' : ''}`}
+                          style={{
+                            backgroundImage:
+                              PRIVILEGE_LEVELS[entry.level].colors.rowWashGradient,
+                          }}
                         >
-                          <td className="py-3 px-4">
-                            <PrivilegeCard level={entry.level} variant="mini" />
+                          <td className="py-3.5 pl-5 pr-3">
+                            <MetallicLionEmblem
+                              level={entry.level}
+                              width={38}
+                              height={24}
+                              surface="light"
+                            />
                           </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
                             <div className="text-[13px] font-bold text-slate-900 flex items-center gap-1">
                               <span>{entry.clientName}</span>
                               {entry.clientId && (
-                                <ArrowUpRight className="w-3 h-3 text-slate-300" />
+                                <ArrowUpRight className="w-3 h-3 text-slate-400" />
                               )}
                             </div>
                             <div className="text-[11px] font-mono text-slate-400">
                               {entry.memberNumber}
                             </div>
                           </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
                             <span
-                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
-                              style={{
-                                background: meta.bg,
-                                color: meta.text,
-                                border: `1px solid ${meta.border}`,
-                              }}
+                              className="text-[12.5px] font-bold tnum"
+                              style={{ color: actionTextColor }}
                             >
                               {entry.summary}
                             </span>
@@ -539,6 +554,16 @@ export default function AdminPrivilegeActivityPage() {
                 {filtered.map((entry) => {
                   const meta = ACTION_META[entry.actionType] || ACTION_META.client_updated
                   const { date, time } = formatDateTimeFr(entry.createdAt)
+                  const isLevelEvent =
+                    entry.actionType === 'level_upgraded_auto' ||
+                    entry.actionType === 'level_changed_manual'
+                  const actionTextColor = isLevelEvent
+                    ? PRIVILEGE_LEVELS[entry.level].colors.accentText
+                    : entry.pointsDelta !== null && entry.pointsDelta > 0
+                    ? '#0B7584'
+                    : entry.pointsDelta !== null && entry.pointsDelta < 0
+                    ? '#B91C1C'
+                    : meta.text
                   return (
                     <div
                       key={entry.id}
@@ -547,21 +572,27 @@ export default function AdminPrivilegeActivityPage() {
                           router.push(`/admin/clients-fideles?client=${entry.clientId}`)
                         }
                       }}
-                      className="p-4 flex items-start gap-3 active:bg-slate-50"
+                      className="p-4 flex items-start gap-3 active:opacity-80 cursor-pointer transition-opacity"
+                      style={{
+                        backgroundImage:
+                          PRIVILEGE_LEVELS[entry.level].colors.rowWashGradient,
+                      }}
                     >
-                      <PrivilegeCard level={entry.level} variant="mini" className="mt-0.5" />
+                      <MetallicLionEmblem
+                        level={entry.level}
+                        width={34}
+                        height={22}
+                        surface="light"
+                        className="mt-0.5"
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-[13.5px] font-bold text-slate-900 truncate m-0">
                             {entry.clientName}
                           </p>
                           <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0"
-                            style={{
-                              background: meta.bg,
-                              color: meta.text,
-                              border: `1px solid ${meta.border}`,
-                            }}
+                            className="text-[12px] font-bold shrink-0 tnum"
+                            style={{ color: actionTextColor }}
                           >
                             {entry.summary}
                           </span>

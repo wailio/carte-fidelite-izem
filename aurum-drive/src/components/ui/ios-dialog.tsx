@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react'
 
 // Types
@@ -72,6 +73,11 @@ export default function IosDialogContainer() {
   const [confirm, setConfirm] = useState<ConfirmOptions | null>(null)
   const [toastVisible, setToastVisible] = useState(false)
   const [confirmVisible, setConfirmVisible] = useState(false)
+  const [portalReady, setPortalReady] = useState(false)
+
+  useEffect(() => {
+    setPortalReady(true)
+  }, [])
 
   // Subscribe to toasts
   useEffect(() => {
@@ -122,7 +128,7 @@ export default function IosDialogContainer() {
     }, 220)
   }
 
-  return (
+  const content = (
     <>
       {/* ─── Apple Dynamic Island / Capsule Toast ─── */}
       {toast && (
@@ -273,4 +279,7 @@ export default function IosDialogContainer() {
       )}
     </>
   )
+
+  if (!portalReady || typeof document === 'undefined') return null
+  return createPortal(content, document.body)
 }
