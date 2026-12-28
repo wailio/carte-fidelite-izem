@@ -36,6 +36,7 @@ import {
 } from '@/lib/privilege-config'
 import type { ClientSafeProfile } from '@/lib/privilege-repo'
 import { MetallicLionEmblem, PrivilegeCard } from '@/components/privilege/PrivilegeCard'
+import { PrivilegeCardIntro } from '@/components/privilege/PrivilegeCardIntro'
 
 const MOCKUP_PROFILES: Record<PrivilegeLevel, ClientSafeProfile> = {
   silver: {
@@ -469,6 +470,13 @@ export function PrivilegeClientView({
 }: PrivilegeClientViewProps) {
   const [liveProfile, setLiveProfile] = useState<ClientSafeProfile | null>(null)
   const [checkingAuth, setCheckingAuth] = useState(!isMockup && externalProfile === undefined)
+  const [introMode, setIntroMode] = useState<'intro' | 'replay' | 'level-up' | null>(null)
+  const [reducedMotion, setReducedMotion] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  }, [])
 
   // Bottom sheets state
   const [sheetBenefits, setSheetBenefits] = useState(false)
@@ -511,6 +519,47 @@ export function PrivilegeClientView({
       ? externalProfile
       : liveProfile
 
+  // Launch Level-Up sequence or Once-Per-Session 3D Card Intro automatically in live mode
+  useEffect(() => {
+    if (isMockup || !activeProfile || typeof window === 'undefined') return
+
+    const seenKey = `izem_priv_intro_seen_${activeProfile.id}_${activeProfile.level}`
+    if (activeProfile.levelUpPending && activeProfile.levelUpFrom) {
+      sessionStorage.setItem(seenKey, '1')
+      setIntroMode('level-up')
+      return
+    }
+
+    if (sessionStorage.getItem(seenKey) !== '1') {
+      sessionStorage.setItem(seenKey, '1')
+      setIntroMode('intro')
+    }
+  }, [isMockup, activeProfile?.id, activeProfile?.level, activeProfile?.levelUpPending])
+
+  const handleAcknowledgeLevel = useCallback(async () => {
+    try {
+      await fetch('/api/privilege/ack-level', { method: 'POST' })
+    } catch {
+      // keep silent; retried on next reload if failed
+    }
+  }, [])
+
+  const handleIntroFinish = useCallback(() => {
+    if (introMode === 'level-up') {
+      setLiveProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              lastSeenLevel: prev.level,
+              levelUpPending: false,
+              levelUpFrom: null,
+            }
+          : prev
+      )
+    }
+    setIntroMode(null)
+  }, [introMode])
+
   const handleLogout = async () => {
     if (isMockup) {
       onMockupScreenChange?.('login')
@@ -525,6 +574,7 @@ export function PrivilegeClientView({
     } catch {
       // ignore network issue during sign-out
     }
+    setIntroMode(null)
     setLiveProfile(null)
   }
 
@@ -685,11 +735,17 @@ export function PrivilegeClientView({
                 </div>
               </div>
 
-              {onReplayCardIntro && (
+              {!isMockup && (
                 <button
                   type="button"
-                  onClick={() => onReplayCardIntro(activeProfile)}
-                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[10px] font-semibold text-white/90 shrink-0 cursor-pointer transition-colors"
+                  onClick={() => {
+                    if (onReplayCardIntro) {
+                      onReplayCardIntro(activeProfile)
+                    } else {
+                      setIntroMode('replay')
+                    }
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/15 text-[10.5px] font-semibold text-white/95 shrink-0 cursor-pointer active:scale-[0.95] transition-[transform,background-color] duration-150 ease-out"
                 >
                   Carte 3D
                 </button>
@@ -1162,6 +1218,17 @@ export function PrivilegeClientView({
           ))}
         </div>
       </IosSheetWrapper>
+
+      {/* 3D Card Intro & Automatic Level-Up Overlay */}
+      {!isMockup && introMode !== null && (
+        <PrivilegeCardIntro
+          profile={activeProfile}
+          mode={introMode}
+          reducedMotion={reducedMotion}
+          onAcknowledgeLevel={handleAcknowledgeLevel}
+          onFinish={handleIntroFinish}
+        />
+      )}
     </div>
   )
 }
