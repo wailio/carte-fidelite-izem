@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -572,9 +573,11 @@ function TierBenefitsModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  return (
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/40 backdrop-blur-sm transition-opacity duration-200 ease-out ${
+      className={`fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-slate-950/45 backdrop-blur-sm transition-opacity duration-200 ease-out ${
         entered ? 'opacity-100' : 'opacity-0'
       }`}
       role="dialog"
@@ -685,7 +688,8 @@ function TierBenefitsModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -891,26 +895,26 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
-        {/* BOTTOM ASYMMETRIC ROW: Left Recent Activity (7 cols) / Right Donut Chart (5 cols) */}
+        {/* BOTTOM ASYMMETRIC ROW: Left Recent Activity (7 cols, whole shape clickable -> /admin/activite) / Right Donut Chart (5 cols) */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Left: Activité récente */}
-          <div className="lg:col-span-7 admin-card p-5 flex flex-col">
+          <Link
+            href="/admin/activite"
+            className="lg:col-span-7 admin-card p-5 flex flex-col cursor-pointer transition-[transform,box-shadow,border-color] duration-200 ease-out hover:shadow-md hover:border-black/10 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584]"
+          >
             <div className="flex items-start justify-between gap-3 mb-4">
               <div>
-                <h2 className="text-[15px] font-bold text-[#1D1D1F] tracking-tight">
+                <h2 className="text-[15px] font-bold text-[#1D1D1F] tracking-tight group-hover:text-[#0B7584] transition-colors">
                   Activité récente
                 </h2>
                 <p className="text-[12px] text-[#6B7280] mt-0.5">
                   Derniers clients modifiés, locations et passages de niveau
                 </p>
               </div>
-              <Link
-                href="/admin/activite"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-black/[0.06] text-[12px] font-semibold text-[#1D1D1F] transition-colors shrink-0 whitespace-nowrap"
-              >
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F5F5F7] group-hover:bg-[#111827] group-hover:text-white text-[12px] font-semibold text-[#1D1D1F] transition-colors shrink-0 whitespace-nowrap">
                 Voir tout
                 <ArrowUpRight className="w-3.5 h-3.5" />
-              </Link>
+              </span>
             </div>
 
             {loading && !summary ? (
@@ -933,31 +937,24 @@ export default function AdminDashboardPage() {
                 <p className="text-[12px] text-[#6B7280] mt-1 max-w-[280px]">
                   Les ajouts de clients, locations et ajustements de points apparaîtront ici automatiquement.
                 </p>
-                <Link
-                  href="/admin/clients-fideles"
-                  className="mt-4 px-4 py-2 rounded-full bg-[#111827] text-white text-[12px] font-semibold hover:bg-[#1F2937] transition-colors"
-                >
-                  Ouvrir Clients Fidèles
-                </Link>
+                <span className="mt-4 px-4 py-2 rounded-full bg-[#111827] text-white text-[12px] font-semibold">
+                  Ouvrir le journal complet
+                </span>
               </div>
             ) : (
               <div className="divide-y divide-black/[0.05] -mx-2">
                 {summary.recentActivity.slice(0, 7).map((entry) => {
                   const badge = getActivityBadge(entry)
-                  const targetHref = entry.clientId
-                    ? `/admin/clients-fideles?client=${entry.clientId}`
-                    : '/admin/activite'
                   return (
-                    <Link
+                    <div
                       key={entry.id}
-                      href={targetHref}
-                      className="group flex items-center gap-3.5 px-2.5 py-2.5 rounded-xl hover:bg-black/[0.025] transition-colors"
+                      className="flex items-center gap-3.5 px-2.5 py-2.5 rounded-xl group-hover:bg-black/[0.012] transition-colors"
                     >
                       <PrivilegeCard level={entry.level} variant="mini" />
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-[13.5px] font-semibold text-[#1D1D1F] truncate group-hover:text-[#0B7584] transition-colors">
+                          <span className="text-[13.5px] font-semibold text-[#1D1D1F] truncate">
                             {entry.clientName}
                           </span>
                           <span className="text-[11px] font-mono text-[#6B7280] bg-[#F3F4F6] px-1.5 py-0.5 rounded-md shrink-0">
@@ -988,12 +985,12 @@ export default function AdminDashboardPage() {
                           {formatRelativeTimeFr(entry.createdAt)}
                         </span>
                       </div>
-                    </Link>
+                    </div>
                   )
                 })}
               </div>
             )}
-          </div>
+          </Link>
 
           {/* Right: Donut Chart Répartition des cartes */}
           <div className="lg:col-span-5 admin-card p-5 flex flex-col">

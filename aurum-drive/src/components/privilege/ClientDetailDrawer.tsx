@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import {
   X,
   Phone,
@@ -69,6 +70,8 @@ export function ClientDetailDrawer({
 }: ClientDetailDrawerProps) {
   const [detail, setDetail] = useState<AdminClientDetail | null>(null)
   const [loading, setLoading] = useState(false)
+  const [isMounted, setIsMounted] = useState(false)
+  const [isActive, setIsActive] = useState(false)
   const [cardSide, setCardSide] = useState<'front' | 'back'>('front')
   const [activeAction, setActiveAction] = useState<ActiveAction>('rental')
   const [submitting, setSubmitting] = useState(false)
@@ -132,8 +135,18 @@ export function ClientDetailDrawer({
     }
   }
 
+  const handleClose = useCallback(() => {
+    setIsActive(false)
+    setTimeout(() => {
+      setIsMounted(false)
+      onClose()
+    }, 320)
+  }, [onClose])
+
   useEffect(() => {
     if (!clientId) {
+      setIsActive(false)
+      setIsMounted(false)
       setDetail(null)
       return
     }
@@ -145,18 +158,34 @@ export function ClientDetailDrawer({
     setPtsNote('')
     setNewPassword('')
     loadDetail(clientId)
+    setIsMounted(true)
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setIsActive(true)
+      })
+    })
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+    }
   }, [clientId])
 
   useEffect(() => {
-    if (!clientId) return
+    if (!isMounted) return
+    const originalBody = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') handleClose()
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [clientId, onClose])
+    return () => {
+      document.body.style.overflow = originalBody
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [isMounted, handleClose])
 
-  if (!clientId) return null
+  if (!clientId || !isMounted || typeof document === 'undefined') return null
 
   const applyClientUpdate = (updated: AdminClientDetail) => {
     setDetail(updated)
@@ -446,75 +475,77 @@ export function ClientDetailDrawer({
 
   const progress = detail ? getLevelProgress(detail.level, detail.pointsBalance) : null
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[9980] flex justify-end"
+      className="fixed inset-0 z-[100] overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Détail du client fidèle"
     >
+      {/* Full-viewport blurred & dimmed backdrop covering sidebar and content */}
       <div
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs"
-        onClick={onClose}
+        className={`fixed inset-0 bg-slate-950/45 backdrop-blur-sm transition-opacity duration-300 ease-out cursor-pointer ${
+          isActive ? 'opacity-100' : 'opacity-0'
+        }`}
+        onClick={handleClose}
       />
 
+      {/* Right-Side Slide-Over Panel matching Locations en cours */}
       <div
-        className="relative z-10 w-full sm:w-[540px] h-full bg-[#F5F5F7] border-l border-black/10 shadow-2xl flex flex-col overflow-hidden"
-        style={{
-          animation: 'adminSlidePanel 0.28s cubic-bezier(0.16, 1, 0.3, 1) both',
-        }}
+        className={`fixed inset-y-0 right-0 z-[101] max-w-full flex w-full sm:max-w-xl md:max-w-2xl transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isActive ? 'translate-x-0' : 'translate-x-full'
+        }`}
+        style={{ willChange: 'transform' }}
       >
-        <style>{`
-          @keyframes adminSlidePanel {
-            from { opacity: 0; transform: translateX(28px); }
-            to { opacity: 1; transform: translateX(0); }
-          }
-        `}</style>
+        <div
+          className="w-full h-full bg-white border-l border-slate-200/90 shadow-[-24px_0_60px_-15px_rgba(0,0,0,0.3)] flex flex-col overflow-hidden text-slate-900 overscroll-contain"
+          style={{ overscrollBehavior: 'contain' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Drawer Top Bar matching Locations en cours */}
+          <div className="p-4 sm:px-6 sm:py-4 border-b border-slate-200/80 bg-white/95 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
+            <div className="min-w-0">
+              <p className="text-[11px] font-mono font-bold text-slate-400 m-0">
+                {detail?.memberNumber || 'Chargement...'}
+              </p>
+              <h2 className="text-[16px] font-extrabold text-slate-900 truncate m-0">
+                {detail?.fullName || 'Dossier client'}
+              </h2>
+            </div>
 
-        {/* Top Drawer Bar */}
-        <div className="px-5 py-3.5 bg-white/90 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
-          <div className="min-w-0">
-            <p className="text-[11px] font-mono font-bold text-slate-400 m-0">
-              {detail?.memberNumber || 'Chargement...'}
-            </p>
-            <h2 className="text-[16px] font-extrabold text-slate-900 truncate m-0">
-              {detail?.fullName || 'Dossier client'}
-            </h2>
+            <div className="flex items-center gap-2 shrink-0">
+              {detail && (
+                <>
+                  <a
+                    href={`https://wa.me/${formatPhoneWhatsApp(detail.phone)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">WhatsApp</span>
+                  </a>
+                  <a
+                    href={formatPhoneTel(detail.phone)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                  </a>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Fermer le panneau"
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {detail && (
-              <>
-                <a
-                  href={`https://wa.me/${formatPhoneWhatsApp(detail.phone)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 transition-colors"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">WhatsApp</span>
-                </a>
-                <a
-                  href={formatPhoneTel(detail.phone)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                </a>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Fermer le panneau"
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          {/* Scrollable Content */}
+          <div className="flex-1 overflow-y-auto bg-[#F8FAFC] p-4 sm:p-6 space-y-4">
           {loading && !detail ? (
             <div className="space-y-4">
               <div className="h-36 rounded-2xl bg-white animate-pulse" />
@@ -1187,8 +1218,10 @@ export function ClientDetailDrawer({
               </div>
             </>
           ) : null}
+          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

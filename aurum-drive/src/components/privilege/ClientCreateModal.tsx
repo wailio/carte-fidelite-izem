@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import {
   X,
   Eye,
@@ -167,7 +168,7 @@ export function ClientCreateModal({
       `Membre : ${createdInfo.client.fullName} (${createdInfo.client.memberNumber})`,
       `Identifiant : ${createdInfo.client.username}`,
       `Mot de passe : ${createdInfo.plainPassword}`,
-      `Espace client : ${origin}/privilege?niveau=${createdInfo.client.level}`,
+      `Espace client : ${origin}/privilege`,
     ].join('\n')
 
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -178,15 +179,17 @@ export function ClientCreateModal({
     setTimeout(() => setCopiedCreds(false), 2500)
   }
 
-  return (
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[9990] flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-client-title"
     >
       <div
-        className="absolute inset-0 bg-slate-900/45 backdrop-blur-xs"
+        className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm"
         onClick={handleClose}
       />
 
@@ -560,6 +563,7 @@ export function ClientCreateModal({
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

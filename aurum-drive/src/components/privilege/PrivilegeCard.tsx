@@ -84,7 +84,7 @@ export function PrivilegeCard({
     const origin =
       qrBaseUrl ||
       (typeof window !== 'undefined' ? window.location.origin : 'https://izem.autos')
-    const url = `${origin}/privilege?niveau=${level}`
+    const url = `${origin}/privilege`
     QRCode.toDataURL(url, {
       width: 240,
       margin: 1,

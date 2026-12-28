@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PRIVILEGE_COOKIE_NAME, requirePrivilegeSession } from '@/lib/privilege-auth'
+import {
+  PRIVILEGE_COOKIE_NAME,
+  createPrivilegeSessionToken,
+  requirePrivilegeSession,
+} from '@/lib/privilege-auth'
 import { getClientSafeProfile } from '@/lib/privilege-repo'
 
 export async function GET(request: NextRequest) {
@@ -23,10 +27,27 @@ export async function GET(request: NextRequest) {
       return res
     }
 
-    return NextResponse.json(
+    const res = NextResponse.json(
       { authenticated: true, profile },
       { headers: { 'Cache-Control': 'no-store' } }
     )
+
+    // Sliding refresh when token is older than 7 days so active clients stay logged in
+    if (Date.now() - session.iat > 7 * 24 * 60 * 60 * 1000) {
+      const refreshed = await createPrivilegeSessionToken({
+        id: profile.id,
+        username: session.u,
+      })
+      res.cookies.set(PRIVILEGE_COOKIE_NAME, refreshed, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 365 * 24 * 60 * 60,
+        path: '/',
+      })
+    }
+
+    return res
   } catch (err) {
     console.error('GET /api/privilege/me error:', err)
     return NextResponse.json({ authenticated: false }, { status: 500 })

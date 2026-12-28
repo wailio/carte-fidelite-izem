@@ -1,17 +1,18 @@
 'use client'
 
-import React, { Suspense, useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
+import React, { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import QRCode from 'qrcode'
 import {
-  ArrowLeft,
+  Award,
   Check,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
   Printer,
-  Smartphone,
+  QrCode as QrIcon,
+  Sparkles,
 } from 'lucide-react'
 import {
   PRIVILEGE_LEVEL_ORDER,
@@ -23,27 +24,50 @@ import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import { PrivilegeClientView } from '@/components/privilege/PrivilegeClientView'
 import { showIosToast } from '@/components/ui/ios-dialog'
 
-const PHONE_W = 414
-const PHONE_H = 868
+const DEMO_CARD_HOLDERS: Record<
+  PrivilegeLevel,
+  { name: string; points: number; memberNumber: string; thresholdLabel: string }
+> = {
+  silver: {
+    name: 'Nassim Kaci',
+    points: 120,
+    memberNumber: 'IZM-005',
+    thresholdLabel: '0 pts · Entrée',
+  },
+  gold: {
+    name: 'Karim Benali',
+    points: 385,
+    memberNumber: 'IZM-001',
+    thresholdLabel: '300 pts requis',
+  },
+  platinum: {
+    name: 'Amina Dahmani',
+    points: 620,
+    memberNumber: 'IZM-002',
+    thresholdLabel: '500 pts requis',
+  },
+}
+
 const PHONE_SCALE = 0.603
-const FRAME_W = Math.round(PHONE_W * PHONE_SCALE)
-const FRAME_H = Math.round(PHONE_H * PHONE_SCALE)
+const PHONE_DISPLAY_WIDTH = Math.round(414 * PHONE_SCALE)
+const PHONE_DISPLAY_HEIGHT = Math.round(868 * PHONE_SCALE)
 
 function InterfaceClientContent() {
   const searchParams = useSearchParams()
   const initialParam = searchParams.get('niveau')
   const [selectedLevel, setSelectedLevel] = useState<PrivilegeLevel>(
-    isPrivilegeLevel(initialParam) ? initialParam : 'gold'
+    isPrivilegeLevel(initialParam) ? initialParam : 'silver'
   )
   const [previewScreen, setPreviewScreen] = useState<'home' | 'login'>('home')
-  const [origin, setOrigin] = useState('https://izem.autos')
-  const [qrDataUrl, setQrDataUrl] = useState('')
+  const [baseUrl, setBaseUrl] = useState<string>('http://localhost:3000')
+  const [qrDataUrl, setQrDataUrl] = useState<string>('')
   const [copied, setCopied] = useState(false)
-  const [downloading, setDownloading] = useState(false)
+  const [isCardDropdownOpen, setIsCardDropdownOpen] = useState(false)
+  const cardDropdownRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.origin) {
-      setOrigin(window.location.origin)
+      setBaseUrl(window.location.origin)
     }
   }, [])
 
@@ -54,375 +78,539 @@ function InterfaceClientContent() {
     }
   }, [searchParams])
 
-  const def = PRIVILEGE_LEVELS[selectedLevel]
-  const qrTargetUrl = `${origin}/privilege?niveau=${selectedLevel}`
-
+  // Close dropdown on outside click
   useEffect(() => {
-    QRCode.toDataURL(qrTargetUrl, {
-      width: 480,
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        cardDropdownRef.current &&
+        !cardDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsCardDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  const def = PRIVILEGE_LEVELS[selectedLevel]
+  const holder = DEMO_CARD_HOLDERS[selectedLevel]
+  const levelIndex = PRIVILEGE_LEVEL_ORDER.indexOf(selectedLevel) + 1
+
+  // Unified permanent URL shared across all Privilège cards (client is remembered automatically)
+  const targetUrl = `${baseUrl}/privilege`
+
+  // Generate identical transparent pure-white PNG QR code directly on /images/qrbg.webp
+  useEffect(() => {
+    QRCode.toDataURL(targetUrl, {
+      width: 520,
       margin: 1,
       color: {
         dark: '#FFFFFF',
         light: '#00000000',
       },
-      errorCorrectionLevel: 'M',
+      errorCorrectionLevel: 'H',
     })
-      .then(setQrDataUrl)
+      .then((url) => setQrDataUrl(url))
       .catch(() => setQrDataUrl(''))
-  }, [qrTargetUrl])
+  }, [targetUrl])
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(qrTargetUrl)
+  const copyLink = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(targetUrl)
       setCopied(true)
-      showIosToast(`Lien Carte ${def.name} copié`, 'success')
-      setTimeout(() => setCopied(false), 1800)
-    } catch {
-      showIosToast('Copie impossible sur ce navigateur', 'error')
+      showIosToast('Lien Privilège copié ✓', 'success')
+      setTimeout(() => setCopied(false), 2000)
     }
   }
 
-  const handleDownloadPng = useCallback(async () => {
-    if (!qrDataUrl || downloading) return
-    setDownloading(true)
-    try {
-      const size = 900
-      const canvas = document.createElement('canvas')
-      canvas.width = size
-      canvas.height = size
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-
-      // Background image /images/qrbg.webp with dark fallback
-      ctx.fillStyle = '#0D1117'
-      ctx.fillRect(0, 0, size, size)
-
-      await new Promise<void>((resolve) => {
-        const bgImg = new Image()
-        bgImg.crossOrigin = 'anonymous'
-        bgImg.onload = () => {
-          ctx.drawImage(bgImg, 0, 0, size, size)
-          resolve()
-        }
-        bgImg.onerror = () => resolve()
-        bgImg.src = '/images/qrbg.webp'
-      })
-
-      await new Promise<void>((resolve) => {
-        const qrImg = new Image()
-        qrImg.onload = () => {
-          const qrSize = 540
-          const offset = (size - qrSize) / 2
-          ctx.drawImage(qrImg, offset, offset - 18, qrSize, qrSize)
-          resolve()
-        }
-        qrImg.onerror = () => resolve()
-        qrImg.src = qrDataUrl
-      })
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
-      ctx.font = 'bold 28px sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText(`IZEM MOTORS PRIVILÈGE · ${def.upperName}`, size / 2, size - 68)
-
-      const link = document.createElement('a')
-      link.download = `qr-izem-privilege-${selectedLevel}.png`
-      link.href = canvas.toDataURL('image/png')
-      link.click()
-      showIosToast(`Badge QR ${def.name} téléchargé`, 'success')
-    } catch {
-      showIosToast('Erreur lors du téléchargement du PNG', 'error')
-    } finally {
-      setDownloading(false)
-    }
-  }, [qrDataUrl, downloading, def.name, def.upperName, selectedLevel])
+  const downloadQrCode = () => {
+    if (!qrDataUrl) return
+    const a = document.createElement('a')
+    a.href = qrDataUrl
+    a.download = 'QR-IZEM-Privilege.png'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+  }
 
   const handlePrint = () => {
-    if (!qrDataUrl) return
-    const win = window.open('', '_blank', 'width=520,height=640')
-    if (!win) {
+    if (typeof window !== 'undefined') {
       window.print()
-      return
     }
-    win.document.write(`
-      <!doctype html>
-      <html lang="fr">
-        <head>
-          <meta charset="utf-8" />
-          <title>Badge QR · Carte ${def.name}</title>
-          <style>
-            body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #fff; }
-            .badge { width: 320px; border-radius: 28px; overflow: hidden; border: 1px solid #e5e7eb; padding: 28px; text-align: center; background: #0f1318; color: #fff; }
-            .badge img.qr { width: 220px; height: 220px; margin: 16px auto; display: block; }
-            .sub { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.7; }
-            .tier { font-size: 20px; font-weight: 800; letter-spacing: 0.08em; margin-top: 6px; color: ${def.colors.cardBackAccent}; }
-            .url { font-size: 11px; opacity: 0.65; word-break: break-all; margin-top: 12px; }
-          </style>
-        </head>
-        <body>
-          <div class="badge">
-            <div class="sub">IZEM MOTORS · AÉROPORT D'ALGER</div>
-            <div class="tier">CARTE ${def.upperName}</div>
-            <img class="qr" src="${qrDataUrl}" alt="QR Code Privilège" />
-            <div style="font-size:12px;opacity:0.9;">Scannez pour accéder à votre espace Privilège</div>
-            <div class="url">${qrTargetUrl}</div>
-          </div>
-          <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
-        </body>
-      </html>
-    `)
-    win.document.close()
   }
 
   return (
-    <div className="min-h-screen pb-14">
-      {/* Sticky Frosted Header matching /admin/qr/[id] */}
-      <header className="sticky top-0 z-20 px-4 sm:px-8 h-16 flex items-center justify-between gap-3 bg-[#F5F5F7]/85 backdrop-blur-md border-b border-black/[0.04]">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link
-            href="/admin/dashboard"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-black/[0.06] text-[12px] font-semibold text-[#1D1D1F] hover:bg-black/[0.03] transition-colors shrink-0"
+    <div style={{ minHeight: '100%', background: '#F5F5F7' }}>
+      {/* Apple frosted sticky header matching QR Codes Flotte */}
+      <div
+        style={{
+          background: 'rgba(245, 245, 247, 0.85)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderBottom: '1px solid rgba(0, 0, 0, 0.05)',
+          padding: '14px clamp(16px,3vw,28px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          position: 'sticky',
+          top: 0,
+          zIndex: 40,
+        }}
+      >
+        <div>
+          <h1
+            style={{
+              fontFamily: 'var(--font-heading)',
+              fontSize: 18,
+              fontWeight: 400,
+              color: '#0F172A',
+              margin: 0,
+              letterSpacing: '-0.01em',
+            }}
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Tableau de bord</span>
-          </Link>
-          <h1 className="text-[16px] sm:text-[18px] font-bold text-[#1D1D1F] tracking-tight truncate">
-            QR Code • interface mobile
+            QR Code <span style={{ fontWeight: 800 }}>• interface mobile</span>
           </h1>
+          <p className="tnum" style={{ fontSize: 11.5, color: '#64748B', marginTop: 2 }}>
+            QR code unique pour toutes les cartes · Session client mémorisée et niveau affiché en direct
+          </p>
         </div>
 
-        <span
-          className="inline-flex items-center px-3 py-1 rounded-full text-[11.5px] font-bold shrink-0"
-          style={{
-            backgroundColor: def.colors.badgeBg,
-            color: def.colors.badgeText,
-            border: `1px solid ${def.colors.badgeBorder}`,
-          }}
-        >
-          Carte {def.name}
-        </span>
-      </header>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <a
+            href={targetUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors shadow-2xs"
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+            Ouvrir l&apos;écran client
+          </a>
+        </div>
+      </div>
 
-      <div className="px-4 sm:px-8 pt-6 max-w-[1340px] mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT 8 COLS: QR Poster Card + Tier Switcher + Actions */}
-          <div className="lg:col-span-8 admin-card p-5 sm:p-8 space-y-6">
-            {/* Level Selector Tabs & Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <PrivilegeCard level={selectedLevel} variant="mini" />
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7280]">
-                    QR Code par niveau de carte
-                  </p>
-                  <p className="text-[14px] font-semibold text-[#1D1D1F] mt-0.5">
-                    Adaptez le thème d&apos;accueil scanné par le client
-                  </p>
+      {/* Main Content Area */}
+      <div
+        style={{
+          maxWidth: 1400,
+          margin: '0 auto',
+          padding: 'clamp(16px, 2.5vw, 24px) clamp(16px, 3vw, 28px)',
+        }}
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-start">
+          {/* LEFT COLUMN: QR CODE CARD & ACTIONS (8 cols) */}
+          <div className="lg:col-span-8 space-y-4">
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-7 shadow-xs space-y-5">
+              {/* Card Header: Left (Level Info & Status) · Right (Card Selector with card image) */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 pb-4.5 border-b border-slate-100">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                      Carte #{levelIndex}
+                    </span>
+                    <span className="text-slate-300">·</span>
+                    <span className="text-[11px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md tnum">
+                      {holder.thresholdLabel}
+                    </span>
+                  </div>
+
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate m-0">
+                    Carte {def.name}
+                  </h2>
+
+                  <div className="mt-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      Aperçu mobile actif · {def.benefits.length} avantages
+                    </span>
+                  </div>
+                </div>
+
+                {/* Right: Card Selector Dropdown with card thumbnails (matching car selector) */}
+                <div
+                  ref={cardDropdownRef}
+                  className="relative z-30 shrink-0 self-start sm:self-center w-full sm:w-auto"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setIsCardDropdownOpen(!isCardDropdownOpen)}
+                    className="flex items-center justify-between gap-3 px-3 py-2 rounded-2xl bg-[#F8FAFC] border border-slate-200 hover:border-slate-400 shadow-2xs transition-all text-left w-full sm:w-72 cursor-pointer"
+                    style={{
+                      borderColor: isCardDropdownOpen ? '#0F172A' : undefined,
+                    }}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="shrink-0">
+                        <PrivilegeCard level={selectedLevel} variant="mini" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate leading-tight">
+                          Carte {def.name}
+                        </p>
+                        <p className="text-[10.5px] text-slate-500 font-mono truncate tnum">
+                          {holder.thresholdLabel}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 pl-1 text-slate-500 shrink-0">
+                      <span className="text-[10.5px] font-semibold text-slate-700">
+                        Changer
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                          isCardDropdownOpen
+                            ? 'rotate-180 text-slate-900'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  {isCardDropdownOpen && (
+                    <div className="absolute top-[calc(100%+6px)] right-0 w-full sm:w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-1.5 z-50">
+                      <div className="px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">
+                        Sélectionner une carte ({PRIVILEGE_LEVEL_ORDER.length})
+                      </div>
+                      <div className="space-y-1">
+                        {PRIVILEGE_LEVEL_ORDER.map((lvl) => {
+                          const lvlDef = PRIVILEGE_LEVELS[lvl]
+                          const lvlHolder = DEMO_CARD_HOLDERS[lvl]
+                          const isSelected = lvl === selectedLevel
+
+                          return (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => {
+                                setSelectedLevel(lvl)
+                                setIsCardDropdownOpen(false)
+                              }}
+                              className={`flex items-center justify-between w-full p-2 rounded-xl text-left transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-slate-900 text-white'
+                                  : 'hover:bg-slate-50 text-slate-800'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="shrink-0">
+                                  <PrivilegeCard level={lvl} variant="mini" />
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="text-xs font-bold truncate block leading-tight">
+                                    Carte {lvlDef.name}
+                                  </span>
+                                  <span
+                                    className={`text-[10px] font-mono block tnum ${
+                                      isSelected ? 'text-white/70' : 'text-slate-400'
+                                    }`}
+                                  >
+                                    {lvlHolder.thresholdLabel}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="text-right shrink-0 pl-2">
+                                <span
+                                  className={`text-[9.5px] font-semibold px-2 py-0.5 rounded-full tnum ${
+                                    isSelected
+                                      ? 'bg-white/20 text-white'
+                                      : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {lvlHolder.points} pts
+                                </span>
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div
-                role="tablist"
-                aria-label="Choisir le niveau de carte Privilège"
-                className="adm-tab-bar self-start sm:self-auto flex items-center gap-1"
-              >
-                {PRIVILEGE_LEVEL_ORDER.map((lvl) => {
-                  const lvlDef = PRIVILEGE_LEVELS[lvl]
-                  const active = selectedLevel === lvl
-                  return (
-                    <button
-                      key={lvl}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setSelectedLevel(lvl)}
-                      className={`adm-tab !inline-flex items-center gap-1.5 !px-3 cursor-pointer ${
-                        active ? 'adm-tab-active' : ''
-                      }`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: lvlDef.colors.donutHex }}
-                      />
-                      <span>{lvlDef.name}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Center QR Badge Stage matching /admin/qr/[id] */}
-            <div className="rounded-[24px] bg-[#F5F5F7] border border-black/[0.04] p-6 sm:p-10 flex flex-col items-center justify-center text-center">
-              <div className="relative w-[245px] h-[245px] rounded-[28px] overflow-hidden shadow-[0_20px_44px_-12px_rgba(15,23,42,0.38)] bg-[#0F1318] flex items-center justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/images/qrbg.webp"
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover opacity-90"
-                />
+              {/* QR Code Row: Blended side-by-side layout identical to QR Codes Flotte */}
+              <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-7 py-1">
+                {/* Identical 245x245 square on qrbg.webp with pure white transparent QR for every card */}
                 <div
-                  aria-hidden="true"
-                  className="absolute inset-0"
+                  className="relative shrink-0 rounded-3xl shadow-xl overflow-hidden flex items-center justify-center select-none"
                   style={{
-                    background: `radial-gradient(circle at 50% 45%, ${def.colors.haloRgba}, rgba(10, 12, 16, 0.55) 75%)`,
+                    backgroundImage: "url('/images/qrbg.webp')",
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                    width: 245,
+                    height: 245,
+                    boxShadow:
+                      '0 16px 36px -10px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.06) inset',
                   }}
-                />
-                <div className="relative z-10 flex flex-col items-center">
+                >
                   {qrDataUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={qrDataUrl}
-                      alt={`QR Code IZEM MOTORS Privilège ${def.name}`}
-                      className="w-[174px] h-[174px] select-none"
+                      alt="QR Code IZEM MOTORS Privilège"
+                      className="w-48 h-48 object-contain filter drop-shadow-[0_2px_12px_rgba(0,0,0,0.7)]"
                     />
                   ) : (
-                    <div className="w-[174px] h-[174px] rounded-2xl bg-white/10 animate-pulse" />
+                    <div className="w-48 h-48 flex items-center justify-center text-white/40">
+                      <QrIcon className="w-12 h-12 animate-pulse" />
+                    </div>
                   )}
                 </div>
-              </div>
 
-              <div className="mt-5 space-y-1.5 max-w-[440px]">
-                <span
-                  className="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold"
-                  style={{
-                    backgroundColor: def.colors.badgeBg,
-                    color: def.colors.badgeText,
-                    border: `1px solid ${def.colors.badgeBorder}`,
-                  }}
-                >
-                  Thème {def.upperName} · QR Code Privilège
-                </span>
-                <p className="text-[12.5px] font-mono text-[#4B5563] break-all pt-1">
-                  {qrTargetUrl}
+                {/* Live Client & Permanent URL Block */}
+                <div className="flex-1 min-w-0 space-y-3.5 text-center sm:text-left w-full">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-left">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                      Profil de démonstration affiché
+                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Award className="w-4 h-4 text-slate-700 shrink-0" />
+                        <span className="text-base font-extrabold text-slate-900 truncate">
+                          {holder.name}
+                        </span>
+                      </div>
+                      <span className="text-xs font-bold text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-full shrink-0 tnum">
+                        {holder.points} pts
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 pt-1 border-t border-slate-200/60 m-0">
+                      Points forts : {def.highlights.map((h) => h.label).join(' · ')}
+                    </p>
+                  </div>
+
+                  {/* Unified Target URL with Copy Button */}
+                  <div className="space-y-1 text-left">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Lien permanent encodé (commun aux 3 cartes)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 p-2 bg-slate-100 rounded-xl border border-slate-200 text-xs font-mono text-slate-700 truncate select-all">
+                        {targetUrl}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={copyLink}
+                        className="px-3 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors shadow-2xs shrink-0 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {copied ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5 text-slate-500" />
+                        )}
+                        <span>{copied ? 'Copié' : 'Copier'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Actions: Download & Print */}
+                  <div className="flex items-center gap-2 pt-1 flex-wrap justify-center sm:justify-start">
+                    <button
+                      type="button"
+                      onClick={downloadQrCode}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-slate-600" />
+                      Télécharger PNG
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handlePrint}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-slate-600" />
+                      Imprimer le badge
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Subtle Emerald Information Banner matching QR Codes Flotte */}
+            <div className="bg-emerald-50/60 rounded-3xl border border-emerald-200/80 p-3.5 flex items-start gap-3">
+              <div className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
+                <Sparkles className="w-3.5 h-3.5" />
+              </div>
+              <div className="text-xs text-slate-700 space-y-0.5">
+                <h4 className="font-bold text-emerald-950 text-xs sm:text-sm">
+                  QR Code Unique &amp; Connexion Mémorisée
+                </h4>
+                <p className="leading-relaxed">
+                  Toutes les cartes utilisent le même QR code vers <strong>/privilege</strong>. Lors de la première connexion, le client reste connecté automatiquement sur son téléphone : chaque scan ouvre directement son espace avec son niveau réel.
                 </p>
               </div>
             </div>
-
-            {/* Action Buttons matching QR Codes Flotte */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#111827] text-white text-[13px] font-semibold hover:bg-[#1F2937] active:scale-[0.97] transition-transform cursor-pointer"
-                >
-                  {copied ? (
-                    <Check className="w-4 h-4 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-4 h-4" />
-                  )}
-                  {copied ? 'Lien copié' : 'Copier le lien'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadPng}
-                  disabled={!qrDataUrl || downloading}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F5F5F7] hover:bg-black/[0.06] text-[#111827] text-[13px] font-semibold active:scale-[0.97] transition-transform cursor-pointer disabled:opacity-50"
-                >
-                  <Download className="w-4 h-4" />
-                  Télécharger PNG
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  disabled={!qrDataUrl}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F5F5F7] hover:bg-black/[0.06] text-[#111827] text-[13px] font-semibold active:scale-[0.97] transition-transform cursor-pointer disabled:opacity-50"
-                >
-                  <Printer className="w-4 h-4" />
-                  Imprimer le badge
-                </button>
-              </div>
-
-              <a
-                href={`/privilege?niveau=${selectedLevel}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-black/10 bg-white hover:bg-[#FAFAFC] text-[13px] font-semibold text-[#0B7584] transition-colors"
-              >
-                Ouvrir l&apos;écran client
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
           </div>
 
-          {/* RIGHT 4 COLS: Pure CSS iPhone 15 Chassis Live Preview */}
-          <div className="lg:col-span-4 flex flex-col items-center gap-3.5">
-            <div className="w-full max-w-[290px] flex items-center justify-between gap-2 px-1">
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#4B5563] whitespace-nowrap">
-                <Smartphone className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
-                Aperçu en direct
-              </span>
+          {/* RIGHT COLUMN: PURE CSS IPHONE 15 CHASSIS (390x844 SCALED VIA TRANSFORM) */}
+          <div className="lg:col-span-4 flex flex-col items-center lg:items-start justify-start">
+            <div className="w-full max-w-[260px] space-y-2.5">
+              {/* Top header above phone */}
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Aperçu Smartphone
+                </span>
+                <a
+                  href={targetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[10.5px] font-bold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1"
+                >
+                  Plein écran <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
 
-              <div className="adm-tab-bar !flex items-center shrink-0">
+              {/* Screen mode switcher */}
+              <div className="adm-tab-bar w-full !grid grid-cols-2">
                 <button
                   type="button"
                   onClick={() => setPreviewScreen('home')}
-                  className={`adm-tab !text-[11px] !px-2.5 !py-1 whitespace-nowrap cursor-pointer ${
+                  className={`adm-tab text-[11px] py-1 cursor-pointer ${
                     previewScreen === 'home' ? 'adm-tab-active' : ''
                   }`}
                 >
-                  Accueil
+                  Accueil ({def.name})
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewScreen('login')}
-                  className={`adm-tab !text-[11px] !px-2.5 !py-1 whitespace-nowrap cursor-pointer ${
+                  className={`adm-tab text-[11px] py-1 cursor-pointer ${
                     previewScreen === 'login' ? 'adm-tab-active' : ''
                   }`}
                 >
                   Connexion
                 </button>
               </div>
-            </div>
 
-            {/* Scaled iPhone 15 Frame matching /admin/qr/[id] */}
-            <div
-              className="relative select-none"
-              style={{ width: FRAME_W, height: FRAME_H }}
-            >
+              {/* Pure CSS iPhone Chassis matching QR Codes Flotte */}
               <div
-                className="origin-top-left rounded-[54px] bg-[#16181D] p-[12px] shadow-[0_28px_60px_-14px_rgba(15,23,42,0.45),0_0_0_2px_rgba(255,255,255,0.12)_inset]"
+                className="relative mx-auto select-none"
                 style={{
-                  width: PHONE_W,
-                  height: PHONE_H,
-                  transform: `scale(${PHONE_SCALE})`,
+                  width: PHONE_DISPLAY_WIDTH,
+                  height: PHONE_DISPLAY_HEIGHT,
                 }}
               >
-                {/* Inner Screen */}
-                <div className="relative w-full h-full rounded-[44px] bg-[#F7F6F2] overflow-hidden flex flex-col">
-                  {/* Dynamic Island + iOS Status Bar */}
-                  <div className="relative z-30 h-12 px-7 pt-2 flex items-center justify-between bg-[#F7F6F2]/90 backdrop-blur-xs shrink-0">
-                    <span className="text-[14px] font-bold text-[#111827] tnum">
-                      9:41
-                    </span>
-                    <div
-                      aria-hidden="true"
-                      className="w-[108px] h-[28px] rounded-full bg-[#0B0C0F]"
-                    />
-                    <div className="flex items-center gap-1.5" aria-hidden="true">
-                      <span className="w-3.5 h-2 rounded-xs bg-[#111827]" />
-                      <span className="w-5 h-2.5 rounded-xs border border-[#111827] p-[1.5px] flex">
-                        <span className="w-full h-full bg-[#111827] rounded-[1px]" />
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: 414,
+                    height: 868,
+                    transform: `scale(${PHONE_SCALE})`,
+                    transformOrigin: 'top left',
+                    WebkitBackfaceVisibility: 'hidden',
+                    backfaceVisibility: 'hidden',
+                    borderRadius: 55,
+                    padding: 12,
+                    background: '#16191E',
+                    boxShadow: `
+                      0 0 0 1px rgba(255, 255, 255, 0.12) inset,
+                      0 1px 0 0 rgba(255, 255, 255, 0.25) inset,
+                      0 24px 48px -12px rgba(0, 0, 0, 0.32),
+                      0 8px 16px -4px rgba(0, 0, 0, 0.15)
+                    `,
+                  }}
+                >
+                  {/* Physical Hardware Buttons */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: -3.5,
+                      top: 115,
+                      width: 3.5,
+                      height: 28,
+                      background: '#2B2F38',
+                      borderTopLeftRadius: 3,
+                      borderBottomLeftRadius: 3,
+                    }}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: -3.5,
+                      top: 158,
+                      width: 3.5,
+                      height: 52,
+                      background: '#2B2F38',
+                      borderTopLeftRadius: 3,
+                      borderBottomLeftRadius: 3,
+                    }}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: -3.5,
+                      top: 222,
+                      width: 3.5,
+                      height: 52,
+                      background: '#2B2F38',
+                      borderTopLeftRadius: 3,
+                      borderBottomLeftRadius: 3,
+                    }}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      right: -3.5,
+                      top: 175,
+                      width: 3.5,
+                      height: 75,
+                      background: '#2B2F38',
+                      borderTopRightRadius: 3,
+                      borderBottomRightRadius: 3,
+                    }}
+                  />
+
+                  {/* Screen Container (390x844 real viewport) */}
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: 390,
+                      height: 844,
+                      borderRadius: 43,
+                      overflow: 'hidden',
+                      isolation: 'isolate',
+                      background: '#F7F6F2',
+                      boxShadow: '0 0 0 1px rgba(255, 255, 255, 0.08) inset',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    {/* Dynamic Island + iOS Status Bar */}
+                    <div className="relative z-30 h-12 px-7 pt-2 flex items-center justify-between bg-[#F7F6F2]/90 backdrop-blur-xs shrink-0">
+                      <span className="text-[14px] font-bold text-[#111827] tnum">
+                        9:41
                       </span>
+                      <div
+                        aria-hidden="true"
+                        className="w-[108px] h-[28px] rounded-full bg-[#0B0C0F]"
+                      />
+                      <div className="flex items-center gap-1.5" aria-hidden="true">
+                        <span className="w-3.5 h-2 rounded-xs bg-[#111827]" />
+                        <span className="w-5 h-2.5 rounded-xs border border-[#111827] p-[1.5px] flex">
+                          <span className="w-full h-full bg-[#111827] rounded-[1px]" />
+                        </span>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Interactive Scrollable Client App Preview */}
-                  <div className="relative flex-1 overflow-y-auto overflow-x-hidden">
-                    <PrivilegeClientView
-                      initialThemeLevel={selectedLevel}
-                      isMockup
-                      mockupScreen={previewScreen}
-                      onMockupScreenChange={setPreviewScreen}
-                    />
-                  </div>
+                    {/* Interactive Scrollable Client App Preview */}
+                    <div className="relative flex-1 overflow-y-auto overflow-x-hidden">
+                      <PrivilegeClientView
+                        initialThemeLevel={selectedLevel}
+                        isMockup
+                        mockupScreen={previewScreen}
+                        onMockupScreenChange={setPreviewScreen}
+                      />
+                    </div>
 
-                  {/* Home Indicator Bar */}
-                  <div className="py-2 flex justify-center bg-[#F7F6F2] shrink-0">
-                    <span className="w-32 h-1 rounded-full bg-[#111827]/80" />
+                    {/* Home Indicator Bar */}
+                    <div className="py-2 flex justify-center bg-[#F7F6F2] shrink-0">
+                      <span className="w-32 h-1 rounded-full bg-[#111827]/80" />
+                    </div>
                   </div>
                 </div>
               </div>

@@ -271,18 +271,98 @@ function IosSheetWrapper({
   )
 }
 
+function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
+  const [entered, setEntered] = useState(reducedMotion)
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setEntered(true)
+      return
+    }
+    const raf = requestAnimationFrame(() => {
+      requestAnimationFrame(() => setEntered(true))
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [reducedMotion])
+
+  const cards: Array<{
+    level: PrivilegeLevel
+    restingTransform: string
+    enterTransform: string
+    zClass: string
+    sizeClass: string
+    delayMs: number
+    overlapClass: string
+  }> = [
+    {
+      level: 'silver',
+      restingTransform: 'translateX(0px) translateY(6px) rotate(-9deg) scale(1)',
+      enterTransform: 'translateX(56px) translateY(6px) rotate(-2deg) scale(0.95)',
+      zClass: 'z-10',
+      sizeClass: 'w-[74px] sm:w-[82px]',
+      delayMs: 0,
+      overlapClass: '',
+    },
+    {
+      level: 'gold',
+      restingTransform: 'translateX(0px) translateY(-3px) rotate(0deg) scale(1)',
+      enterTransform: 'translateX(64px) translateY(-3px) rotate(5deg) scale(0.95)',
+      zClass: 'z-20',
+      sizeClass: 'w-[80px] sm:w-[88px]',
+      delayMs: 85,
+      overlapClass: '-ml-5 sm:-ml-6',
+    },
+    {
+      level: 'platinum',
+      restingTransform: 'translateX(0px) translateY(6px) rotate(9deg) scale(1)',
+      enterTransform: 'translateX(72px) translateY(6px) rotate(14deg) scale(0.95)',
+      zClass: 'z-30',
+      sizeClass: 'w-[74px] sm:w-[82px]',
+      delayMs: 170,
+      overlapClass: '-ml-5 sm:-ml-6',
+    },
+  ]
+
+  return (
+    <div
+      className="relative flex items-center justify-center pt-2 pb-4 px-6 select-none"
+      aria-label="Cartes IZEM MOTORS Silver, Gold et Platinum"
+    >
+      <div className="flex items-center justify-center">
+        {cards.map((c) => (
+          <div
+            key={c.level}
+            className={`relative ${c.zClass} ${c.sizeClass} ${c.overlapClass} shrink-0`}
+            style={{
+              opacity: entered ? 1 : 0,
+              transform: entered ? c.restingTransform : c.enterTransform,
+              transition: reducedMotion
+                ? 'none'
+                : 'transform 580ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease-out',
+              transitionDelay: entered && !reducedMotion ? `${c.delayMs}ms` : '0ms',
+              willChange: 'transform, opacity',
+              filter: 'drop-shadow(0 12px 18px rgba(15, 23, 42, 0.22))',
+            }}
+          >
+            <PrivilegeCard level={c.level} variant="medium" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function PrivilegeLoginScreen({
-  themeLevel,
   isMockup = false,
+  reducedMotion = false,
   onMockupContinue,
   onLoginSuccess,
 }: {
-  themeLevel: PrivilegeLevel
   isMockup?: boolean
+  reducedMotion?: boolean
   onMockupContinue?: () => void
   onLoginSuccess?: (profile: ClientSafeProfile) => void
 }) {
-  const def = PRIVILEGE_LEVELS[themeLevel]
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
@@ -328,32 +408,23 @@ function PrivilegeLoginScreen({
 
   return (
     <div
-      className={`bg-[#F5F5F7] flex flex-col justify-center px-4 ${
+      className={`bg-[#F5F5F7] flex flex-col justify-center px-4 overflow-x-hidden ${
         isMockup ? 'min-h-full py-5' : 'min-h-[100dvh] py-10'
       }`}
     >
       <div className="w-full max-w-[390px] mx-auto my-auto">
-        {/* Top Brand + Card Emblem Preview */}
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-[74px] mb-3.5">
-            <PrivilegeCard level={themeLevel} variant="medium" tilt={-6} />
-          </div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#6B7280]">
+        {/* Blended Silver · Gold · Platinum Cards sliding smoothly from right */}
+        <div className="flex flex-col items-center text-center mb-5">
+          <BlendedCardsHero reducedMotion={reducedMotion} />
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#6B7280] mt-1">
             IZEM MOTORS · Aéroport d&apos;Alger
           </p>
           <h1 className="text-[23px] font-extrabold text-[#1D1D1F] tracking-tight mt-1">
             Espace Privilège
           </h1>
-          <span
-            className="mt-2 inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-semibold"
-            style={{
-              backgroundColor: def.colors.badgeBg,
-              color: def.colors.badgeText,
-              border: `1px solid ${def.colors.badgeBorder}`,
-            }}
-          >
-            Carte {def.name}
-          </span>
+          <p className="text-[12px] font-medium text-[#6B7280] mt-1">
+            Silver · Gold · Platinum
+          </p>
         </div>
 
         {/* Apple / iOS Login Card matching /admin/login */}
@@ -377,8 +448,8 @@ function PrivilegeLoginScreen({
                 autoComplete="username"
                 autoCapitalize="none"
                 autoCorrect="off"
-                placeholder="Ex : karim.benali"
-                value={isMockup ? MOCKUP_PROFILES[themeLevel].fullName.toLowerCase().replace(/\s+/g, '.') : username}
+                placeholder="Ex : nassim.kaci"
+                value={isMockup ? 'nassim.kaci' : username}
                 readOnly={isMockup}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full h-11 pl-10 pr-3.5 rounded-[12px] bg-[#F5F5F7] border border-transparent focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition-colors"
@@ -436,7 +507,7 @@ function PrivilegeLoginScreen({
         </form>
 
         <p className="text-center text-[11.5px] text-[#6B7280] mt-5 leading-relaxed px-4">
-          Identifiants remis en agence lors de l’activation de votre carte Privilège.
+          Connexion mémorisée automatiquement · Tout nouveau membre démarre en Silver.
         </p>
       </div>
     </div>
@@ -594,8 +665,8 @@ export function PrivilegeClientView({
   if (!activeProfile) {
     return (
       <PrivilegeLoginScreen
-        themeLevel={initialThemeLevel}
         isMockup={isMockup}
+        reducedMotion={reducedMotion}
         onMockupContinue={() => onMockupScreenChange?.('home')}
         onLoginSuccess={(prof) => setLiveProfile(prof)}
       />

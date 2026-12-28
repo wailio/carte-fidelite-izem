@@ -79,8 +79,8 @@ export async function verifyPrivilegeSessionToken(
       return null
     }
 
-    // 7-day expiry for client loyalty card pass
-    const MAX_AGE = 7 * 24 * 60 * 60 * 1000
+    // Persistent 365-day session so clients stay signed in across card scans
+    const MAX_AGE = 365 * 24 * 60 * 60 * 1000
     if (Date.now() - parsed.iat > MAX_AGE) return null
 
     return parsed
