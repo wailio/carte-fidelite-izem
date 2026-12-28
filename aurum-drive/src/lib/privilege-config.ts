@@ -78,7 +78,7 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
     nextLevel: 'gold',
     nextThreshold: 300,
     highlights: [
-      { id: 'drink', label: 'Boisson offerte', icon: 'coffee' },
+      { id: 'mileage', label: '250 km/jour', icon: 'gauge' },
       { id: 'parking', label: 'Parking aéroport', icon: 'parking' },
       { id: 'delivery', label: 'Livraison aéroport', icon: 'plane' },
     ],

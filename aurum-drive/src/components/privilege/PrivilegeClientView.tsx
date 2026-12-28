@@ -16,7 +16,6 @@ import {
   Eye,
   EyeOff,
   Fuel,
-  Gauge,
   Lock,
   LogOut,
   MessageCircle,
@@ -189,6 +188,53 @@ function formatRentalDateRangeFr(start: string, end: string): string {
   return `${fmt(start)} — ${fmt(end)}`
 }
 
+function AppleMileageDialIcon({ color }: { color: string }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      style={{ color }}
+      className="w-5 h-5 shrink-0"
+    >
+      <path
+        d="M4.8 16.8A8.5 8.5 0 1 1 19.2 16.8"
+        stroke="currentColor"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 4.9V6.5M6.2 7.8L7.35 8.95M17.8 7.8L16.65 8.95"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        opacity="0.7"
+      />
+      <path
+        d="M12 13.4L15.65 9.45"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <circle
+        cx="12"
+        cy="13.4"
+        r="1.45"
+        fill="currentColor"
+      />
+      <path
+        d="M8.8 18.2H15.2"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinecap="round"
+        opacity="0.78"
+      />
+    </svg>
+  )
+}
+
 function HighlightTileIcon({
   icon,
   color,
@@ -207,12 +253,68 @@ function HighlightTileIcon({
     case 'percent':
       return <BadgePercent {...props} />
     case 'gauge':
-      return <Gauge {...props} />
+      return <AppleMileageDialIcon color={color} />
     case 'sparkles':
       return <Sparkles {...props} />
     case 'fuel':
       return <Fuel {...props} />
   }
+}
+
+const TIER_SHELL_STYLES: Record<
+  PrivilegeLevel,
+  {
+    surfaceBg: string
+    wallGradient: string
+    cornerFlare: string
+    topCatchlight: string
+    outerShadow: string
+    subCardBg: string
+    subCardBorder: string
+  }
+> = {
+  silver: {
+    surfaceBg:
+      'linear-gradient(162deg, #FFFFFF 0%, #EEF1F6 46%, #E5E9F0 100%)',
+    wallGradient:
+      'linear-gradient(142deg, rgba(255, 255, 255, 1) 0%, rgba(156, 167, 182, 0.92) 20%, rgba(100, 114, 134, 0.56) 46%, rgba(226, 232, 240, 0.92) 72%, rgba(115, 128, 148, 0.28) 100%)',
+    cornerFlare:
+      'radial-gradient(circle at top left, rgba(255, 255, 255, 0.98) 0%, rgba(214, 222, 233, 0.48) 42%, transparent 72%)',
+    topCatchlight:
+      'linear-gradient(90deg, rgba(255,255,255,0.98) 0%, rgba(188,199,214,0.88) 38%, rgba(255,255,255,0.22) 78%, transparent 100%)',
+    outerShadow:
+      '0 14px 30px -12px rgba(71, 85, 105, 0.26), 0 3px 10px -2px rgba(15, 23, 42, 0.06)',
+    subCardBg: 'rgba(255, 255, 255, 0.92)',
+    subCardBorder: 'rgba(148, 163, 184, 0.30)',
+  },
+  gold: {
+    surfaceBg:
+      'linear-gradient(162deg, #FFFEFA 0%, #F9F0DB 48%, #F2E3C2 100%)',
+    wallGradient:
+      'linear-gradient(142deg, rgba(255, 252, 238, 1) 0%, rgba(212, 170, 88, 0.95) 20%, rgba(164, 120, 44, 0.52) 48%, rgba(235, 205, 142, 0.9) 74%, rgba(183, 136, 46, 0.26) 100%)',
+    cornerFlare:
+      'radial-gradient(circle at top left, rgba(255, 251, 235, 0.96) 0%, rgba(235, 208, 146, 0.42) 42%, transparent 72%)',
+    topCatchlight:
+      'linear-gradient(90deg, rgba(255,252,238,0.98) 0%, rgba(223,190,126,0.85) 40%, rgba(255,255,255,0.2) 80%, transparent 100%)',
+    outerShadow:
+      '0 14px 30px -12px rgba(183, 136, 46, 0.26), 0 3px 10px -2px rgba(15, 23, 42, 0.06)',
+    subCardBg: 'rgba(255, 255, 255, 0.92)',
+    subCardBorder: 'rgba(209, 166, 84, 0.32)',
+  },
+  platinum: {
+    surfaceBg:
+      'linear-gradient(162deg, #FAFEFF 0%, #ECF7FA 48%, #DFF1F6 100%)',
+    wallGradient:
+      'linear-gradient(142deg, rgba(244, 253, 255, 1) 0%, rgba(92, 192, 214, 0.95) 20%, rgba(30, 126, 148, 0.5) 48%, rgba(150, 224, 240, 0.9) 74%, rgba(14, 138, 159, 0.26) 100%)',
+    cornerFlare:
+      'radial-gradient(circle at top left, rgba(242, 252, 255, 0.96) 0%, rgba(165, 226, 240, 0.42) 42%, transparent 72%)',
+    topCatchlight:
+      'linear-gradient(90deg, rgba(245,253,255,0.98) 0%, rgba(116,218,240,0.85) 40%, rgba(255,255,255,0.2) 80%, transparent 100%)',
+    outerShadow:
+      '0 14px 30px -12px rgba(11, 117, 132, 0.26), 0 3px 10px -2px rgba(15, 23, 42, 0.06)',
+    subCardBg: 'rgba(255, 255, 255, 0.92)',
+    subCardBorder: 'rgba(67, 163, 184, 0.32)',
+  },
 }
 
 function GoogleLogoSvg() {
@@ -255,9 +357,40 @@ function IosSheetWrapper({
 }) {
   const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
+  const [dragOffset, setDragOffset] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
+
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const dragStateRef = useRef<{
+    active: boolean
+    source: 'handle' | 'scroll' | null
+    pointerId: number | null
+    startX: number
+    startY: number
+    lastY: number
+    lastTime: number
+    velocityY: number
+    currentOffset: number
+  }>({
+    active: false,
+    source: null,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocityY: 0,
+    currentOffset: 0,
+  })
 
   useEffect(() => {
     if (open) {
+      setDragOffset(0)
+      setIsDragging(false)
+      dragStateRef.current.active = false
+      dragStateRef.current.pointerId = null
+      dragStateRef.current.currentOffset = 0
       setMounted(true)
       if (reducedMotion) {
         setShown(true)
@@ -273,6 +406,8 @@ function IosSheetWrapper({
       }
     } else {
       setShown(false)
+      setIsDragging(false)
+      setDragOffset(0)
       if (reducedMotion) {
         setMounted(false)
         return
@@ -291,7 +426,134 @@ function IosSheetWrapper({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, contained, onClose])
 
+  const applyRubberband = (rawDelta: number) => {
+    if (rawDelta >= 0) return rawDelta
+    const damp = 0.24
+    const abs = Math.abs(rawDelta)
+    return -((abs * 240 * damp) / (240 + damp * abs))
+  }
+
+  const startDrag = (
+    e: React.PointerEvent<HTMLDivElement>,
+    source: 'handle' | 'scroll'
+  ) => {
+    if (source === 'handle') {
+      const target = e.target as HTMLElement
+      if (target.closest('button, a, input, textarea, select')) return
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId)
+      } catch {
+        // ignore if unsupported
+      }
+    }
+    const now = performance.now()
+    dragStateRef.current = {
+      active: source === 'handle',
+      source,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastY: e.clientY,
+      lastTime: now,
+      velocityY: 0,
+      currentOffset: 0,
+    }
+    if (source === 'handle') {
+      setIsDragging(true)
+    }
+  }
+
+  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current
+    if (st.pointerId !== e.pointerId) return
+
+    const dx = e.clientX - st.startX
+    const dy = e.clientY - st.startY
+
+    if (!st.active && st.source === 'scroll') {
+      const scrollTop = scrollRef.current?.scrollTop ?? 0
+      // Only hijack scroll into sheet swipe when already at top and pulling clearly downward
+      if (scrollTop <= 0 && dy > 8 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+        st.active = true
+        st.startY = e.clientY
+        st.lastY = e.clientY
+        st.lastTime = performance.now()
+        setIsDragging(true)
+      } else if (dy < -6 || Math.abs(dx) > 14) {
+        st.pointerId = null
+        return
+      } else {
+        return
+      }
+    }
+
+    if (!st.active) return
+
+    const now = performance.now()
+    const dt = Math.max(4, now - st.lastTime)
+    const instantVelocity = (e.clientY - st.lastY) / dt
+    st.velocityY = st.velocityY * 0.35 + instantVelocity * 0.65
+    st.lastY = e.clientY
+    st.lastTime = now
+
+    const nextOffset = applyRubberband(e.clientY - st.startY)
+    st.currentOffset = nextOffset
+    setDragOffset(nextOffset)
+  }
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragStateRef.current
+    if (st.pointerId !== e.pointerId) return
+    st.pointerId = null
+
+    if (st.source === 'handle') {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId)
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!st.active) return
+    st.active = false
+    setIsDragging(false)
+
+    const sheetH = sheetRef.current?.offsetHeight || 420
+    const distanceThreshold = Math.min(130, sheetH * 0.28)
+    const shouldDismiss =
+      st.currentOffset > distanceThreshold ||
+      (st.currentOffset > 28 && st.velocityY > 0.45)
+
+    if (shouldDismiss) {
+      setDragOffset(0)
+      onClose()
+    } else {
+      st.currentOffset = 0
+      setDragOffset(0)
+    }
+  }
+
   if (!mounted) return null
+
+  const dragFade =
+    isDragging && dragOffset > 0
+      ? Math.max(0.08, 1 - dragOffset / 340)
+      : shown
+        ? 1
+        : 0
+
+  const sheetTransform = !shown
+    ? 'translate3d(0, 100%, 0)'
+    : `translate3d(0, ${dragOffset}px, 0)`
+
+  const sheetTransition =
+    reducedMotion || isDragging
+      ? 'none'
+      : shown
+        ? 'transform 360ms cubic-bezier(0.22, 1.15, 0.36, 1)'
+        : 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1)'
 
   const sheetNode = (
     <div
@@ -301,12 +563,13 @@ function IosSheetWrapper({
           : 'fixed inset-0 z-[9990] flex items-end justify-center'
       }
       style={{
-        backgroundColor: shown ? 'rgba(15, 23, 42, 0.36)' : 'rgba(15, 23, 42, 0)',
-        backdropFilter: shown ? 'blur(12px)' : 'blur(0px)',
-        WebkitBackdropFilter: shown ? 'blur(12px)' : 'blur(0px)',
-        transition: reducedMotion
-          ? 'none'
-          : 'background-color 280ms cubic-bezier(0.32, 0.72, 0, 1), backdrop-filter 280ms cubic-bezier(0.32, 0.72, 0, 1)',
+        backgroundColor: `rgba(15, 23, 42, ${0.38 * dragFade})`,
+        backdropFilter: `blur(${12 * dragFade}px)`,
+        WebkitBackdropFilter: `blur(${12 * dragFade}px)`,
+        transition:
+          reducedMotion || isDragging
+            ? 'none'
+            : 'background-color 280ms cubic-bezier(0.32, 0.72, 0, 1), backdrop-filter 280ms cubic-bezier(0.32, 0.72, 0, 1)',
       }}
       role="dialog"
       aria-modal="true"
@@ -314,38 +577,60 @@ function IosSheetWrapper({
       onClick={onClose}
     >
       <div
+        ref={sheetRef}
         className="w-full max-w-[430px] bg-white rounded-t-[28px] shadow-[0_-16px_48px_rgba(15,23,42,0.22)] border-t border-black/[0.06] overflow-hidden max-h-[88dvh] flex flex-col"
         style={{
           maxHeight: contained ? '86%' : '88dvh',
-          transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)',
-          transition: reducedMotion
-            ? 'none'
-            : shown
-              ? 'transform 360ms cubic-bezier(0.32, 0.72, 0, 1)'
-              : 'transform 240ms cubic-bezier(0.4, 0, 1, 1)',
+          transform: sheetTransform,
+          transition: sheetTransition,
           willChange: 'transform',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="pt-2.5 pb-1 flex justify-center shrink-0">
-          <span className="w-10 h-1 rounded-full bg-black/15" />
-        </div>
-        <div className="px-5 py-2.5 flex items-center justify-between border-b border-black/[0.06] shrink-0">
-          <h3 className="text-[16px] font-bold text-[#111827] tracking-tight">
-            {title}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fermer"
-            className="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-[#111827] cursor-pointer active:scale-[0.94] transition-[transform,background-color] duration-150"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        {/* Swipe-to-dismiss top grabber + header area */}
         <div
+          data-sheet-drag-handle="true"
+          onPointerDown={(e) => startDrag(e, 'handle')}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          style={{ touchAction: 'none' }}
+          className="cursor-grab active:cursor-grabbing select-none shrink-0"
+        >
+          <div className="pt-2.5 pb-1 flex justify-center">
+            <span className="w-10 h-1 rounded-full bg-black/15" />
+          </div>
+          <div className="px-5 py-2.5 flex items-center justify-between border-b border-black/[0.06]">
+            <h3 className="text-[16px] font-bold text-[#111827] tracking-tight">
+              {title}
+            </h3>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer"
+              className="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-[#111827] cursor-pointer active:scale-[0.94] transition-[transform,background-color] duration-150"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable sheet body — also supports pull-down to dismiss when scrolled to top */}
+        <div
+          ref={scrollRef}
+          onPointerDown={(e) => {
+            const target = e.target as HTMLElement
+            if (target.closest('input, textarea, select')) return
+            startDrag(e, 'scroll')
+          }}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4 pb-7"
-          style={{ paddingBottom: 'calc(28px + env(safe-area-inset-bottom))' }}
+          style={{
+            paddingBottom: 'calc(28px + env(safe-area-inset-bottom))',
+            touchAction: isDragging ? 'none' : 'pan-y',
+          }}
         >
           {children}
         </div>
@@ -357,6 +642,381 @@ function IosSheetWrapper({
     return createPortal(sheetNode, document.body)
   }
   return sheetNode
+}
+
+function ZoomedPrivilegeCardModal({
+  open,
+  onClose,
+  profile,
+  contained = false,
+  reducedMotion = false,
+}: {
+  open: boolean
+  onClose: () => void
+  profile: ClientSafeProfile
+  contained?: boolean
+  reducedMotion?: boolean
+}) {
+  const [mounted, setMounted] = useState(open)
+  const [shown, setShown] = useState(false)
+  const [animatedPoints, setAnimatedPoints] = useState(profile.pointsBalance)
+  const [barWidthPct, setBarWidthPct] = useState(0)
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
+  const [dragY, setDragY] = useState(0)
+  const dragStartYRef = useRef<number | null>(null)
+
+  const def = PRIVILEGE_LEVELS[profile.level]
+  const nextDef = profile.nextLevel ? PRIVILEGE_LEVELS[profile.nextLevel] : null
+  const targetPct = nextDef ? profile.progressPercent : 100
+
+  useEffect(() => {
+    if (open) {
+      setDragY(0)
+      setMounted(true)
+      if (reducedMotion) {
+        setShown(true)
+        setAnimatedPoints(profile.pointsBalance)
+        setBarWidthPct(targetPct)
+        return
+      }
+      setBarWidthPct(0)
+      const startFrom = Math.max(0, Math.round(profile.pointsBalance * 0.68))
+      setAnimatedPoints(startFrom)
+
+      let raf2 = 0
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          setShown(true)
+          setBarWidthPct(targetPct)
+        })
+      })
+
+      // Smooth count-up animation for points inside zoomed card
+      const startTime = performance.now()
+      const duration = 560
+      let countRaf = 0
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - startTime) / duration)
+        const eased = 1 - Math.pow(1 - t, 3)
+        setAnimatedPoints(
+          Math.round(startFrom + (profile.pointsBalance - startFrom) * eased)
+        )
+        if (t < 1) {
+          countRaf = requestAnimationFrame(tick)
+        }
+      }
+      countRaf = requestAnimationFrame(tick)
+
+      return () => {
+        cancelAnimationFrame(raf1)
+        cancelAnimationFrame(raf2)
+        cancelAnimationFrame(countRaf)
+      }
+    } else {
+      setShown(false)
+      if (reducedMotion) {
+        setMounted(false)
+        return
+      }
+      const timer = setTimeout(() => setMounted(false), 230)
+      return () => clearTimeout(timer)
+    }
+  }, [open, reducedMotion, profile.pointsBalance, targetPct])
+
+  useEffect(() => {
+    if (!open || contained) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, contained, onClose])
+
+  if (!mounted) return null
+
+  const handleCardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (reducedMotion) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const px = ((e.clientX - rect.left) / rect.width) * 100
+    const py = ((e.clientY - rect.top) / rect.height) * 100
+    const nx = (px - 50) / 50
+    const ny = (py - 50) / 50
+    setTilt({
+      rx: -ny * 6.5,
+      ry: nx * 7.5,
+      sx: Math.round(px),
+      sy: Math.round(py),
+      active: true,
+    })
+
+    if (dragStartYRef.current !== null && e.pointerType === 'touch') {
+      const dy = e.clientY - dragStartYRef.current
+      setDragY(dy * 0.55)
+    }
+  }
+
+  const handleCardPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') {
+      dragStartYRef.current = e.clientY
+    }
+  }
+
+  const handleCardPointerEnd = () => {
+    if (Math.abs(dragY) > 62) {
+      dragStartYRef.current = null
+      setDragY(0)
+      onClose()
+      return
+    }
+    dragStartYRef.current = null
+    setDragY(0)
+    setTilt({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
+  }
+
+  const modalNode = (
+    <div
+      className={
+        contained
+          ? 'fixed top-[12px] bottom-[12px] left-[12px] right-[12px] rounded-[43px] overflow-hidden z-[60] flex items-center justify-center p-4'
+          : 'fixed inset-0 z-[9995] flex items-center justify-center p-4'
+      }
+      style={{
+        backgroundColor: shown ? 'rgba(8, 12, 20, 0.56)' : 'rgba(8, 12, 20, 0)',
+        backdropFilter: shown ? 'blur(18px)' : 'blur(0px)',
+        WebkitBackdropFilter: shown ? 'blur(18px)' : 'blur(0px)',
+        transition: reducedMotion
+          ? 'none'
+          : 'background-color 280ms cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Inspection détaillée de votre carte Privilège"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[390px] space-y-3"
+        style={{ perspective: 1100 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          onPointerDown={handleCardPointerDown}
+          onPointerMove={handleCardPointerMove}
+          onPointerUp={handleCardPointerEnd}
+          onPointerCancel={handleCardPointerEnd}
+          onPointerLeave={handleCardPointerEnd}
+          className="relative rounded-[28px] overflow-hidden p-5 sm:p-6 shadow-[0_32px_70px_-14px_rgba(0,0,0,0.65)] select-none"
+          style={{
+            backgroundImage: def.colors.clientFrameBg,
+            border: `1.5px solid ${def.colors.clientFrameBorder}`,
+            touchAction: 'none',
+            opacity: shown ? 1 : 0,
+            transform: shown
+              ? `translate3d(0, ${dragY}px, 0) scale(1.02) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`
+              : 'translate3d(0, 24px, 0) scale(0.84)',
+            transition: reducedMotion
+              ? 'none'
+              : tilt.active
+                ? 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out'
+                : shown
+                  ? 'transform 420ms cubic-bezier(0.22, 1.16, 0.36, 1), opacity 240ms ease-out'
+                  : 'transform 200ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease-out',
+            willChange: 'transform, opacity',
+          }}
+        >
+          {/* Ambient Blurred Metallic Cards Backdrop */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden opacity-45"
+            style={{ filter: 'blur(2.5px)' }}
+          >
+            <div className="absolute -left-6 -top-5 w-[152px] -rotate-12">
+              <PrivilegeCard level={profile.level} variant="medium" />
+            </div>
+            <div className="absolute -right-5 top-2 w-[164px] rotate-[16deg] opacity-80">
+              <PrivilegeCard level={profile.level} variant="medium" />
+            </div>
+          </div>
+
+          {/* Interactive Specular Sheen Ribbon */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-1/4 inset-y-0"
+            style={{
+              background:
+                'linear-gradient(118deg, rgba(255,255,255,0) 36%, rgba(255,255,255,0.09) 48%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0.06) 54%, rgba(255,255,255,0) 64%)',
+              transform: `translate3d(${(tilt.sx - 50) * 0.75}%, 0, 0)`,
+              transition: tilt.active
+                ? 'transform 140ms ease-out'
+                : 'transform 450ms ease-out',
+            }}
+          />
+
+          {/* Top Crisp Specular Hairline */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-[8%] right-[8%] h-px"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.55) 50%, transparent 100%)',
+            }}
+          />
+
+          <div className="relative z-10 space-y-4">
+            {/* Header row with staggered pickup entrance */}
+            <div
+              className="flex items-center justify-between gap-2"
+              style={{
+                opacity: shown ? 1 : 0,
+                transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 8px, 0)',
+                transition: reducedMotion
+                  ? 'none'
+                  : 'opacity 320ms ease-out 60ms, transform 380ms cubic-bezier(0.22, 1, 0.36, 1) 60ms',
+              }}
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <MetallicLionEmblem level={profile.level} width={54} height={36} />
+                <span aria-hidden="true" className="w-px h-9 bg-white/20 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[18px] font-bold text-white leading-tight truncate">
+                    {profile.fullName}
+                  </p>
+                  <span
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[10.5px] font-extrabold tracking-wider mt-1"
+                    style={{
+                      backgroundImage: def.colors.metallicGradient,
+                      color: '#111827',
+                    }}
+                  >
+                    {def.upperName}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Fermer l'aperçu"
+                className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 text-white flex items-center justify-center shrink-0 cursor-pointer active:scale-[0.92] transition-transform"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Animated Frosted Points + Filling Progress Panel */}
+            <div
+              className="rounded-[18px] px-4 py-3.5 bg-white/[0.1] border border-white/[0.14] backdrop-blur-md flex items-center gap-3.5"
+              style={{
+                opacity: shown ? 1 : 0,
+                transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
+                transition: reducedMotion
+                  ? 'none'
+                  : 'opacity 340ms ease-out 110ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) 110ms',
+              }}
+            >
+              <div className="pr-3.5 border-r border-white/15 shrink-0">
+                <p
+                  className="text-[36px] font-extrabold leading-none tnum"
+                  style={{ color: def.colors.cardBackAccent }}
+                >
+                  {animatedPoints}
+                </p>
+                <p className="text-[11.5px] font-medium text-white/75 mt-1">points</p>
+              </div>
+
+              <div className="flex-1 min-w-0">
+                {nextDef ? (
+                  <>
+                    <p className="text-[12px] font-medium text-white/95 truncate mb-2">
+                      Progression vers {nextDef.upperName}
+                    </p>
+                    <div className="w-full h-3 rounded-full bg-white/15 overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${barWidthPct}%`,
+                          backgroundImage: def.colors.clientProgressBar,
+                          transition: reducedMotion
+                            ? 'none'
+                            : 'width 760ms cubic-bezier(0.22, 1, 0.36, 1) 140ms',
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11.5px] font-medium text-white/70 mt-1.5 tnum">
+                      {profile.pointsBalance} / {profile.nextThreshold}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-[12px] font-semibold text-white/95 mb-2">
+                      Niveau maximal · Cumul illimité
+                    </p>
+                    <div className="w-full h-3 rounded-full bg-white/15 overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${barWidthPct}%`,
+                          backgroundImage: def.colors.clientProgressBar,
+                          transition: reducedMotion
+                            ? 'none'
+                            : 'width 760ms cubic-bezier(0.22, 1, 0.36, 1) 140ms',
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11.5px] font-medium text-white/75 mt-1.5 tnum">
+                      {profile.pointsBalance} pts cumulés · Aucun plafond
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Staggered Footer Line */}
+            <div
+              className="flex items-center justify-between gap-2 text-[12.5px] font-medium text-white/85"
+              style={{
+                opacity: shown ? 1 : 0,
+                transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 8px, 0)',
+                transition: reducedMotion
+                  ? 'none'
+                  : 'opacity 360ms ease-out 170ms, transform 420ms cubic-bezier(0.22, 1, 0.36, 1) 170ms',
+              }}
+            >
+              <span>
+                {nextDef && profile.pointsToNext > 0 ? (
+                  <>
+                    Plus que{' '}
+                    <strong className="font-bold tnum" style={{ color: def.colors.cardBackAccent }}>
+                      {profile.pointsToNext}
+                    </strong>{' '}
+                    points avant {nextDef.name}
+                  </>
+                ) : nextDef ? (
+                  'Niveau supérieur débloqué'
+                ) : (
+                  'Privilèges Platinum actifs — cumul illimité'
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <p
+          className="text-center text-[11.5px] font-medium text-white/75 select-none"
+          style={{
+            opacity: shown ? 1 : 0,
+            transition: reducedMotion ? 'none' : 'opacity 280ms ease-out 180ms',
+          }}
+        >
+          Touchez à l&apos;extérieur ou glissez pour refermer
+        </p>
+      </div>
+    </div>
+  )
+
+  if (!contained && typeof document !== 'undefined') {
+    return createPortal(modalNode, document.body)
+  }
+  return modalNode
 }
 
 function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
@@ -733,7 +1393,8 @@ export function PrivilegeClientView({
     setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }, [])
 
-  // Bottom sheets state
+  // Bottom sheets & zoomed hero card state
+  const [zoomedCardOpen, setZoomedCardOpen] = useState(false)
   const [sheetBenefits, setSheetBenefits] = useState(false)
   const [sheetRentals, setSheetRentals] = useState(false)
   const [sheetReview, setSheetReview] = useState(false)
@@ -1088,6 +1749,7 @@ export function PrivilegeClientView({
   const def = PRIVILEGE_LEVELS[activeProfile.level]
   const nextDef = activeProfile.nextLevel ? PRIVILEGE_LEVELS[activeProfile.nextLevel] : null
   const recentRentals = activeProfile.rentals.slice(0, 3)
+  const shellStyle = TIER_SHELL_STYLES[activeProfile.level]
 
   return (
     <div
@@ -1096,8 +1758,8 @@ export function PrivilegeClientView({
       }`}
     >
       <div className="w-full max-w-[430px] mx-auto px-4 pt-3.5 space-y-3.5">
-        {/* Top App Bar (no "Véhicule prêt" pill) */}
-        <header className="flex items-center justify-between gap-2.5">
+        {/* Top App Bar with whisper-thin hairline separator */}
+        <header className="flex items-center justify-between gap-2.5 pb-3 border-b border-black/[0.055]">
           <div className="flex items-center gap-2.5 min-w-0">
             <div
               className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-xs"
@@ -1148,10 +1810,19 @@ export function PrivilegeClientView({
           </h1>
         </section>
 
-        {/* Blurred Metallic Card Backdrop Hero Container */}
+        {/* Blurred Metallic Card Backdrop Hero Container — Clickable for smooth game-pickup zoom inspect */}
         <section
           aria-label="Ma carte Privilège"
-          className="relative rounded-[24px] overflow-hidden p-4 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.38)]"
+          role="button"
+          tabIndex={0}
+          onClick={() => setZoomedCardOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              setZoomedCardOpen(true)
+            }
+          }}
+          className="relative rounded-[24px] overflow-hidden p-4 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.38)] cursor-pointer active:scale-[0.985] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584]"
           style={{
             backgroundImage: def.colors.clientFrameBg,
             border: `1px solid ${def.colors.clientFrameBorder}`,
@@ -1215,7 +1886,8 @@ export function PrivilegeClientView({
               {!isMockup && (
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation()
                     if (onReplayCardIntro) {
                       onReplayCardIntro(activeProfile)
                     } else {
@@ -1305,24 +1977,103 @@ export function PrivilegeClientView({
           </div>
         </section>
 
-        {/* 3 Tappable Tier Highlight Shortcuts */}
+        {/* Unified Tier & 3 Features Sculpted Metallic Container (Niveau [Level] above 3 nested sub-cards) */}
         <section
-          aria-label="Aperçu de vos avantages"
-          className="grid grid-cols-3 gap-2.5"
+          aria-label={`Niveau ${def.name} et aperçu de vos avantages`}
+          className="relative isolate rounded-[24px] overflow-hidden"
+          style={{
+            backgroundImage: shellStyle.surfaceBg,
+            boxShadow: shellStyle.outerShadow,
+          }}
         >
-          {def.highlights.map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              onClick={() => setSheetBenefits(true)}
-              className="bg-white rounded-[16px] px-2 py-3 border border-black/[0.06] shadow-[0_4px_14px_rgba(0,0,0,0.03)] flex flex-col items-center justify-center text-center gap-1.5 min-h-[82px] hover:bg-black/[0.015] active:scale-[0.97] transition-transform cursor-pointer"
-            >
-              <HighlightTileIcon icon={h.icon} color={def.colors.accentText} />
-              <span className="text-[11.5px] font-semibold text-[#111827] leading-[1.2] break-words">
-                {h.label}
-              </span>
-            </button>
-          ))}
+          {/* Directional Apple metallic perimeter bevel (mask-composite exclude: sharp specular top/corner, soft grey falloff) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-[inherit] p-[1.5px] z-20"
+            style={{
+              background: shellStyle.wallGradient,
+              WebkitMask:
+                'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+              WebkitMaskComposite: 'xor',
+              maskComposite: 'exclude',
+            }}
+          />
+
+          {/* Top-left Apple studio specular corner glint */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 w-24 h-24 rounded-tl-[24px] z-10"
+            style={{ background: shellStyle.cornerFlare }}
+          />
+
+          {/* Subtle upper catchlight hairline */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-6 right-10 h-px z-20"
+            style={{ background: shellStyle.topCatchlight }}
+          />
+
+          {/* Top Half: Niveau [Silver/Gold/Platinum] Summary Trigger (shares upper & side metallic walls seamlessly) */}
+          <button
+            type="button"
+            onClick={() => setSheetBenefits(true)}
+            className="relative z-10 w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/40 active:opacity-80 transition-[background-color,opacity] duration-150 cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-2xs"
+                style={{
+                  backgroundColor: def.colors.badgeBg,
+                  color: def.colors.badgeText,
+                  border: `1px solid ${def.colors.badgeBorder}`,
+                }}
+              >
+                <Award className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[14px] font-bold text-[#111827] leading-tight">
+                  Niveau {def.name}
+                </p>
+                <p className="text-[12px] text-[#6B7280] mt-0.5 truncate">
+                  {def.benefits.length} avantages actifs sur votre carte
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
+          </button>
+
+          {/* Whisper-thin barely visible divider between Niveau header and the 3 feature sub-shapes */}
+          <div
+            aria-hidden="true"
+            className="relative z-10 mx-3.5 h-px"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.065) 18%, rgba(15, 23, 42, 0.065) 82%, transparent 100%)',
+            }}
+          />
+
+          {/* Bottom Half: 3 Nested Feature Sub-Shapes Inside the Main Container */}
+          <div className="relative z-10 grid grid-cols-3 gap-2 p-2.5">
+            {def.highlights.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => setSheetBenefits(true)}
+                style={{
+                  backgroundColor: shellStyle.subCardBg,
+                  border: `1px solid ${shellStyle.subCardBorder}`,
+                  boxShadow:
+                    '0 2px 8px -2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.9) inset',
+                }}
+                className="rounded-[16px] px-2 py-3 flex flex-col items-center justify-center text-center gap-1.5 min-h-[80px] hover:bg-white active:scale-[0.96] transition-transform duration-150 ease-out cursor-pointer"
+              >
+                <HighlightTileIcon icon={h.icon} color={def.colors.accentText} />
+                <span className="text-[11.5px] font-semibold text-[#111827] leading-[1.2] break-words">
+                  {h.label}
+                </span>
+              </button>
+            ))}
+          </div>
         </section>
 
         {/* Historique de locations (NO thumbnails, NO DA amounts) */}
@@ -1382,35 +2133,6 @@ export function PrivilegeClientView({
             </div>
           )}
         </section>
-
-        {/* Niveau Summary Trigger Row */}
-        <button
-          type="button"
-          onClick={() => setSheetBenefits(true)}
-          className="w-full bg-white rounded-[20px] px-4 py-3.5 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] flex items-center justify-between gap-3 text-left hover:bg-black/[0.015] active:scale-[0.985] transition-transform cursor-pointer"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: def.colors.badgeBg,
-                color: def.colors.badgeText,
-                border: `1px solid ${def.colors.badgeBorder}`,
-              }}
-            >
-              <Award className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[14px] font-bold text-[#111827] leading-tight">
-                Niveau {def.name}
-              </p>
-              <p className="text-[12px] text-[#6B7280] mt-0.5 truncate">
-                {def.benefits.length} avantages actifs sur votre carte
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
-        </button>
 
         {/* Google Reviews Card — Whole card clickable */}
         <button
@@ -2060,6 +2782,15 @@ export function PrivilegeClientView({
           }
           return confirmNode
         })()}
+
+      {/* Interactive Zoomed Hero Card Inspection Spotlight */}
+      <ZoomedPrivilegeCardModal
+        open={zoomedCardOpen}
+        onClose={() => setZoomedCardOpen(false)}
+        profile={activeProfile}
+        contained={isMockup}
+        reducedMotion={reducedMotion}
+      />
 
       {/* 3D Card Intro & Automatic Level-Up Overlay */}
       {!isMockup && introMode !== null && (
