@@ -142,8 +142,8 @@ export function PrivilegeCard({
           style={{
             position: 'absolute',
             inset: 0,
-            background: `linear-gradient(128deg, ${def.colors.haloRgba} 0%, rgba(255,255,255,0.04) 36%, transparent 70%)`,
-            opacity: 0.45,
+            background:
+              'linear-gradient(128deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 38%, rgba(255,255,255,0) 65%)',
             pointerEvents: 'none',
           }}
         />
@@ -155,7 +155,7 @@ export function PrivilegeCard({
   const isMedium = variant === 'medium'
   const emblemW = isMedium ? '68%' : '72%'
   const emblemH = isMedium ? 58 : 92
-  // Convert pointer position (sheenX/Y 0..100) into a smooth diagonal tier-colored sheen sweep
+  // Convert pointer position (sheenX/Y 0..100) into a clean diagonal specular sweep offset (-45%..+45%)
   const sheenOffset = (sheenX - 50) * 0.85 + (sheenY - 50) * 0.35
   const sheenAngle = 118 + (sheenX - 50) * 0.24
 
@@ -176,32 +176,26 @@ export function PrivilegeCard({
         ...style,
       }}
     >
-      {/* Organic layered brushed tier-color wash across card (non-circular, rich metallic depth) */}
+      {/* Subtle diagonal anodized sheen band (zero circular dot) */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: '-25%',
+          background: `linear-gradient(${sheenAngle}deg, rgba(255,255,255,0) 32%, rgba(255,255,255,0.06) 46%, rgba(255,255,255,0.13) 50%, rgba(255,255,255,0.05) 54%, rgba(255,255,255,0) 68%)`,
+          transform: `translate3d(${sheenOffset}%, 0, 0)`,
+          transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Soft ambient tier tint along the upper bevel only */}
       <div
         aria-hidden="true"
         style={{
           position: 'absolute',
           inset: 0,
-          background: `
-            linear-gradient(132deg, ${def.colors.haloRgba} 0%, transparent 46%),
-            linear-gradient(315deg, ${def.colors.haloRgba} 0%, transparent 38%),
-            linear-gradient(165deg, rgba(255,255,255,0.08) 0%, transparent 48%, rgba(0,0,0,0.32) 100%)
-          `,
-          opacity: 0.42,
-          pointerEvents: 'none',
-        }}
-      />
-
-      {/* Mouse-tracking diagonal tier-colored light ribbon (clean line instead of circle) */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: '-30%',
-          background: `linear-gradient(${sheenAngle}deg, transparent 28%, ${def.colors.haloRgba} 45%, rgba(255,255,255,0.22) 50%, ${def.colors.haloRgba} 55%, transparent 72%)`,
-          opacity: 0.58,
-          transform: `translate3d(${sheenOffset}%, 0, 0)`,
-          transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          background: `linear-gradient(165deg, rgba(255,255,255,0.07) 0%, transparent 45%, rgba(0,0,0,0.28) 100%)`,
           pointerEvents: 'none',
         }}
       />
