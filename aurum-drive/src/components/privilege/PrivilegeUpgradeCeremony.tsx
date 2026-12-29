@@ -131,11 +131,11 @@ function computeCeremonyDockLayout(
   const vh = vhOverride ?? m.viewportHeight
   const isCompactDrawer = featureCount > 4
   const approxDrawerHeight = isCompactDrawer
-    ? 148 + featureCount * 42
-    : 158 + featureCount * 54
-  const curtainOverlap = 22
+    ? 124 + featureCount * 42
+    : 134 + featureCount * 54
+  const gapBelowCard = 14
   const safeTopMargin = vh < 660 ? 12 : 18
-  const approxUnitHeight = m.height - curtainOverlap + approxDrawerHeight
+  const approxUnitHeight = m.height + gapBelowCard + approxDrawerHeight
   const centeredTop = Math.round((vh - approxUnitHeight) * 0.34)
   const targetDockTop = Math.max(
     safeTopMargin,
@@ -149,7 +149,7 @@ function computeCeremonyDockLayout(
   const finalCardTop = m.top + upDeltaY
   const maxDrawerBodyH = Math.max(
     180,
-    vh - (finalCardTop + m.height - curtainOverlap) - 16
+    vh - (finalCardTop + m.height + gapBelowCard) - 16
   )
   return { upDeltaY, maxDrawerBodyH, finalCardTop }
 }
@@ -205,9 +205,8 @@ const TIER_UPGRADE_THEME: Record<
     linePrimary: string
     lineSecondary: string
     curtainBg: string
-    drawerBg: string
-    drawerBorder: string
-    drawerShadow: string
+    drawerWash: string
+    drawerWallGradient: string
     badgeBg: string
     badgeText: string
     badgeBorder: string
@@ -226,15 +225,15 @@ const TIER_UPGRADE_THEME: Record<
     lineSecondary: '#94A3B8',
     curtainBg:
       'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(226,232,240,0.45) 55%, rgba(255,255,255,0.85) 75%, rgba(255,255,255,0) 100%)',
-    drawerBg:
-      'linear-gradient(165deg, rgba(30, 35, 44, 0.96) 0%, rgba(16, 19, 24, 0.98) 100%)',
-    drawerBorder: 'rgba(203, 213, 225, 0.2)',
-    drawerShadow: '0 26px 56px -14px rgba(0, 0, 0, 0.68)',
-    badgeBg: 'rgba(203, 213, 225, 0.14)',
+    drawerWash:
+      'linear-gradient(0deg, rgba(203, 213, 225, 0.1) 0%, rgba(148, 163, 184, 0.04) 40%, rgba(148, 163, 184, 0) 84%)',
+    drawerWallGradient:
+      'linear-gradient(180deg, rgba(203, 213, 225, 0) 0%, rgba(203, 213, 225, 0.06) 24%, rgba(226, 232, 240, 0.24) 62%, rgba(226, 232, 240, 0.54) 90%, rgba(248, 250, 252, 0.62) 100%)',
+    badgeBg: 'rgba(203, 213, 225, 0.12)',
     badgeText: '#E2E8F0',
-    badgeBorder: 'rgba(203, 213, 225, 0.34)',
-    rowBg: 'rgba(255, 255, 255, 0.055)',
-    rowBorder: 'rgba(226, 232, 240, 0.12)',
+    badgeBorder: 'rgba(203, 213, 225, 0.28)',
+    rowBg: 'rgba(255, 255, 255, 0.045)',
+    rowBorder: 'rgba(226, 232, 240, 0.1)',
     ctaBg: 'linear-gradient(135deg, #FFFFFF 0%, #D8DEE8 55%, #CBD5E1 100%)',
     ctaText: '#0F172A',
     ctaShadow: '0 10px 26px -6px rgba(203, 213, 225, 0.35)',
@@ -247,16 +246,15 @@ const TIER_UPGRADE_THEME: Record<
     lineSecondary: '#D1A654',
     curtainBg:
       'linear-gradient(90deg, rgba(255,244,210,0) 0%, rgba(223,190,126,0.48) 52%, rgba(255,250,235,0.92) 74%, rgba(255,244,210,0) 100%)',
-    drawerBg:
-      'linear-gradient(165deg, rgba(42, 33, 18, 0.96) 0%, rgba(21, 16, 10, 0.98) 100%)',
-    drawerBorder: 'rgba(223, 190, 126, 0.22)',
-    drawerShadow:
-      '0 28px 60px -14px rgba(0, 0, 0, 0.72), 0 8px 28px -8px rgba(209, 166, 84, 0.22)',
-    badgeBg: 'rgba(223, 190, 126, 0.15)',
+    drawerWash:
+      'linear-gradient(0deg, rgba(223, 190, 126, 0.11) 0%, rgba(209, 166, 84, 0.04) 40%, rgba(209, 166, 84, 0) 84%)',
+    drawerWallGradient:
+      'linear-gradient(180deg, rgba(223, 190, 126, 0) 0%, rgba(223, 190, 126, 0.06) 24%, rgba(223, 190, 126, 0.25) 62%, rgba(223, 190, 126, 0.56) 90%, rgba(251, 240, 211, 0.64) 100%)',
+    badgeBg: 'rgba(223, 190, 126, 0.13)',
     badgeText: '#F5DBA0',
-    badgeBorder: 'rgba(223, 190, 126, 0.38)',
-    rowBg: 'rgba(255, 248, 225, 0.055)',
-    rowBorder: 'rgba(223, 190, 126, 0.16)',
+    badgeBorder: 'rgba(223, 190, 126, 0.3)',
+    rowBg: 'rgba(255, 248, 225, 0.04)',
+    rowBorder: 'rgba(223, 190, 126, 0.12)',
     ctaBg: 'linear-gradient(135deg, #FBF0D3 0%, #E2C07A 52%, #C9973E 100%)',
     ctaText: '#1A1307',
     ctaShadow: '0 12px 28px -6px rgba(212, 168, 83, 0.42)',
@@ -269,16 +267,15 @@ const TIER_UPGRADE_THEME: Record<
     lineSecondary: '#58C4DA',
     curtainBg:
       'linear-gradient(90deg, rgba(215,248,255,0) 0%, rgba(105,214,238,0.48) 52%, rgba(255,255,255,0.95) 74%, rgba(215,248,255,0) 100%)',
-    drawerBg:
-      'linear-gradient(165deg, rgba(16, 37, 45, 0.96) 0%, rgba(9, 19, 24, 0.98) 100%)',
-    drawerBorder: 'rgba(165, 217, 230, 0.22)',
-    drawerShadow:
-      '0 28px 60px -14px rgba(0, 0, 0, 0.74), 0 8px 30px -8px rgba(67, 163, 184, 0.28)',
-    badgeBg: 'rgba(143, 214, 230, 0.14)',
+    drawerWash:
+      'linear-gradient(0deg, rgba(116, 218, 240, 0.12) 0%, rgba(67, 163, 184, 0.045) 40%, rgba(67, 163, 184, 0) 84%)',
+    drawerWallGradient:
+      'linear-gradient(180deg, rgba(143, 214, 230, 0) 0%, rgba(143, 214, 230, 0.06) 24%, rgba(143, 214, 230, 0.27) 62%, rgba(143, 214, 230, 0.58) 90%, rgba(224, 250, 255, 0.66) 100%)',
+    badgeBg: 'rgba(143, 214, 230, 0.13)',
     badgeText: '#B7EEFA',
-    badgeBorder: 'rgba(165, 217, 230, 0.38)',
-    rowBg: 'rgba(232, 250, 255, 0.055)',
-    rowBorder: 'rgba(165, 217, 230, 0.16)',
+    badgeBorder: 'rgba(165, 217, 230, 0.3)',
+    rowBg: 'rgba(232, 250, 255, 0.04)',
+    rowBorder: 'rgba(165, 217, 230, 0.12)',
     ctaBg: 'linear-gradient(135deg, #F4FDFF 0%, #9EE3F4 54%, #45B1C8 100%)',
     ctaText: '#081B22',
     ctaShadow: '0 12px 28px -6px rgba(67, 163, 184, 0.44)',
@@ -402,7 +399,7 @@ export function PrivilegeUpgradeCeremony({
         gsap.set(unitRef.current, { y: upDeltaY })
         if (cardWrapRef.current) gsap.set(cardWrapRef.current, { scale: 1 })
         if (curtainMaskRef.current) gsap.set(curtainMaskRef.current, { opacity: 1 })
-        if (featuresWrapRef.current) gsap.set(featuresWrapRef.current, { yPercent: 0 })
+        if (featuresWrapRef.current) gsap.set(featuresWrapRef.current, { y: 0, opacity: 1 })
       }
     }
 
@@ -471,6 +468,7 @@ export function PrivilegeUpgradeCeremony({
         curtainMaskRef.current.style.opacity = '1'
       }
       if (featuresWrapRef.current) {
+        featuresWrapRef.current.style.opacity = '1'
         featuresWrapRef.current.style.transform = 'translate3d(0, 0, 0)'
       }
       if (continueBtnWrapRef.current) {
@@ -541,7 +539,8 @@ export function PrivilegeUpgradeCeremony({
         gsap.set(curtainMaskRef.current, { opacity: 0 })
       }
       gsap.set(featuresWrapRef.current, {
-        yPercent: -102,
+        y: -28,
+        opacity: 0,
       })
       gsap.set(continueBtnWrapRef.current, { opacity: 0, y: 6, scale: 0.99 })
 
@@ -795,8 +794,9 @@ export function PrivilegeUpgradeCeremony({
       tl.to(
         featuresWrapRef.current,
         {
-          yPercent: 0,
-          duration: 0.94,
+          y: 0,
+          opacity: 1,
+          duration: 0.84,
           ease: 'power3.out',
         },
         3.7
@@ -863,8 +863,9 @@ export function PrivilegeUpgradeCeremony({
       .to(
         featuresWrapRef.current,
         {
-          yPercent: -102,
-          duration: 0.34,
+          y: -18,
+          opacity: 0,
+          duration: 0.28,
           ease: 'power2.inOut',
         },
         0
@@ -1132,38 +1133,34 @@ export function PrivilegeUpgradeCeremony({
             />
           </div>
 
-          {/* BEHIND-CARD SILK CURTAIN (tucked invisibly inside card corner arc, widening to full width cleanly below card) */}
+          {/* OPEN BLURRED-BACKDROP PRIVILEGES PANEL (separated cleanly below card, straight vertical fading walls + whisper-light bottom wash) */}
           <div
             ref={curtainMaskRef}
-            className="relative z-10 -mt-[22px] overflow-hidden rounded-b-[24px]"
-            style={{
-              clipPath:
-                'polygon(24px 0%, calc(100% - 24px) 0%, calc(100% - 7px) 18px, 100% 36px, 100% 100%, 0% 100%, 0% 36px, 7px 18px)',
-            }}
+            className="relative z-10 mt-3.5 overflow-hidden rounded-b-[24px]"
           >
             <div
               ref={featuresWrapRef}
               className={`relative rounded-b-[24px] overflow-y-auto ${
                 toDef.exclusiveNewBenefits.length > 4
-                  ? 'pt-9 px-3.5 pb-3.5'
-                  : 'pt-10 px-4 pb-4'
+                  ? 'pt-3.5 px-3.5 pb-3.5'
+                  : 'pt-4 px-4 pb-4'
               }`}
               style={{
-                backgroundImage: theme.drawerBg,
-                borderLeft: `1px solid ${theme.drawerBorder}`,
-                borderRight: `1px solid ${theme.drawerBorder}`,
-                borderBottom: `1px solid ${theme.drawerBorder}`,
-                boxShadow: theme.drawerShadow,
-                willChange: 'transform',
+                backgroundImage: theme.drawerWash,
+                willChange: 'transform, opacity',
               }}
             >
-              {/* Deep shadow cast by the card onto the silk curtain emerging straight from behind it */}
+              {/* Straight Vertical Side Walls & Bottom Rim (invisible near card, crisp down around Continuer) */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0 inset-x-0 h-14"
+                className="pointer-events-none absolute inset-0 rounded-b-[24px]"
                 style={{
-                  background:
-                    'linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.24) 55%, rgba(0, 0, 0, 0) 100%)',
+                  padding: '0 1px 1px 1px',
+                  background: theme.drawerWallGradient,
+                  WebkitMask:
+                    'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                  WebkitMaskComposite: 'xor',
+                  maskComposite: 'exclude',
                 }}
               />
 
