@@ -494,7 +494,7 @@ export function ClientCreateModal({
                   </div>
                   <div>
                     <label className="block text-[11.5px] font-semibold text-slate-600 mb-1">
-                      Points de départ{minPtsForLevel > 0 ? ` (min. ${minPtsForLevel})` : ''}
+                      Points de départ
                     </label>
                     <input
                       type="number"
