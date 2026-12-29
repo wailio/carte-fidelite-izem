@@ -24,6 +24,8 @@ export interface PrivilegeHeroCardSurfaceProps {
   ambientCardsOpacity?: number
   /** Optional footer headline fade/morph opacity */
   footerOpacity?: number
+  /** Optional target threshold when previewing an aspirational higher tier card */
+  previewTargetThreshold?: number
   /** Optional right-slot action (e.g. 'Carte 3D' button or close X button) */
   rightAction?: React.ReactNode
 }
@@ -42,17 +44,28 @@ export function PrivilegeHeroCardSurface({
   displayedPointsOverride,
   ambientCardsOpacity = 0.4,
   footerOpacity = 1,
+  previewTargetThreshold,
   rightAction,
 }: PrivilegeHeroCardSurfaceProps) {
   const def = PRIVILEGE_LEVELS[level]
   const nextDef = nextLevel ? PRIVILEGE_LEVELS[nextLevel] : null
   const shownPoints = displayedPointsOverride ?? pointsBalance
+  const isAspirationalPreview =
+    typeof previewTargetThreshold === 'number' && previewTargetThreshold > 0
+  const previewRemaining = isAspirationalPreview
+    ? Math.max(0, previewTargetThreshold - pointsBalance)
+    : 0
+  const previewRatio = isAspirationalPreview
+    ? Math.min(100, Math.round((pointsBalance / previewTargetThreshold) * 100))
+    : 0
   const barWidth =
     barWidthOverride !== undefined
       ? barWidthOverride
-      : nextDef
-        ? progressPercent
-        : 100
+      : isAspirationalPreview
+        ? previewRatio
+        : nextDef
+          ? progressPercent
+          : 100
 
   return (
     <>
@@ -120,7 +133,32 @@ export function PrivilegeHeroCardSurface({
         </div>
 
         <div className="flex-1 min-w-0">
-          {nextDef ? (
+          {isAspirationalPreview ? (
+            <>
+              <p className="text-[11.5px] font-medium text-white/90 truncate mb-2">
+                Objectif {def.upperName}
+              </p>
+              <div className="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${
+                    disableBarTransition ? '' : 'transition-[width] duration-700 ease-out'
+                  }`}
+                  style={{
+                    width: `${Math.max(0, Math.min(100, barWidth))}%`,
+                    transform:
+                      barScaleXOverride !== undefined
+                        ? `scaleX(${Math.max(0, Math.min(1, barScaleXOverride))})`
+                        : undefined,
+                    transformOrigin: 'left center',
+                    backgroundImage: def.colors.clientProgressBar,
+                  }}
+                />
+              </div>
+              <p className="text-[11px] font-medium text-white/65 mt-1.5 tnum">
+                {pointsBalance} / {previewTargetThreshold}
+              </p>
+            </>
+          ) : nextDef ? (
             <>
               <p className="text-[11.5px] font-medium text-white/90 truncate mb-2">
                 Progression vers {nextDef.upperName}
@@ -179,7 +217,22 @@ export function PrivilegeHeroCardSurface({
         className="relative z-10 text-[12px] font-medium text-white/85 leading-snug transition-opacity duration-300"
         style={{ opacity: footerOpacity }}
       >
-        {nextDef && pointsToNext > 0 ? (
+        {isAspirationalPreview ? (
+          previewRemaining > 0 ? (
+            <>
+              Encore{' '}
+              <strong
+                className="font-bold tnum"
+                style={{ color: def.colors.cardBackAccent }}
+              >
+                {previewRemaining}
+              </strong>{' '}
+              points pour débloquer {def.name}
+            </>
+          ) : (
+            <>Palier {def.name} atteint</>
+          )
+        ) : nextDef && pointsToNext > 0 ? (
           <>
             Plus que{' '}
             <strong
