@@ -18,6 +18,7 @@ import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import {
   PRIVILEGE_LEVEL_ORDER,
   PRIVILEGE_LEVELS,
+  PRIVILEGE_THRESHOLDS,
   PrivilegeLevel,
   thresholdLevelForPoints,
   PRIVILEGE_LEVEL_RANK,
@@ -118,11 +119,22 @@ export function ClientCreateModal({
   if (!isMounted) return null
 
   const numericPts = Math.trunc(Number(initialPoints) || 0)
+  const minPtsForLevel = PRIVILEGE_THRESHOLDS[level]
   const autoLevelByPts = thresholdLevelForPoints(numericPts)
   const effectiveLevel: PrivilegeLevel =
     PRIVILEGE_LEVEL_RANK[autoLevelByPts] > PRIVILEGE_LEVEL_RANK[level]
       ? autoLevelByPts
       : level
+
+  function handleSelectLevel(lvl: PrivilegeLevel) {
+    const prevThreshold = PRIVILEGE_THRESHOLDS[level]
+    const nextThreshold = PRIVILEGE_THRESHOLDS[lvl]
+    setLevel(lvl)
+    const cur = initialPoints.trim() === '' ? null : Math.trunc(Number(initialPoints) || 0)
+    if (cur === null || cur < nextThreshold || cur === prevThreshold) {
+      setInitialPoints(nextThreshold > 0 ? String(nextThreshold) : '')
+    }
+  }
 
   function resetForm() {
     setFirstName('')
@@ -155,6 +167,12 @@ export function ClientCreateModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
+    if (numericPts < minPtsForLevel) {
+      setError(
+        `Le minimum pour la carte ${PRIVILEGE_LEVELS[level].name} est de ${minPtsForLevel} points.`
+      )
+      return
+    }
     setSubmitting(true)
 
     try {
@@ -476,13 +494,22 @@ export function ClientCreateModal({
                   </div>
                   <div>
                     <label className="block text-[11.5px] font-semibold text-slate-600 mb-1">
-                      Points de départ
+                      Points de départ{minPtsForLevel > 0 ? ` (min. ${minPtsForLevel})` : ''}
                     </label>
                     <input
                       type="number"
+                      min={minPtsForLevel}
                       value={initialPoints}
                       onChange={(e) => setInitialPoints(e.target.value)}
-                      placeholder="Ex : 120"
+                      onBlur={() => {
+                        if (
+                          minPtsForLevel > 0 &&
+                          (initialPoints.trim() === '' || (Number(initialPoints) || 0) < minPtsForLevel)
+                        ) {
+                          setInitialPoints(String(minPtsForLevel))
+                        }
+                      }}
+                      placeholder={minPtsForLevel > 0 ? `Min. ${minPtsForLevel}` : 'Ex : 120'}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[13.5px] text-slate-900 focus:outline-none focus:border-slate-900 tnum"
                     />
                   </div>
@@ -500,7 +527,7 @@ export function ClientCreateModal({
                         <button
                           key={lvl}
                           type="button"
-                          onClick={() => setLevel(lvl)}
+                          onClick={() => handleSelectLevel(lvl)}
                           className="py-2.5 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-2"
                           style={{
                             background: selected ? '#0F172A' : '#FFFFFF',

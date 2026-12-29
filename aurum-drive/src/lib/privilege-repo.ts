@@ -1235,8 +1235,10 @@ export async function createPrivilegeClient(
     const passwordHash = await hashPrivilegePassword(input.password)
     const nowIso = new Date().toISOString()
 
-    // Ensure starting level also reflects starting points if points exceed chosen level threshold
-    const initialPts = Math.trunc(Number(input.initialPoints) || 0)
+    // Ensure starting points never fall below the chosen level's threshold,
+    // and starting level reflects points if they exceed the chosen threshold
+    const minPtsForChosen = PRIVILEGE_LEVELS[input.level].threshold
+    const initialPts = Math.max(minPtsForChosen, Math.trunc(Number(input.initialPoints) || 0))
     const earnedByPts = thresholdLevelForPoints(initialPts)
     const chosenRank = PRIVILEGE_LEVEL_RANK[input.level]
     const earnedRank = PRIVILEGE_LEVEL_RANK[earnedByPts]
