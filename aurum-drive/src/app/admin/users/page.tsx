@@ -3,6 +3,7 @@
 export const runtime = 'edge'
 
 import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Users2,
   Shield,
@@ -58,7 +59,6 @@ const STATUS_META = {
 
 const AVAILABLE_PERMISSIONS = [
   { key: 'dashboard',    label: 'Dashboard',      desc: 'Vue globale et métriques' },
-  { key: 'privilege',    label: 'Privilège',      desc: 'Clients fidèles, points et interface mobile' },
   { key: 'products',     label: 'Produits',       desc: 'Catalogue et stocks' },
   { key: 'orders',       label: 'Commandes',      desc: 'Messages et demandes clients' },
   { key: 'sales',        label: 'Ventes CRM',     desc: 'Funnel et leads commerciaux' },
@@ -764,33 +764,35 @@ export default function AdminUsersPage() {
       </div>
 
       {/* ── CREATE USER MODAL (Light SaaS Style) ── */}
-      {showCreateModal && (
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
-          onClick={() => !createLoading && setShowCreateModal(false)}
-        >
+      {showCreateModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-md rounded-2xl overflow-hidden relative bg-white border border-[#E5E7EB] shadow-2xl"
-            onClick={e => e.stopPropagation()}
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
+            onClick={() => !createLoading && setShowCreateModal(false)}
           >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E7EB]">
-              <div className="flex items-center gap-2.5">
-                <KeyRound className="w-5 h-5 text-[#0F172A]" />
-                <h3 className="text-base font-bold text-[#0F172A]">Nouvel utilisateur</h3>
+            <div
+              className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl overflow-hidden relative bg-white border border-[#E5E7EB] shadow-2xl"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E7EB] shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <KeyRound className="w-5 h-5 text-[#0F172A]" />
+                  <h3 className="text-base font-bold text-[#0F172A]">Nouvel utilisateur</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  disabled={createLoading}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                disabled={createLoading}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            {/* Modal Body */}
-            <form onSubmit={handleCreateUser} className="p-6 space-y-4">
+              {/* Modal Body */}
+              <form onSubmit={handleCreateUser} className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
               {createError && (
                 <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-xs font-medium">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -900,8 +902,9 @@ export default function AdminUsersPage() {
               </button>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   )
 }

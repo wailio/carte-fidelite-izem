@@ -6,11 +6,12 @@ import {
   createSessionToken,
   SESSION_COOKIE_NAME,
   findUser,
+  KNOWN_USERS,
 } from '@/lib/admin-auth'
+import { getSupabaseConfig } from '@/lib/supabase-config'
+import { readLocalAdminUsersData } from '@/lib/admin-users-local'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { isHttpsRequest } from '@/lib/privilege-auth'
-
-export const runtime = 'edge'
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,7 +36,19 @@ export async function POST(request: NextRequest) {
     }
 
     const cleanUser = username.toLowerCase().trim()
-    const user = await findUser(cleanUser)
+    const { url, key } = getSupabaseConfig()
+    let user = null
+    if (!url || !key) {
+      const localData = await readLocalAdminUsersData()
+      if (!localData.deletedBuiltins.includes(cleanUser)) {
+        user =
+          KNOWN_USERS[cleanUser] ||
+          localData.users.find((u) => u.username.toLowerCase().trim() === cleanUser) ||
+          null
+      }
+    } else {
+      user = await findUser(cleanUser)
+    }
 
     if (!user) {
       await delay(250)

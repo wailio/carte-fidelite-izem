@@ -3,15 +3,29 @@ import {
   requireAdminSession,
   loadUsersData,
   saveUsersData,
-  loadDynamicUsers,
-  saveDynamicUsers,
   sha256,
   AUTH_SALT,
   KNOWN_USERS,
   DynamicUserRecord,
+  AdminUsersStorageData,
 } from '@/lib/admin-auth'
+import { getSupabaseConfig } from '@/lib/supabase-config'
+import {
+  readLocalAdminUsersData,
+  writeLocalAdminUsersData,
+} from '@/lib/admin-users-local'
 
-export const runtime = 'edge'
+async function readUsersStore(): Promise<AdminUsersStorageData> {
+  const { url, key } = getSupabaseConfig()
+  if (!url || !key) return await readLocalAdminUsersData()
+  return await loadUsersData()
+}
+
+async function writeUsersStore(data: AdminUsersStorageData): Promise<boolean> {
+  const { url, key } = getSupabaseConfig()
+  if (!url || !key) return await writeLocalAdminUsersData(data)
+  return await saveUsersData(data)
+}
 
 const MAX_CUSTOM_USERS = 20
 
@@ -36,7 +50,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
     }
 
-    const { deletedBuiltins, users: dynamicUsers } = await loadUsersData()
+    const { deletedBuiltins, users: dynamicUsers } = await readUsersStore()
 
     // Map and sanitize (never return passwordHash)
     const sanitized = dynamicUsers.map((u) => ({
@@ -112,7 +126,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const currentUsers = await loadDynamicUsers()
+    const store = await readUsersStore()
+    const currentUsers = store.users
 
     // Enforce 20 custom users limit
     if (currentUsers.length >= MAX_CUSTOM_USERS) {
@@ -148,7 +163,7 @@ export async function POST(request: NextRequest) {
     }
 
     const updatedList = [newUser, ...currentUsers]
-    const saved = await saveDynamicUsers(updatedList)
+    const saved = await writeUsersStore({ ...store, users: updatedList })
 
     if (!saved) {
       return NextResponse.json(
@@ -198,12 +213,12 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Impossible de supprimer le compte développeur principal' }, { status: 403 })
     }
 
-    const { deletedBuiltins, users: currentUsers } = await loadUsersData()
+    const { deletedBuiltins, users: currentUsers } = await readUsersStore()
 
     if (cleanUsername === 'toweradmin') {
       if (!deletedBuiltins.includes('toweradmin')) {
         deletedBuiltins.push('toweradmin')
-        await saveUsersData({ deletedBuiltins, users: currentUsers })
+        await writeUsersStore({ deletedBuiltins, users: currentUsers })
       }
       return NextResponse.json({ success: true, message: 'Utilisateur Tower Admin supprimé avec succès' })
     }
@@ -214,7 +229,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Utilisateur introuvable' }, { status: 404 })
     }
 
-    const saved = await saveUsersData({ deletedBuiltins, users: filtered })
+    const saved = await writeUsersStore({ deletedBuiltins, users: filtered })
     if (!saved) {
       return NextResponse.json({ error: 'Erreur lors de la mise à jour Supabase' }, { status: 500 })
     }
@@ -241,7 +256,8 @@ export async function PATCH(request: NextRequest) {
     }
 
     const cleanUsername = String(username).toLowerCase().trim()
-    const currentUsers = await loadDynamicUsers()
+    const store = await readUsersStore()
+    const currentUsers = store.users
     const userIndex = currentUsers.findIndex((u) => u.username.toLowerCase() === cleanUsername)
 
     if (userIndex === -1 && cleanUsername !== 'toweradmin') {
@@ -255,7 +271,7 @@ export async function PATCH(request: NextRequest) {
       if (status && (status === 'active' || status === 'inactive' || status === 'suspended')) user.status = status
 
       currentUsers[userIndex] = user
-      await saveDynamicUsers(currentUsers)
+      await writeUsersStore({ ...store, users: currentUsers })
 
       return NextResponse.json({
         success: true,
