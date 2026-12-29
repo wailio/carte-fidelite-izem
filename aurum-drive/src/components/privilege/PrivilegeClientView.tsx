@@ -362,6 +362,7 @@ function IosSheetWrapper({
   title,
   contained = false,
   reducedMotion = false,
+  size = 'uniform',
   children,
 }: {
   open: boolean
@@ -369,6 +370,7 @@ function IosSheetWrapper({
   title: string
   contained?: boolean
   reducedMotion?: boolean
+  size?: 'uniform' | 'auto'
   children: React.ReactNode
 }) {
   const [mounted, setMounted] = useState(open)
@@ -763,7 +765,12 @@ function IosSheetWrapper({
         ref={sheetRef}
         className="w-full max-w-[430px] bg-white rounded-t-[28px] shadow-[0_-16px_48px_rgba(15,23,42,0.22)] border-t border-black/[0.06] overflow-hidden flex flex-col"
         style={{
-          height: contained ? '79%' : 'min(78dvh, 660px)',
+          height:
+            size === 'uniform'
+              ? contained
+                ? '79%'
+                : 'min(78dvh, 660px)'
+              : undefined,
           maxHeight: contained ? '86%' : '88dvh',
           transform: sheetTransform,
           transition: sheetTransition,
@@ -2459,6 +2466,7 @@ export function PrivilegeClientView({
         title="Votre avis compte"
         contained={isMockup}
         reducedMotion={reducedMotion}
+        size="auto"
       >
         {reviewStep === 'done' ? (
           <div className="text-center py-5 space-y-2.5">
