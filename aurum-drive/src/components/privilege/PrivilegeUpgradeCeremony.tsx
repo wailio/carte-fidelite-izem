@@ -355,7 +355,7 @@ export function PrivilegeUpgradeCeremony({
     const featureCount = toDef.exclusiveNewBenefits.length
     const isCompactDrawer = featureCount > 4
     const approxDrawerHeight = isCompactDrawer
-      ? 126 + featureCount * 42
+      ? 138 + featureCount * 42
       : 146 + featureCount * 54
     const targetDockTop =
       m.viewportHeight < 660
@@ -370,7 +370,7 @@ export function PrivilegeUpgradeCeremony({
     const upDeltaY = Math.min(-24, targetDockTop - m.top)
     const maxDrawerBodyH = Math.max(
       180,
-      m.viewportHeight - (targetDockTop + m.height - 6)
+      m.viewportHeight - (targetDockTop + m.height + 16)
     )
     if (featuresWrapRef.current) {
       featuresWrapRef.current.style.maxHeight = `${maxDrawerBodyH}px`
@@ -895,12 +895,12 @@ export function PrivilegeUpgradeCeremony({
           {/* Morphing Hero Status Card (stays z-30 above emerging drawer) */}
           <div
             ref={cardWrapRef}
-            className="relative z-30 rounded-[24px] overflow-hidden shadow-[0_32px_70px_-14px_rgba(0,0,0,0.72)] select-none"
+            className="relative z-30 grid rounded-[24px] overflow-hidden shadow-[0_32px_70px_-14px_rgba(0,0,0,0.72)] select-none"
           >
             {/* LAYER 1: Old Level Card (Silver or Gold — isolated z-0 stacking context) */}
             <div
               ref={oldLayerRef}
-              className="relative z-0 isolate rounded-[24px] overflow-hidden p-4"
+              className="col-start-1 row-start-1 h-full relative z-0 isolate rounded-[24px] overflow-hidden p-4"
               style={{
                 backgroundImage: fromDef.colors.clientFrameBg,
                 border: `1px solid ${fromDef.colors.clientFrameBorder}`,
@@ -922,7 +922,7 @@ export function PrivilegeUpgradeCeremony({
             {/* LAYER 2: New Level Card (Gold or Platinum — isolated z-10 above oldLayer, wiped Left → Right) */}
             <div
               ref={newLayerRef}
-              className="absolute inset-0 z-10 isolate rounded-[24px] overflow-hidden p-4"
+              className="col-start-1 row-start-1 h-full relative z-10 isolate rounded-[24px] overflow-hidden p-4"
               style={{
                 backgroundImage: toDef.colors.clientFrameBg,
                 border: `1px solid ${toDef.colors.clientFrameBorder}`,
@@ -1052,7 +1052,7 @@ export function PrivilegeUpgradeCeremony({
             ref={featuresWrapRef}
             className={`relative z-20 -mt-5 rounded-b-[26px] rounded-t-[14px] overflow-y-auto ${
               toDef.exclusiveNewBenefits.length > 4
-                ? 'pt-6 px-3.5 pb-3.5'
+                ? 'pt-8 px-3.5 pb-3.5'
                 : 'pt-8 px-4 pb-4'
             }`}
             style={{
