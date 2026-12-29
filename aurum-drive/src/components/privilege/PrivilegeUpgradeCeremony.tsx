@@ -288,6 +288,7 @@ export function PrivilegeUpgradeCeremony({
   const backdropRef = useRef<HTMLDivElement>(null)
   const unitRef = useRef<HTMLDivElement>(null)
   const cardWrapRef = useRef<HTMLDivElement>(null)
+  const oldLayerRef = useRef<HTMLDivElement>(null)
   const newLayerRef = useRef<HTMLDivElement>(null)
   const auraRef = useRef<HTMLDivElement>(null)
   const lionWrapRef = useRef<HTMLDivElement>(null)
@@ -351,23 +352,25 @@ export function PrivilegeUpgradeCeremony({
 
     const m = metrics
     const zoomScale = Math.min(1.045, Math.max(1.01, (m.viewportWidth - 16) / m.width))
-    // Estimate needed height below card for features list + Continue button
     const featureCount = toDef.exclusiveNewBenefits.length
-    const approxDrawerHeight = 148 + featureCount * 42
+    const isCompactDrawer = featureCount > 4
+    const approxDrawerHeight = isCompactDrawer
+      ? 126 + featureCount * 42
+      : 146 + featureCount * 54
     const targetDockTop =
-      m.viewportHeight < 680
-        ? 14
+      m.viewportHeight < 660
+        ? 12
         : Math.max(
-            20,
+            18,
             Math.min(
-              m.top - 48,
-              Math.round((m.viewportHeight - (m.height + approxDrawerHeight)) * 0.42)
+              m.top - 52,
+              Math.round((m.viewportHeight - (m.height + approxDrawerHeight)) * 0.32)
             )
           )
-    const upDeltaY = Math.min(-18, targetDockTop - m.top)
+    const upDeltaY = Math.min(-24, targetDockTop - m.top)
     const maxDrawerBodyH = Math.max(
-      170,
-      m.viewportHeight - (targetDockTop + m.height + 24)
+      180,
+      m.viewportHeight - (targetDockTop + m.height - 6)
     )
     if (featuresWrapRef.current) {
       featuresWrapRef.current.style.maxHeight = `${maxDrawerBodyH}px`
@@ -434,7 +437,8 @@ export function PrivilegeUpgradeCeremony({
       gsap.set(backdropRef.current, { opacity: 0 })
       gsap.set(unitRef.current, { x: 0, y: 0 })
       gsap.set(cardWrapRef.current, { scale: 1, transformOrigin: 'center center' })
-      gsap.set(newLayerRef.current, { clipPath: 'inset(0% 100% 0% 0%)' })
+      if (oldLayerRef.current) gsap.set(oldLayerRef.current, { opacity: 1 })
+      if (newLayerRef.current) newLayerRef.current.style.clipPath = 'inset(0% 100% 0% 0%)'
       gsap.set(auraRef.current, { opacity: 0, scale: 0.94 })
       gsap.set(lionWrapRef.current, {
         x: -Math.round(m.width * 0.44),
@@ -463,7 +467,7 @@ export function PrivilegeUpgradeCeremony({
       gsap.set(perkItems, { opacity: 0, y: 10 })
       gsap.set(continueBtnWrapRef.current, { opacity: 0, y: 12, scale: 0.97 })
 
-      const barProxy = { oldPct: oldBarPct, newScale: 0, footerAlpha: 0 }
+      const barProxy = { oldPct: oldBarPct, newScale: 0, footerAlpha: 0, wipeRight: 100 }
 
       const tl = gsap.timeline({
         defaults: { ease: 'power3.out' },
@@ -563,16 +567,29 @@ export function PrivilegeUpgradeCeremony({
           2.14
         )
 
-      // Actual Card Transformation Wipe (Left → Right reveals Gold or Platinum card with 0% reset bar)
+      // Actual Card Transformation Wipe (Left → Right reveals Gold or Platinum card via numeric proxy)
       tl.to(
-        newLayerRef.current,
+        barProxy,
         {
-          clipPath: 'inset(0% 0% 0% 0%)',
+          wipeRight: 0,
           duration: 1.62,
           ease: 'power1.inOut',
+          onUpdate: () => {
+            if (newLayerRef.current) {
+              newLayerRef.current.style.clipPath = `inset(0% ${barProxy.wipeRight.toFixed(2)}% 0% 0%)`
+            }
+          },
         },
         0.96
       )
+
+      if (oldLayerRef.current) {
+        tl.to(
+          oldLayerRef.current,
+          { opacity: 0, duration: 0.25, ease: 'power2.out' },
+          2.58
+        )
+      }
 
       // Kinetic Vector Streamlines tracing left-to-right across card body
       streamlines.forEach((p, idx) => {
@@ -880,9 +897,10 @@ export function PrivilegeUpgradeCeremony({
             ref={cardWrapRef}
             className="relative z-30 rounded-[24px] overflow-hidden shadow-[0_32px_70px_-14px_rgba(0,0,0,0.72)] select-none"
           >
-            {/* LAYER 1: Old Level Card (Silver or Gold) */}
+            {/* LAYER 1: Old Level Card (Silver or Gold — isolated z-0 stacking context) */}
             <div
-              className="relative rounded-[24px] overflow-hidden p-4"
+              ref={oldLayerRef}
+              className="relative z-0 isolate rounded-[24px] overflow-hidden p-4"
               style={{
                 backgroundImage: fromDef.colors.clientFrameBg,
                 border: `1px solid ${fromDef.colors.clientFrameBorder}`,
@@ -901,10 +919,10 @@ export function PrivilegeUpgradeCeremony({
               />
             </div>
 
-            {/* LAYER 2: New Level Card (Gold or Platinum — wiped Left → Right via clip-path) */}
+            {/* LAYER 2: New Level Card (Gold or Platinum — isolated z-10 above oldLayer, wiped Left → Right) */}
             <div
               ref={newLayerRef}
-              className="absolute inset-0 rounded-[24px] overflow-hidden p-4"
+              className="absolute inset-0 z-10 isolate rounded-[24px] overflow-hidden p-4"
               style={{
                 backgroundImage: toDef.colors.clientFrameBg,
                 border: `1px solid ${toDef.colors.clientFrameBorder}`,
@@ -1032,7 +1050,11 @@ export function PrivilegeUpgradeCeremony({
           {/* SLIDING NEW-LEVEL BENEFITS SHEET (slides cleanly OUT FROM UNDERNEATH the upward-moved card) */}
           <div
             ref={featuresWrapRef}
-            className="relative z-20 -mt-5 pt-8 px-4 pb-4 rounded-b-[26px] rounded-t-[14px] overflow-y-auto"
+            className={`relative z-20 -mt-5 rounded-b-[26px] rounded-t-[14px] overflow-y-auto ${
+              toDef.exclusiveNewBenefits.length > 4
+                ? 'pt-6 px-3.5 pb-3.5'
+                : 'pt-8 px-4 pb-4'
+            }`}
             style={{
               backgroundImage: theme.drawerBg,
               border: `1.5px solid ${theme.drawerBorder}`,
@@ -1042,7 +1064,11 @@ export function PrivilegeUpgradeCeremony({
             }}
           >
             {/* Header Label */}
-            <div className="flex items-center justify-between gap-2 mb-3">
+            <div
+              className={`flex items-center justify-between gap-2 ${
+                toDef.exclusiveNewBenefits.length > 4 ? 'mb-2' : 'mb-3'
+              }`}
+            >
               <div>
                 <span
                   className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase tracking-wider border"
@@ -1055,25 +1081,41 @@ export function PrivilegeUpgradeCeremony({
                   <Sparkles className="w-3 h-3" />
                   Statut {toDef.name} débloqué
                 </span>
-                <h2 className="text-[17px] font-extrabold text-white tracking-tight mt-2 leading-tight">
+                <h2
+                  className={`font-extrabold text-white tracking-tight leading-tight ${
+                    toDef.exclusiveNewBenefits.length > 4
+                      ? 'text-[15.5px] mt-1.5'
+                      : 'text-[17px] mt-2'
+                  }`}
+                >
                   Vos nouveaux privilèges {toDef.name}
                 </h2>
               </div>
             </div>
 
             {/* Exclusively New Features For This Level (Zero Old Tier Clutter) */}
-            <div className="space-y-2">
+            <div
+              className={
+                toDef.exclusiveNewBenefits.length > 4 ? 'space-y-1.5' : 'space-y-2'
+              }
+            >
               {toDef.exclusiveNewBenefits.map((item) => (
                 <div
                   key={item.id}
-                  className="priv-perk-row flex items-center gap-3 px-3 py-2.5 rounded-2xl"
+                  className={`priv-perk-row flex items-center rounded-2xl ${
+                    toDef.exclusiveNewBenefits.length > 4
+                      ? 'gap-2.5 px-2.5 py-2'
+                      : 'gap-3 px-3 py-2.5'
+                  }`}
                   style={{
                     backgroundColor: theme.rowBg,
                     border: `1px solid ${theme.rowBorder}`,
                   }}
                 >
                   <div
-                    className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                    className={`rounded-xl flex items-center justify-center shrink-0 ${
+                      toDef.exclusiveNewBenefits.length > 4 ? 'w-7 h-7' : 'w-8 h-8'
+                    }`}
                     style={{
                       backgroundColor: theme.badgeBg,
                       border: `1px solid ${theme.badgeBorder}`,
@@ -1084,7 +1126,13 @@ export function PrivilegeUpgradeCeremony({
                       color={toDef.colors.cardBackAccent}
                     />
                   </div>
-                  <span className="text-[13px] font-semibold text-white/95 leading-snug">
+                  <span
+                    className={`font-semibold text-white/95 leading-snug ${
+                      toDef.exclusiveNewBenefits.length > 4
+                        ? 'text-[12.5px]'
+                        : 'text-[13px]'
+                    }`}
+                  >
                     {item.label}
                   </span>
                 </div>
@@ -1094,19 +1142,24 @@ export function PrivilegeUpgradeCeremony({
             {ackError && (
               <p
                 role="alert"
-                className="mt-3 text-[12px] font-semibold text-red-300 text-center"
+                className="mt-2.5 text-[12px] font-semibold text-red-300 text-center"
               >
                 Connexion instable — appuyez à nouveau sur Continuer.
               </p>
             )}
 
             {/* Required Explicit Continue Button (cannot be skipped until clicked) */}
-            <div ref={continueBtnWrapRef} className="mt-4 pt-1">
+            <div
+              ref={continueBtnWrapRef}
+              className={
+                toDef.exclusiveNewBenefits.length > 4 ? 'mt-3 pt-0.5' : 'mt-4 pt-1'
+              }
+            >
               <button
                 type="button"
                 onClick={handleClickContinue}
                 disabled={!continueReady || savingAck}
-                className="w-full min-h-[48px] rounded-2xl font-extrabold text-[14px] inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.97] transition-transform duration-150 ease-out disabled:opacity-65"
+                className="w-full min-h-[46px] rounded-2xl font-extrabold text-[14px] inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.97] transition-transform duration-150 ease-out disabled:opacity-65"
                 style={{
                   backgroundImage: theme.ctaBg,
                   color: theme.ctaText,
