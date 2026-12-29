@@ -543,11 +543,7 @@ export function PrivilegeUpgradeCeremony({
       gsap.set(featuresWrapRef.current, {
         yPercent: -102,
       })
-      const perkItems = featuresWrapRef.current
-        ? Array.from(featuresWrapRef.current.querySelectorAll('.priv-perk-row'))
-        : []
-      gsap.set(perkItems, { opacity: 0, y: 10 })
-      gsap.set(continueBtnWrapRef.current, { opacity: 0, y: 10, scale: 0.98 })
+      gsap.set(continueBtnWrapRef.current, { opacity: 0, y: 6, scale: 0.99 })
 
       const barProxy = { oldPct: oldBarPct, newScale: 0, footerAlpha: 0, wipeRight: 100 }
 
@@ -789,10 +785,10 @@ export function PrivilegeUpgradeCeremony({
           curtainMaskRef.current,
           {
             opacity: 1,
-            duration: 0.16,
-            ease: 'power1.out',
+            duration: 0.24,
+            ease: 'power2.out',
           },
-          3.72
+          3.7
         )
       }
 
@@ -800,25 +796,11 @@ export function PrivilegeUpgradeCeremony({
         featuresWrapRef.current,
         {
           yPercent: 0,
-          duration: 0.92,
+          duration: 0.94,
           ease: 'power3.out',
         },
-        3.74
+        3.7
       )
-
-      if (perkItems.length > 0) {
-        tl.to(
-          perkItems,
-          {
-            opacity: 1,
-            y: 0,
-            stagger: 0.06,
-            duration: 0.4,
-            ease: 'power2.out',
-          },
-          4.08
-        )
-      }
 
       tl.to(
         continueBtnWrapRef.current,
@@ -826,11 +808,11 @@ export function PrivilegeUpgradeCeremony({
           opacity: 1,
           y: 0,
           scale: 1,
-          duration: 0.44,
+          duration: 0.38,
           ease: 'power3.out',
           onComplete: () => setContinueReady(true),
         },
-        4.34
+        4.22
       )
     }, overlayRef)
 
@@ -1157,7 +1139,6 @@ export function PrivilegeUpgradeCeremony({
             style={{
               clipPath:
                 'polygon(24px 0%, calc(100% - 24px) 0%, calc(100% - 7px) 18px, 100% 36px, 100% 100%, 0% 100%, 0% 36px, 7px 18px)',
-              boxShadow: theme.drawerShadow,
             }}
           >
             <div
@@ -1172,6 +1153,7 @@ export function PrivilegeUpgradeCeremony({
                 borderLeft: `1px solid ${theme.drawerBorder}`,
                 borderRight: `1px solid ${theme.drawerBorder}`,
                 borderBottom: `1px solid ${theme.drawerBorder}`,
+                boxShadow: theme.drawerShadow,
                 willChange: 'transform',
               }}
             >
