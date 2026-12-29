@@ -9,6 +9,7 @@ import {
   Calendar,
   Car,
   Check,
+  ChevronLeft,
   ChevronRight,
   Coffee,
   Copy,
@@ -1400,6 +1401,7 @@ export function PrivilegeClientView({
   const [sheetReview, setSheetReview] = useState(false)
   const [sheetAssistance, setSheetAssistance] = useState(false)
   const [sheetProfile, setSheetProfile] = useState(false)
+  const [profileSubView, setProfileSubView] = useState<'main' | 'username' | 'password'>('main')
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
   // Review flow state (compose empty -> 2s copy notice -> Google Maps -> confirm)
@@ -1530,6 +1532,7 @@ export function PrivilegeClientView({
     setShowPassFields(false)
     setPasswordMsg(null)
     setShowLogoutConfirm(false)
+    setProfileSubView('main')
     setSheetProfile(true)
   }
 
@@ -2544,186 +2547,272 @@ export function PrivilegeClientView({
         </div>
       </IosSheetWrapper>
 
-      {/* SHEET 5: Client Account / Profile Space (Info + Username + Password + Bottom Logout w/ iOS Confirmation) */}
+      {/* SHEET 5: Client Account / Profile Space (Info + 2-choice inline row + Sub-views + Bottom Logout) */}
       <IosSheetWrapper
         open={sheetProfile}
         onClose={() => {
           setShowLogoutConfirm(false)
           setSheetProfile(false)
+          setProfileSubView('main')
         }}
-        title="Mon compte Privilège"
+        title={
+          profileSubView === 'username'
+            ? "Modifier l'identifiant"
+            : profileSubView === 'password'
+              ? 'Mot de passe'
+              : 'Mon compte Privilège'
+        }
         contained={isMockup}
         reducedMotion={reducedMotion}
       >
-        <div className="space-y-4">
-          {/* Identity Summary Header (zero client number shown) */}
-          <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.06]">
-            <div
-              className="w-12 h-12 rounded-full flex items-center justify-center text-[15px] font-extrabold text-white shrink-0 shadow-xs"
-              style={{
-                background: 'linear-gradient(145deg, #0F172A 0%, #1E293B 100%)',
-                boxShadow: `0 0 0 2px ${def.colors.badgeBorder}`,
-              }}
-            >
-              {activeProfile.initials}
+        <style>{`@keyframes privSubViewIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }`}</style>
+        {profileSubView === 'main' && (
+          <div
+            className="space-y-4"
+            style={
+              reducedMotion
+                ? undefined
+                : { animation: 'privSubViewIn 220ms cubic-bezier(0.32, 0.72, 0, 1) both' }
+            }
+          >
+            {/* Identity Summary Header (zero client number shown) */}
+            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.06]">
+              <div
+                className="w-12 h-12 rounded-full flex items-center justify-center text-[15px] font-extrabold text-white shrink-0 shadow-xs"
+                style={{
+                  background: 'linear-gradient(145deg, #0F172A 0%, #1E293B 100%)',
+                  boxShadow: `0 0 0 2px ${def.colors.badgeBorder}`,
+                }}
+              >
+                {activeProfile.initials}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15.5px] font-bold text-[#111827] truncate">
+                  {activeProfile.fullName}
+                </p>
+                <div className="flex items-center gap-2 mt-1 flex-wrap">
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10.5px] font-bold border"
+                    style={{
+                      backgroundColor: def.colors.badgeBg,
+                      color: def.colors.badgeText,
+                      borderColor: def.colors.badgeBorder,
+                    }}
+                  >
+                    Niveau {def.name}
+                  </span>
+                  <span className="text-[11.5px] text-[#6B7280] font-medium tnum">
+                    {activeProfile.pointsBalance} pts · {activeProfile.rentalsCount} location(s)
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[15.5px] font-bold text-[#111827] truncate">
-                {activeProfile.fullName}
-              </p>
-              <div className="flex items-center gap-2 mt-1 flex-wrap">
-                <span
-                  className="px-2 py-0.5 rounded-full text-[10.5px] font-bold border"
-                  style={{
-                    backgroundColor: def.colors.badgeBg,
-                    color: def.colors.badgeText,
-                    borderColor: def.colors.badgeBorder,
-                  }}
-                >
-                  Niveau {def.name}
+
+            {/* Client Personal Information */}
+            <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] divide-y divide-black/[0.05]">
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <span className="text-[12px] text-[#6B7280] font-medium">Nom complet</span>
+                <span className="text-[13px] font-semibold text-[#111827]">
+                  {activeProfile.fullName}
                 </span>
-                <span className="text-[11.5px] text-[#6B7280] font-medium tnum">
-                  {activeProfile.pointsBalance} pts · {activeProfile.rentalsCount} location(s)
+              </div>
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <span className="text-[12px] text-[#6B7280] font-medium">Téléphone</span>
+                <span className="text-[13px] font-semibold text-[#111827] tnum">
+                  {activeProfile.phone || '—'}
+                </span>
+              </div>
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <span className="text-[12px] text-[#6B7280] font-medium">Identifiant actuel</span>
+                <span className="text-[12.5px] font-mono font-semibold text-[#0F172A]">
+                  @{activeProfile.username}
                 </span>
               </div>
             </div>
-          </div>
 
-          {/* Client Personal Information */}
-          <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] divide-y divide-black/[0.05]">
-            <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-              <span className="text-[12px] text-[#6B7280] font-medium">Nom complet</span>
-              <span className="text-[13px] font-semibold text-[#111827]">
-                {activeProfile.fullName}
-              </span>
-            </div>
-            <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-              <span className="text-[12px] text-[#6B7280] font-medium">Téléphone</span>
-              <span className="text-[13px] font-semibold text-[#111827] tnum">
-                {activeProfile.phone || '—'}
-              </span>
-            </div>
-            <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-              <span className="text-[12px] text-[#6B7280] font-medium">Identifiant actuel</span>
-              <span className="text-[12.5px] font-mono font-semibold text-[#0F172A]">
-                @{activeProfile.username}
-              </span>
-            </div>
-          </div>
-
-          {/* Change Username Form */}
-          <form
-            onSubmit={handleSaveUsername}
-            className="rounded-2xl bg-white border border-black/[0.07] p-3.5 space-y-2.5"
-          >
-            <div className="flex items-center gap-2">
-              <User className="w-4 h-4 text-[#0B7584]" />
-              <p className="text-[13px] font-bold text-[#111827]">
-                Modifier mon identifiant
-              </p>
-            </div>
-            <input
-              type="text"
-              autoCapitalize="none"
-              autoCorrect="off"
-              value={editUsername}
-              onChange={(e) => setEditUsername(e.target.value)}
-              placeholder="Nouvel identifiant"
-              className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[13.5px] text-[#111827] outline-none transition-colors"
-            />
-            {usernameMsg && (
-              <p
-                className={`text-[12px] font-medium ${
-                  usernameMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-600'
-                }`}
+            {/* Compact 50/50 Sub-choice Row (Username | Password) */}
+            <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] grid grid-cols-2 divide-x divide-black/[0.06] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditUsername(activeProfile.username)
+                  setUsernameMsg(null)
+                  setProfileSubView('username')
+                }}
+                className="flex items-center justify-between gap-1.5 px-3 py-2.5 text-left hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors cursor-pointer"
               >
-                {usernameMsg.text}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={usernameSaving}
-              className="w-full h-10 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[12.5px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
-            >
-              {usernameSaving ? 'Enregistrement…' : "Enregistrer l'identifiant"}
-            </button>
-          </form>
+                <span className="flex items-center gap-2 min-w-0">
+                  <User className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
+                  <span className="text-[12.5px] font-semibold text-[#111827] truncate">
+                    Identifiant
+                  </span>
+                </span>
+                <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+              </button>
 
-          {/* Change Password Form */}
-          <form
-            onSubmit={handleSavePassword}
-            className="rounded-2xl bg-white border border-black/[0.07] p-3.5 space-y-2.5"
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentPassword('')
+                  setNewPassword('')
+                  setConfirmPassword('')
+                  setShowPassFields(false)
+                  setPasswordMsg(null)
+                  setProfileSubView('password')
+                }}
+                className="flex items-center justify-between gap-1.5 px-3 py-2.5 text-left hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Lock className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
+                  <span className="text-[12.5px] font-semibold text-[#111827] truncate">
+                    Mot de passe
+                  </span>
+                </span>
+                <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+              </button>
+            </div>
+
+            {/* Bottom-most Sign-out Row (asks Apple/iOS confirmation) */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowLogoutConfirm(true)}
+                className="w-full h-11 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-red-200/80 text-[#DC2626] text-[13.5px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985] transition-transform"
+              >
+                <LogOut className="w-4 h-4" />
+                Se déconnecter
+              </button>
+            </div>
+          </div>
+        )}
+
+        {profileSubView === 'username' && (
+          <div
+            className="space-y-4"
+            style={
+              reducedMotion
+                ? undefined
+                : { animation: 'privSubViewIn 220ms cubic-bezier(0.32, 0.72, 0, 1) both' }
+            }
+          >
+            <button
+              type="button"
+              onClick={() => setProfileSubView('main')}
+              className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0B7584] hover:text-[#09626F] -ml-1 py-1 px-1 rounded-lg active:opacity-70 transition-opacity cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>Retour</span>
+            </button>
+
+            <form onSubmit={handleSaveUsername} className="space-y-3">
+              <div className="space-y-1">
+                <label className="block text-[12px] font-semibold text-[#6B7280]">
+                  Identifiant actuel : <span className="font-mono text-[#111827]">@{activeProfile.username}</span>
+                </label>
+                <input
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  autoFocus
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                  placeholder="Nouvel identifiant"
+                  className="w-full h-11 px-3.5 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] outline-none transition-colors"
+                />
+              </div>
+              {usernameMsg && (
+                <p
+                  className={`text-[12.5px] font-medium ${
+                    usernameMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-600'
+                  }`}
+                >
+                  {usernameMsg.text}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={usernameSaving}
+                className="w-full h-11 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[13px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
+              >
+                {usernameSaving ? 'Enregistrement…' : "Enregistrer l'identifiant"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {profileSubView === 'password' && (
+          <div
+            className="space-y-4"
+            style={
+              reducedMotion
+                ? undefined
+                : { animation: 'privSubViewIn 220ms cubic-bezier(0.32, 0.72, 0, 1) both' }
+            }
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#0B7584]" />
-                <p className="text-[13px] font-bold text-[#111827]">
-                  Changer mon mot de passe
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setProfileSubView('main')}
+                className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0B7584] hover:text-[#09626F] -ml-1 py-1 px-1 rounded-lg active:opacity-70 transition-opacity cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Retour</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setShowPassFields((v) => !v)}
-                className="text-[11.5px] font-semibold text-[#6B7280] hover:text-[#111827] flex items-center gap-1 cursor-pointer"
+                className="text-[12px] font-semibold text-[#6B7280] hover:text-[#111827] flex items-center gap-1 cursor-pointer"
               >
                 {showPassFields ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 {showPassFields ? 'Masquer' : 'Afficher'}
               </button>
             </div>
-            <input
-              type={showPassFields ? 'text' : 'password'}
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Mot de passe actuel"
-              className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[13.5px] text-[#111827] outline-none transition-colors"
-            />
-            <input
-              type={showPassFields ? 'text' : 'password'}
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Nouveau mot de passe (min. 6 caractères)"
-              className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[13.5px] text-[#111827] outline-none transition-colors"
-            />
-            <input
-              type={showPassFields ? 'text' : 'password'}
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirmer le nouveau mot de passe"
-              className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[13.5px] text-[#111827] outline-none transition-colors"
-            />
-            {passwordMsg && (
-              <p
-                className={`text-[12px] font-medium ${
-                  passwordMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-600'
-                }`}
-              >
-                {passwordMsg.text}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={passwordSaving}
-              className="w-full h-10 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[12.5px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
-            >
-              {passwordSaving ? 'Mise à jour…' : 'Mettre à jour le mot de passe'}
-            </button>
-          </form>
 
-          {/* Bottom-most Sign-out Row (asks Apple/iOS confirmation) */}
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => setShowLogoutConfirm(true)}
-              className="w-full h-11 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-red-200/80 text-[#DC2626] text-[13.5px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985] transition-transform"
-            >
-              <LogOut className="w-4 h-4" />
-              Se déconnecter
-            </button>
+            <form onSubmit={handleSavePassword} className="space-y-2.5">
+              <input
+                type={showPassFields ? 'text' : 'password'}
+                autoComplete="current-password"
+                autoFocus
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Mot de passe actuel"
+                className="w-full h-11 px-3.5 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] outline-none transition-colors"
+              />
+              <input
+                type={showPassFields ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Nouveau mot de passe (min. 6 caractères)"
+                className="w-full h-11 px-3.5 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] outline-none transition-colors"
+              />
+              <input
+                type={showPassFields ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirmer le nouveau mot de passe"
+                className="w-full h-11 px-3.5 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] outline-none transition-colors"
+              />
+              {passwordMsg && (
+                <p
+                  className={`text-[12.5px] font-medium ${
+                    passwordMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-600'
+                  }`}
+                >
+                  {passwordMsg.text}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={passwordSaving}
+                className="w-full h-11 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[13px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
+              >
+                {passwordSaving ? 'Mise à jour…' : 'Mettre à jour le mot de passe'}
+              </button>
+            </form>
           </div>
-        </div>
+        )}
       </IosSheetWrapper>
 
       {/* Apple / iOS Logout Confirmation Action Sheet */}
