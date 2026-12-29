@@ -112,3 +112,19 @@ export function isHttpsRequest(request: {
   if (request.url?.startsWith('https://')) return true
   return false
 }
+
+export function getPrivilegeCookieOptions(request: {
+  headers: { get: (name: string) => string | null }
+  nextUrl?: { protocol?: string }
+  url?: string
+}) {
+  const maxAge = 365 * 24 * 60 * 60
+  return {
+    httpOnly: true,
+    secure: isHttpsRequest(request),
+    sameSite: 'lax' as const,
+    maxAge,
+    expires: new Date(Date.now() + maxAge * 1000),
+    path: '/',
+  }
+}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import {
   PRIVILEGE_COOKIE_NAME,
   createPrivilegeSessionToken,
+  getPrivilegeCookieOptions,
   isHttpsRequest,
   requirePrivilegeSession,
 } from '@/lib/privilege-auth'
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
 
     const res = NextResponse.json(
       { authenticated: true, profile },
-      { headers: { 'Cache-Control': 'no-store' } }
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, private' } }
     )
 
     // Sliding refresh when token is older than 7 days so active clients stay logged in
@@ -41,13 +42,11 @@ export async function GET(request: NextRequest) {
         id: profile.id,
         username: session.u,
       })
-      res.cookies.set(PRIVILEGE_COOKIE_NAME, refreshed, {
-        httpOnly: true,
-        secure: secureCookie,
-        sameSite: 'lax',
-        maxAge: 365 * 24 * 60 * 60,
-        path: '/',
-      })
+      res.cookies.set(
+        PRIVILEGE_COOKIE_NAME,
+        refreshed,
+        getPrivilegeCookieOptions(request)
+      )
     }
 
     return res

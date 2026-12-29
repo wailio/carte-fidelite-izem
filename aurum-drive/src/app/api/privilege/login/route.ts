@@ -3,7 +3,7 @@ import { checkRateLimit } from '@/lib/rate-limit'
 import {
   PRIVILEGE_COOKIE_NAME,
   createPrivilegeSessionToken,
-  isHttpsRequest,
+  getPrivilegeCookieOptions,
   verifyPrivilegePassword,
 } from '@/lib/privilege-auth'
 import {
@@ -68,18 +68,19 @@ export async function POST(request: NextRequest) {
       username: record.username,
     })
 
-    const response = NextResponse.json({
-      success: true,
-      profile,
-    })
+    const response = NextResponse.json(
+      {
+        success: true,
+        profile,
+      },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, private' } }
+    )
 
-    response.cookies.set(PRIVILEGE_COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: isHttpsRequest(request),
-      sameSite: 'lax',
-      maxAge: 365 * 24 * 60 * 60,
-      path: '/',
-    })
+    response.cookies.set(
+      PRIVILEGE_COOKIE_NAME,
+      token,
+      getPrivilegeCookieOptions(request)
+    )
 
     return response
   } catch (err) {

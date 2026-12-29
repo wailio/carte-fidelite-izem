@@ -754,13 +754,16 @@ async function buildSeedDatabase(): Promise<PrivilegeDatabase> {
 
 async function readLocalDatabase(): Promise<PrivilegeDatabase> {
   if (hasVercelBlob()) {
+    let notFound = false
     try {
       const { get } = await import('@vercel/blob')
       const res = await get(PRIVILEGE_BLOB_PATH, {
         access: 'private',
         useCache: false,
       })
-      if (res && res.statusCode === 200 && res.stream) {
+      if (!res) {
+        notFound = true
+      } else if (res.statusCode === 200 && res.stream) {
         const raw = await new Response(res.stream).text()
         const parsed = JSON.parse(raw) as PrivilegeDatabase
         if (parsed && Array.isArray(parsed.clients)) {
@@ -769,9 +772,19 @@ async function readLocalDatabase(): Promise<PrivilegeDatabase> {
         }
       }
     } catch (err: any) {
-      if (err?.name !== 'BlobNotFoundError') {
+      if (err?.name === 'BlobNotFoundError') {
+        notFound = true
+      } else {
         console.error('Failed to read privilege DB from Vercel Blob:', err)
+        if (globalThis.__IZEM_PRIVILEGE_DB__) {
+          return globalThis.__IZEM_PRIVILEGE_DB__
+        }
+        throw err
       }
+    }
+
+    if (!notFound && globalThis.__IZEM_PRIVILEGE_DB__) {
+      return globalThis.__IZEM_PRIVILEGE_DB__
     }
 
     const seeded = await buildSeedDatabase()
@@ -2171,6 +2184,10 @@ export async function changeClientLevel(params: {
       .reduce((acc, e) => acc + e.delta, 0)
     const earned = thresholdLevelForPoints(balance)
     const manualLevel = PRIVILEGE_LEVEL_RANK[level] > PRIVILEGE_LEVEL_RANK[earned]
+    const nextLastSeenLevel =
+      PRIVILEGE_LEVEL_RANK[client.lastSeenLevel] > PRIVILEGE_LEVEL_RANK[level]
+        ? level
+        : client.lastSeenLevel
     const nowIso = new Date().toISOString()
 
     const activity: PrivilegeActivityRecord = {
@@ -2194,6 +2211,7 @@ export async function changeClientLevel(params: {
         method: 'PATCH',
         body: JSON.stringify({
           level,
+          last_seen_level: nextLastSeenLevel,
           manual_level: manualLevel,
           updated_at: nowIso,
         }),
@@ -2216,7 +2234,13 @@ export async function changeClientLevel(params: {
         }),
       })
     } else {
-      db.clients[idx] = { ...client, level, manualLevel, updatedAt: nowIso }
+      db.clients[idx] = {
+        ...client,
+        level,
+        lastSeenLevel: nextLastSeenLevel,
+        manualLevel,
+        updatedAt: nowIso,
+      }
       db.activityLog.unshift(activity)
       await writeLocalDatabase(db)
     }

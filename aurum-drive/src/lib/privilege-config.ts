@@ -6,6 +6,12 @@ export interface LevelHighlight {
   icon: 'coffee' | 'parking' | 'plane' | 'percent' | 'gauge' | 'sparkles' | 'fuel'
 }
 
+export interface ExclusiveNewBenefit {
+  id: string
+  label: string
+  icon: 'percent' | 'gauge' | 'sparkles' | 'award' | 'fuel' | 'mapPin' | 'calendar' | 'shield' | 'coffee' | 'parking' | 'plane'
+}
+
 export interface LevelDefinition {
   id: PrivilegeLevel
   name: string
@@ -15,6 +21,8 @@ export interface LevelDefinition {
   nextThreshold: number | null
   highlights: [LevelHighlight, LevelHighlight, LevelHighlight]
   benefits: string[]
+  /** Exclusively newly unlocked privileges when entering this level (excludes lower-tier basics) */
+  exclusiveNewBenefits: ExclusiveNewBenefit[]
   // Visual palette derived from reference mockups
   colors: {
     donutHex: string
@@ -88,6 +96,12 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       '250 km/jour',
       'Location minimum 3 jours',
     ],
+    exclusiveNewBenefits: [
+      { id: 's-mileage', label: '250 km/jour inclus', icon: 'gauge' },
+      { id: 's-drink', label: 'Boisson offerte à l’accueil', icon: 'coffee' },
+      { id: 's-parking', label: 'Parking aéroport offert', icon: 'parking' },
+      { id: 's-delivery', label: "Livraison gratuite à l'aéroport d'Alger", icon: 'plane' },
+    ],
     colors: {
       donutHex: '#8E98A6',
       badgeBg: '#F1F5F9',
@@ -131,6 +145,12 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       'Lavage offert au retour (partenaire)',
       'Accès privilégié quand possible',
       'Location minimum 3 jours',
+    ],
+    exclusiveNewBenefits: [
+      { id: 'g-discount', label: '−5 % sur toutes vos locations', icon: 'percent' },
+      { id: 'g-mileage', label: '275 km/jour inclus', icon: 'gauge' },
+      { id: 'g-wash', label: 'Lavage offert au retour', icon: 'sparkles' },
+      { id: 'g-access', label: 'Accès privilégié selon disponibilité', icon: 'award' },
     ],
     colors: {
       donutHex: '#D1A654',
@@ -178,6 +198,14 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       'Location de 1 ou 2 jours autorisée',
       'Aucune pénalité de retard',
       'Traitement prioritaire',
+    ],
+    exclusiveNewBenefits: [
+      { id: 'p-discount', label: '−7 % sur toutes vos locations', icon: 'percent' },
+      { id: 'p-mileage', label: '300 km/jour inclus', icon: 'gauge' },
+      { id: 'p-fuel', label: 'Plein et lavage offerts au retour', icon: 'fuel' },
+      { id: 'p-algiers', label: 'Livraison & reprise dans tout Alger', icon: 'mapPin' },
+      { id: 'p-short', label: 'Location courte 1 ou 2 jours autorisée', icon: 'calendar' },
+      { id: 'p-vip', label: 'Zéro pénalité de retard · Traitement prioritaire', icon: 'shield' },
     ],
     colors: {
       donutHex: '#43A3B8',

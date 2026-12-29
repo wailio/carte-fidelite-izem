@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
 import {
@@ -41,9 +41,23 @@ import {
 } from '@/lib/privilege-config'
 import type { ClientSafeProfile } from '@/lib/privilege-repo'
 import { MetallicLionEmblem, PrivilegeCard } from '@/components/privilege/PrivilegeCard'
+import { PrivilegeHeroCardSurface } from '@/components/privilege/PrivilegeHeroCardSurface'
+import {
+  AnchoredBoxMetrics,
+  computeAnchoredMetrics,
+} from '@/components/privilege/PrivilegeUpgradeCeremony'
+import { unlockPrivilegeAudio } from '@/lib/privilege-sound'
 
 const PrivilegeCardIntro = dynamic(
   () => import('@/components/privilege/PrivilegeCardIntro').then((m) => m.PrivilegeCardIntro),
+  { ssr: false }
+)
+
+const PrivilegeUpgradeCeremony = dynamic(
+  () =>
+    import('@/components/privilege/PrivilegeUpgradeCeremony').then(
+      (m) => m.PrivilegeUpgradeCeremony
+    ),
   { ssr: false }
 )
 
@@ -649,26 +663,35 @@ function ZoomedPrivilegeCardModal({
   open,
   onClose,
   profile,
+  anchorRef,
   contained = false,
   reducedMotion = false,
 }: {
   open: boolean
   onClose: () => void
   profile: ClientSafeProfile
+  anchorRef: React.RefObject<HTMLElement | null>
   contained?: boolean
   reducedMotion?: boolean
 }) {
   const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
+  const [metrics, setMetrics] = useState<AnchoredBoxMetrics | null>(null)
   const [animatedPoints, setAnimatedPoints] = useState(profile.pointsBalance)
   const [barWidthPct, setBarWidthPct] = useState(0)
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
   const [dragY, setDragY] = useState(0)
+  const overlayRef = useRef<HTMLDivElement>(null)
   const dragStartYRef = useRef<number | null>(null)
 
   const def = PRIVILEGE_LEVELS[profile.level]
   const nextDef = profile.nextLevel ? PRIVILEGE_LEVELS[profile.nextLevel] : null
   const targetPct = nextDef ? profile.progressPercent : 100
+
+  useLayoutEffect(() => {
+    if (!open || !mounted) return
+    setMetrics(computeAnchoredMetrics(anchorRef.current, overlayRef.current, contained))
+  }, [open, mounted, anchorRef, contained])
 
   useEffect(() => {
     if (open) {
@@ -686,6 +709,7 @@ function ZoomedPrivilegeCardModal({
 
       let raf2 = 0
       const raf1 = requestAnimationFrame(() => {
+        setMetrics(computeAnchoredMetrics(anchorRef.current, overlayRef.current, contained))
         raf2 = requestAnimationFrame(() => {
           setShown(true)
           setBarWidthPct(targetPct)
@@ -719,10 +743,10 @@ function ZoomedPrivilegeCardModal({
         setMounted(false)
         return
       }
-      const timer = setTimeout(() => setMounted(false), 230)
+      const timer = setTimeout(() => setMounted(false), 260)
       return () => clearTimeout(timer)
     }
-  }, [open, reducedMotion, profile.pointsBalance, targetPct])
+  }, [open, reducedMotion, profile.pointsBalance, targetPct, anchorRef, contained])
 
   useEffect(() => {
     if (!open || contained) return
@@ -774,12 +798,24 @@ function ZoomedPrivilegeCardModal({
     setTilt({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
   }
 
+  // Keep the card anchored right at its exact screen coordinates; only nudge gently if scrolled close to edges
+  const anchorLeft = metrics?.left ?? 16
+  const anchorTop = metrics?.top ?? 132
+  const anchorWidth = metrics?.width ?? 358
+  const anchorHeight = metrics?.height ?? 206
+  const vw = metrics?.viewportWidth ?? 390
+  const vh = metrics?.viewportHeight ?? 844
+
+  const clampedTop = Math.max(16, Math.min(vh - anchorHeight - 44, anchorTop))
+  const inPlaceZoomScale = Math.min(1.05, Math.max(1.015, (vw - 16) / anchorWidth))
+
   const modalNode = (
     <div
+      ref={overlayRef}
       className={
         contained
-          ? 'fixed top-[12px] bottom-[12px] left-[12px] right-[12px] rounded-[43px] overflow-hidden z-[60] flex items-center justify-center p-4'
-          : 'fixed inset-0 z-[9995] flex items-center justify-center p-4'
+          ? 'fixed top-[12px] bottom-[12px] left-[12px] right-[12px] rounded-[43px] overflow-hidden z-[60]'
+          : 'fixed inset-0 z-[9995] overflow-hidden'
       }
       style={{
         backgroundColor: shown ? 'rgba(8, 12, 20, 0.56)' : 'rgba(8, 12, 20, 0)',
@@ -795,8 +831,13 @@ function ZoomedPrivilegeCardModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[390px] space-y-3"
-        style={{ perspective: 1100 }}
+        style={{
+          position: 'absolute',
+          left: anchorLeft,
+          top: clampedTop,
+          width: anchorWidth,
+          perspective: 1100,
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -805,43 +846,30 @@ function ZoomedPrivilegeCardModal({
           onPointerUp={handleCardPointerEnd}
           onPointerCancel={handleCardPointerEnd}
           onPointerLeave={handleCardPointerEnd}
-          className="relative rounded-[28px] overflow-hidden p-5 sm:p-6 shadow-[0_32px_70px_-14px_rgba(0,0,0,0.65)] select-none"
+          className="relative rounded-[24px] overflow-hidden p-4 shadow-[0_32px_70px_-14px_rgba(0,0,0,0.68)] select-none"
           style={{
             backgroundImage: def.colors.clientFrameBg,
             border: `1.5px solid ${def.colors.clientFrameBorder}`,
             touchAction: 'none',
-            opacity: shown ? 1 : 0,
+            transformOrigin: 'center center',
+            opacity: shown ? 1 : 0.96,
             transform: shown
-              ? `translate3d(0, ${dragY}px, 0) scale(1.02) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`
-              : 'translate3d(0, 24px, 0) scale(0.84)',
+              ? `translate3d(0, ${dragY}px, 0) scale(${inPlaceZoomScale}) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`
+              : 'translate3d(0, 0, 0) scale(1)',
             transition: reducedMotion
               ? 'none'
               : tilt.active
-                ? 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out'
+                ? 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out'
                 : shown
-                  ? 'transform 420ms cubic-bezier(0.22, 1.16, 0.36, 1), opacity 240ms ease-out'
-                  : 'transform 200ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms ease-out',
+                  ? 'transform 380ms cubic-bezier(0.22, 1.12, 0.36, 1), opacity 200ms ease-out'
+                  : 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease-out',
             willChange: 'transform, opacity',
           }}
         >
-          {/* Ambient Blurred Metallic Cards Backdrop */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden opacity-45"
-            style={{ filter: 'blur(2.5px)' }}
-          >
-            <div className="absolute -left-6 -top-5 w-[152px] -rotate-12">
-              <PrivilegeCard level={profile.level} variant="medium" />
-            </div>
-            <div className="absolute -right-5 top-2 w-[164px] rotate-[16deg] opacity-80">
-              <PrivilegeCard level={profile.level} variant="medium" />
-            </div>
-          </div>
-
           {/* Interactive Specular Sheen Ribbon */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-x-1/4 inset-y-0"
+            className="pointer-events-none absolute -inset-x-1/4 inset-y-0 z-20"
             style={{
               background:
                 'linear-gradient(118deg, rgba(255,255,255,0) 36%, rgba(255,255,255,0.09) 48%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0.06) 54%, rgba(255,255,255,0) 64%)',
@@ -852,47 +880,18 @@ function ZoomedPrivilegeCardModal({
             }}
           />
 
-          {/* Top Crisp Specular Hairline */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-[8%] right-[8%] h-px"
-            style={{
-              background:
-                'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.55) 50%, transparent 100%)',
-            }}
-          />
-
-          <div className="relative z-10 space-y-4">
-            {/* Header row with staggered pickup entrance */}
-            <div
-              className="flex items-center justify-between gap-2"
-              style={{
-                opacity: shown ? 1 : 0,
-                transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 8px, 0)',
-                transition: reducedMotion
-                  ? 'none'
-                  : 'opacity 320ms ease-out 60ms, transform 380ms cubic-bezier(0.22, 1, 0.36, 1) 60ms',
-              }}
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <MetallicLionEmblem level={profile.level} width={54} height={36} />
-                <span aria-hidden="true" className="w-px h-9 bg-white/20 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-[18px] font-bold text-white leading-tight truncate">
-                    {profile.fullName}
-                  </p>
-                  <span
-                    className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[10.5px] font-extrabold tracking-wider mt-1"
-                    style={{
-                      backgroundImage: def.colors.metallicGradient,
-                      color: '#111827',
-                    }}
-                  >
-                    {def.upperName}
-                  </span>
-                </div>
-              </div>
-
+          <PrivilegeHeroCardSurface
+            level={profile.level}
+            fullName={profile.fullName}
+            pointsBalance={profile.pointsBalance}
+            nextLevel={profile.nextLevel}
+            nextThreshold={profile.nextThreshold}
+            progressPercent={profile.progressPercent}
+            pointsToNext={profile.pointsToNext}
+            displayedPointsOverride={animatedPoints}
+            barWidthOverride={barWidthPct}
+            ambientCardsOpacity={0.45}
+            rightAction={
               <button
                 type="button"
                 onClick={onClose}
@@ -901,111 +900,15 @@ function ZoomedPrivilegeCardModal({
               >
                 <X className="w-4 h-4" />
               </button>
-            </div>
-
-            {/* Animated Frosted Points + Filling Progress Panel */}
-            <div
-              className="rounded-[18px] px-4 py-3.5 bg-white/[0.1] border border-white/[0.14] backdrop-blur-md flex items-center gap-3.5"
-              style={{
-                opacity: shown ? 1 : 0,
-                transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
-                transition: reducedMotion
-                  ? 'none'
-                  : 'opacity 340ms ease-out 110ms, transform 400ms cubic-bezier(0.22, 1, 0.36, 1) 110ms',
-              }}
-            >
-              <div className="pr-3.5 border-r border-white/15 shrink-0">
-                <p
-                  className="text-[36px] font-extrabold leading-none tnum"
-                  style={{ color: def.colors.cardBackAccent }}
-                >
-                  {animatedPoints}
-                </p>
-                <p className="text-[11.5px] font-medium text-white/75 mt-1">points</p>
-              </div>
-
-              <div className="flex-1 min-w-0">
-                {nextDef ? (
-                  <>
-                    <p className="text-[12px] font-medium text-white/95 truncate mb-2">
-                      Progression vers {nextDef.upperName}
-                    </p>
-                    <div className="w-full h-3 rounded-full bg-white/15 overflow-hidden">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${barWidthPct}%`,
-                          backgroundImage: def.colors.clientProgressBar,
-                          transition: reducedMotion
-                            ? 'none'
-                            : 'width 760ms cubic-bezier(0.22, 1, 0.36, 1) 140ms',
-                        }}
-                      />
-                    </div>
-                    <p className="text-[11.5px] font-medium text-white/70 mt-1.5 tnum">
-                      {profile.pointsBalance} / {profile.nextThreshold}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-[12px] font-semibold text-white/95 mb-2">
-                      Niveau maximal · Cumul illimité
-                    </p>
-                    <div className="w-full h-3 rounded-full bg-white/15 overflow-hidden">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${barWidthPct}%`,
-                          backgroundImage: def.colors.clientProgressBar,
-                          transition: reducedMotion
-                            ? 'none'
-                            : 'width 760ms cubic-bezier(0.22, 1, 0.36, 1) 140ms',
-                        }}
-                      />
-                    </div>
-                    <p className="text-[11.5px] font-medium text-white/75 mt-1.5 tnum">
-                      {profile.pointsBalance} pts cumulés · Aucun plafond
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Staggered Footer Line */}
-            <div
-              className="flex items-center justify-between gap-2 text-[12.5px] font-medium text-white/85"
-              style={{
-                opacity: shown ? 1 : 0,
-                transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 8px, 0)',
-                transition: reducedMotion
-                  ? 'none'
-                  : 'opacity 360ms ease-out 170ms, transform 420ms cubic-bezier(0.22, 1, 0.36, 1) 170ms',
-              }}
-            >
-              <span>
-                {nextDef && profile.pointsToNext > 0 ? (
-                  <>
-                    Plus que{' '}
-                    <strong className="font-bold tnum" style={{ color: def.colors.cardBackAccent }}>
-                      {profile.pointsToNext}
-                    </strong>{' '}
-                    points avant {nextDef.name}
-                  </>
-                ) : nextDef ? (
-                  'Niveau supérieur débloqué'
-                ) : (
-                  'Privilèges Platinum actifs — cumul illimité'
-                )}
-              </span>
-            </div>
-          </div>
+            }
+          />
         </div>
 
         <p
-          className="text-center text-[11.5px] font-medium text-white/75 select-none"
+          className="text-center text-[11.5px] font-medium text-white/75 mt-3.5 select-none"
           style={{
             opacity: shown ? 1 : 0,
-            transition: reducedMotion ? 'none' : 'opacity 280ms ease-out 180ms',
+            transition: reducedMotion ? 'none' : 'opacity 280ms ease-out 140ms',
           }}
         >
           Touchez à l&apos;extérieur ou glissez pour refermer
@@ -1218,6 +1121,9 @@ function PrivilegeLoginScreen({
       return
     }
 
+    // Unlock Web Audio synchronously inside user click so upgrade sound plays automatically after login
+    void unlockPrivilegeAudio()
+
     setSubmitting(true)
     setErrorMsg('')
     try {
@@ -1394,8 +1300,10 @@ export function PrivilegeClientView({
     setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }, [])
 
-  // Bottom sheets & zoomed hero card state
+  // Bottom sheets, anchored hero card ref, & zoomed / upgrade overlay state
+  const heroCardRef = useRef<HTMLElement>(null)
   const [zoomedCardOpen, setZoomedCardOpen] = useState(false)
+  const [upgradeCeremonyOpen, setUpgradeCeremonyOpen] = useState(false)
   const [sheetBenefits, setSheetBenefits] = useState(false)
   const [sheetRentals, setSheetRentals] = useState(false)
   const [sheetReview, setSheetReview] = useState(false)
@@ -1453,6 +1361,39 @@ export function PrivilegeClientView({
     checkSession()
   }, [checkSession])
 
+  // Background freshness sync when tab regains focus or restores from bfcache:
+  // ensures returning clients stay auto-logged-in and detect newly unlocked upgrades immediately
+  useEffect(() => {
+    if (isMockup || externalProfile !== undefined || typeof window === 'undefined') return
+    const syncFreshProfile = async () => {
+      try {
+        const res = await fetch('/api/privilege/me', { cache: 'no-store' })
+        if (!res.ok) return
+        const data = await res.json().catch(() => ({}))
+        if (data?.profile) {
+          setLiveProfile(data.profile as ClientSafeProfile)
+        }
+      } catch {
+        // ignore transient network check
+      }
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncFreshProfile()
+      }
+    }
+    const onPageShow = () => {
+      void syncFreshProfile()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [isMockup, externalProfile])
+
   const activeProfile: ClientSafeProfile | null = isMockup
     ? mockupScreen === 'login'
       ? null
@@ -1461,46 +1402,50 @@ export function PrivilegeClientView({
       ? externalProfile
       : liveProfile
 
-  // Launch Level-Up sequence or Once-Per-Session 3D Card Intro automatically in live mode
+  // Launch Luxury Level-Up Ceremony automatically whenever unacknowledged promotion is pending.
+  // Never auto-dismissed or skipped; stays open until the user taps "Continuer".
   useEffect(() => {
     if (isMockup || !activeProfile || typeof window === 'undefined') return
 
-    const seenKey = `izem_priv_intro_seen_${activeProfile.id}_${activeProfile.level}`
     if (activeProfile.levelUpPending && activeProfile.levelUpFrom) {
-      sessionStorage.setItem(seenKey, '1')
-      setIntroMode('level-up')
-      return
+      setIntroMode(null)
+      setZoomedCardOpen(false)
+      const raf = requestAnimationFrame(() => {
+        setUpgradeCeremonyOpen(true)
+      })
+      return () => cancelAnimationFrame(raf)
     }
+  }, [isMockup, activeProfile?.id, activeProfile?.level, activeProfile?.levelUpPending, activeProfile?.levelUpFrom])
 
-    if (sessionStorage.getItem(seenKey) !== '1') {
-      sessionStorage.setItem(seenKey, '1')
-      setIntroMode('intro')
-    }
-  }, [isMockup, activeProfile?.id, activeProfile?.level, activeProfile?.levelUpPending])
-
-  const handleAcknowledgeLevel = useCallback(async () => {
+  const handleAcknowledgeLevel = useCallback(async (): Promise<boolean> => {
     try {
-      await fetch('/api/privilege/ack-level', { method: 'POST' })
+      const res = await fetch('/api/privilege/ack-level', {
+        method: 'POST',
+        cache: 'no-store',
+      })
+      return res.ok
     } catch {
-      // keep silent; retried on next reload if failed
+      return false
     }
   }, [])
 
+  const handleUpgradeCeremonyFinish = useCallback(() => {
+    setUpgradeCeremonyOpen(false)
+    setLiveProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            lastSeenLevel: prev.level,
+            levelUpPending: false,
+            levelUpFrom: null,
+          }
+        : prev
+    )
+  }, [])
+
   const handleIntroFinish = useCallback(() => {
-    if (introMode === 'level-up') {
-      setLiveProfile((prev) =>
-        prev
-          ? {
-              ...prev,
-              lastSeenLevel: prev.level,
-              levelUpPending: false,
-              levelUpFrom: null,
-            }
-          : prev
-      )
-    }
     setIntroMode(null)
-  }, [introMode])
+  }, [])
 
   const handleLogout = async () => {
     setShowLogoutConfirm(false)
@@ -1813,8 +1758,9 @@ export function PrivilegeClientView({
           </h1>
         </section>
 
-        {/* Blurred Metallic Card Backdrop Hero Container — Clickable for smooth game-pickup zoom inspect */}
+        {/* Blurred Metallic Card Backdrop Hero Container — Clickable for smooth in-place zoom inspect */}
         <section
+          ref={heroCardRef}
           aria-label="Ma carte Privilège"
           role="button"
           tabIndex={0}
@@ -1825,68 +1771,24 @@ export function PrivilegeClientView({
               setZoomedCardOpen(true)
             }
           }}
-          className="relative rounded-[24px] overflow-hidden p-4 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.38)] cursor-pointer active:scale-[0.985] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584]"
+          className={`relative rounded-[24px] overflow-hidden p-4 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.38)] cursor-pointer active:scale-[0.985] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] ${
+            zoomedCardOpen || upgradeCeremonyOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
           style={{
             backgroundImage: def.colors.clientFrameBg,
             border: `1px solid ${def.colors.clientFrameBorder}`,
           }}
         >
-          {/* Ambient Blurred Tilted Card Layer (static CSS blur, smooth & faithful to reference) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden opacity-40"
-            style={{ filter: 'blur(3px)' }}
-          >
-            <div className="absolute -left-5 -top-5 w-[132px] -rotate-12">
-              <PrivilegeCard level={activeProfile.level} variant="medium" />
-            </div>
-            <div className="absolute -right-4 top-2 w-[142px] rotate-[16deg] opacity-75">
-              <PrivilegeCard level={activeProfile.level} variant="medium" />
-            </div>
-          </div>
-
-          {/* Dark Ambient Veil for Crisp Foreground Contrast */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(circle at 22% 18%, rgba(255,255,255,0.06), rgba(10,12,16,0.58) 72%)',
-            }}
-          />
-
-          <div className="relative z-10 space-y-3.5">
-            {/* Emblem | Name + Tier Badge */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-3 min-w-0">
-                <MetallicLionEmblem
-                  level={activeProfile.level}
-                  width={48}
-                  height={32}
-                />
-                <span
-                  aria-hidden="true"
-                  className="w-px h-8 bg-white/20 shrink-0"
-                />
-                <div className="min-w-0">
-                  <p className="text-[16.5px] font-bold text-white leading-tight truncate">
-                    {activeProfile.fullName}
-                  </p>
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span
-                      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider"
-                      style={{
-                        backgroundImage: def.colors.metallicGradient,
-                        color: '#111827',
-                      }}
-                    >
-                      {def.upperName}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {!isMockup && (
+          <PrivilegeHeroCardSurface
+            level={activeProfile.level}
+            fullName={activeProfile.fullName}
+            pointsBalance={activeProfile.pointsBalance}
+            nextLevel={activeProfile.nextLevel}
+            nextThreshold={activeProfile.nextThreshold}
+            progressPercent={activeProfile.progressPercent}
+            pointsToNext={activeProfile.pointsToNext}
+            rightAction={
+              !isMockup ? (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1901,83 +1803,9 @@ export function PrivilegeClientView({
                 >
                   Carte 3D
                 </button>
-              )}
-            </div>
-
-            {/* Frosted Inner Points + Progression Panel */}
-            <div className="rounded-[16px] px-3.5 py-3 bg-white/[0.08] border border-white/[0.12] backdrop-blur-md flex items-center gap-3">
-              <div className="pr-3 border-r border-white/15 shrink-0">
-                <p
-                  className="text-[30px] font-extrabold leading-none tnum"
-                  style={{ color: def.colors.cardBackAccent }}
-                >
-                  {activeProfile.pointsBalance}
-                </p>
-                <p className="text-[11px] font-medium text-white/75 mt-1">
-                  points
-                </p>
-              </div>
-
-              <div className="flex-1 min-w-0">
-                {nextDef ? (
-                  <>
-                    <p className="text-[11.5px] font-medium text-white/90 truncate mb-2">
-                      Progression vers {nextDef.upperName}
-                    </p>
-                    <div className="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-[width] duration-700 ease-out"
-                        style={{
-                          width: `${activeProfile.progressPercent}%`,
-                          backgroundImage: def.colors.clientProgressBar,
-                        }}
-                      />
-                    </div>
-                    <p className="text-[11px] font-medium text-white/65 mt-1.5 tnum">
-                      {activeProfile.pointsBalance} / {activeProfile.nextThreshold}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-[11.5px] font-semibold text-white/95 mb-2">
-                      Niveau maximal · Cumul illimité
-                    </p>
-                    <div className="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
-                      <div
-                        className="h-full rounded-full w-full"
-                        style={{
-                          backgroundImage: def.colors.clientProgressBar,
-                        }}
-                      />
-                    </div>
-                    <p className="text-[11px] font-medium text-white/75 mt-1.5 tnum">
-                      {activeProfile.pointsBalance} pts cumulés · Aucun plafond
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Bottom Headline Line */}
-            <p className="text-[12px] font-medium text-white/85 leading-snug">
-              {nextDef && activeProfile.pointsToNext > 0 ? (
-                <>
-                  Plus que{' '}
-                  <strong
-                    className="font-bold tnum"
-                    style={{ color: def.colors.cardBackAccent }}
-                  >
-                    {activeProfile.pointsToNext}
-                  </strong>{' '}
-                  points avant {nextDef.name}
-                </>
-              ) : nextDef ? (
-                <>Niveau supérieur débloqué</>
-              ) : (
-                <>Privilèges Platinum actifs — vos points continuent de s&apos;accumuler</>
-              )}
-            </p>
-          </div>
+              ) : undefined
+            }
+          />
         </section>
 
         {/* Unified Tier & 3 Features Sculpted Metallic Container (Niveau [Level] above 3 nested sub-cards) */}
@@ -2872,22 +2700,35 @@ export function PrivilegeClientView({
           return confirmNode
         })()}
 
-      {/* Interactive Zoomed Hero Card Inspection Spotlight */}
+      {/* Interactive Anchored In-Place Zoomed Hero Card Inspection Spotlight */}
       <ZoomedPrivilegeCardModal
         open={zoomedCardOpen}
         onClose={() => setZoomedCardOpen(false)}
         profile={activeProfile}
+        anchorRef={heroCardRef}
         contained={isMockup}
         reducedMotion={reducedMotion}
       />
 
-      {/* 3D Card Intro & Automatic Level-Up Overlay */}
+      {/* Sovereign Automatic Level-Up Transformation Ceremony (unskippable until Continuer clicked) */}
+      {!isMockup && upgradeCeremonyOpen && activeProfile.levelUpPending && activeProfile.levelUpFrom && (
+        <PrivilegeUpgradeCeremony
+          profile={activeProfile}
+          anchorRef={heroCardRef}
+          contained={isMockup}
+          reducedMotion={reducedMotion}
+          onAcknowledgeLevel={handleAcknowledgeLevel}
+          onFinish={handleUpgradeCeremonyFinish}
+        />
+      )}
+
+      {/* 3D Card Replay Overlay ('Carte 3D' button) */}
       {!isMockup && introMode !== null && (
         <PrivilegeCardIntro
           profile={activeProfile}
           mode={introMode}
           reducedMotion={reducedMotion}
-          onAcknowledgeLevel={handleAcknowledgeLevel}
+          onAcknowledgeLevel={() => void handleAcknowledgeLevel()}
           onFinish={handleIntroFinish}
         />
       )}

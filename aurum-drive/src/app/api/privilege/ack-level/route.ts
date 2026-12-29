@@ -10,7 +10,10 @@ export async function POST(request: NextRequest) {
 
   try {
     await acknowledgeClientLevelSeen(session.cid)
-    return NextResponse.json({ success: true })
+    return NextResponse.json(
+      { success: true },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, private' } }
+    )
   } catch (err) {
     console.error('POST /api/privilege/ack-level error:', err)
     return NextResponse.json(

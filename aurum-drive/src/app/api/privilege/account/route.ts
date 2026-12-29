@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import {
   PRIVILEGE_COOKIE_NAME,
   createPrivilegeSessionToken,
-  isHttpsRequest,
+  getPrivilegeCookieOptions,
   requirePrivilegeSession,
 } from '@/lib/privilege-auth'
 import { updateClientSelfAccount } from '@/lib/privilege-repo'
@@ -32,14 +32,15 @@ export async function PATCH(request: NextRequest) {
       username: nextUsername,
     })
 
-    const res = NextResponse.json({ success: true, profile })
-    res.cookies.set(PRIVILEGE_COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: isHttpsRequest(request),
-      sameSite: 'lax',
-      maxAge: 365 * 24 * 60 * 60,
-      path: '/',
-    })
+    const res = NextResponse.json(
+      { success: true, profile },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, private' } }
+    )
+    res.cookies.set(
+      PRIVILEGE_COOKIE_NAME,
+      token,
+      getPrivilegeCookieOptions(request)
+    )
     return res
   } catch (err) {
     const message =
