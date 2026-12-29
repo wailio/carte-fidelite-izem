@@ -835,7 +835,6 @@ function IosSheetWrapper({
 function ZoomedPrivilegeCardModal({
   open,
   onClose,
-  onActiveChange,
   profile,
   anchorRef,
   contained = false,
@@ -843,7 +842,6 @@ function ZoomedPrivilegeCardModal({
 }: {
   open: boolean
   onClose: () => void
-  onActiveChange?: (active: boolean) => void
   profile: ClientSafeProfile
   anchorRef: React.RefObject<HTMLElement | null>
   contained?: boolean
@@ -851,7 +849,6 @@ function ZoomedPrivilegeCardModal({
 }) {
   const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
-  const [inspectedLevel, setInspectedLevel] = useState<PrivilegeLevel | null>(null)
   const [metrics, setMetrics] = useState<AnchoredBoxMetrics | null>(null)
   const [animatedPoints, setAnimatedPoints] = useState(profile.pointsBalance)
   const [barWidthPct, setBarWidthPct] = useState(0)
@@ -860,47 +857,25 @@ function ZoomedPrivilegeCardModal({
   const overlayRef = useRef<HTMLDivElement>(null)
   const dragStartYRef = useRef<number | null>(null)
 
-  // Synchronously mount on the very first render when `open` becomes true so there is zero 1-frame gap
-  if (open && !mounted) {
-    setMounted(true)
-  }
-
-  const upcomingLevels: PrivilegeLevel[] =
-    profile.level === 'silver'
-      ? ['gold', 'platinum']
-      : profile.level === 'gold'
-        ? ['platinum']
-        : []
-
-  const displayLevel: PrivilegeLevel = inspectedLevel ?? profile.level
-  const isInspectingNext = inspectedLevel !== null
-  const def = PRIVILEGE_LEVELS[displayLevel]
+  const def = PRIVILEGE_LEVELS[profile.level]
   const nextDef = profile.nextLevel ? PRIVILEGE_LEVELS[profile.nextLevel] : null
-  const targetPct = isInspectingNext
-    ? Math.min(100, Math.round((profile.pointsBalance / Math.max(1, def.threshold)) * 100))
-    : nextDef
-      ? profile.progressPercent
-      : 100
+  const targetPct = nextDef ? profile.progressPercent : 100
 
   useBodyScrollLock(mounted, contained)
 
   useLayoutEffect(() => {
-    if (!open) return
-    onActiveChange?.(true)
+    if (!open || !mounted) return
     setMetrics(computeAnchoredMetrics(anchorRef.current, overlayRef.current, contained))
-  }, [open, anchorRef, contained, onActiveChange])
+  }, [open, mounted, anchorRef, contained])
 
   useEffect(() => {
     if (open) {
       setDragY(0)
-      setTilt({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
-      setInspectedLevel(null)
       setMounted(true)
-      onActiveChange?.(true)
       if (reducedMotion) {
         setShown(true)
         setAnimatedPoints(profile.pointsBalance)
-        setBarWidthPct(nextDef ? profile.progressPercent : 100)
+        setBarWidthPct(targetPct)
         return
       }
       setBarWidthPct(0)
@@ -912,7 +887,7 @@ function ZoomedPrivilegeCardModal({
         setMetrics(computeAnchoredMetrics(anchorRef.current, overlayRef.current, contained))
         raf2 = requestAnimationFrame(() => {
           setShown(true)
-          setBarWidthPct(nextDef ? profile.progressPercent : 100)
+          setBarWidthPct(targetPct)
         })
       })
 
@@ -939,38 +914,23 @@ function ZoomedPrivilegeCardModal({
       }
     } else {
       setShown(false)
-      setDragY(0)
-      setTilt({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
       if (reducedMotion) {
         setMounted(false)
-        onActiveChange?.(false)
-        setInspectedLevel(null)
         return
       }
-      const timer = setTimeout(() => {
-        // Batch unmounting modal + revealing heroCardRef in the exact same commit (zero blink)
-        setMounted(false)
-        onActiveChange?.(false)
-        setInspectedLevel(null)
-      }, 470)
+      const timer = setTimeout(() => setMounted(false), 260)
       return () => clearTimeout(timer)
     }
-  }, [open, reducedMotion, profile.pointsBalance, profile.progressPercent, nextDef, anchorRef, contained, onActiveChange])
+  }, [open, reducedMotion, profile.pointsBalance, targetPct, anchorRef, contained])
 
   useEffect(() => {
     if (!open || contained) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (inspectedLevel) {
-          setInspectedLevel(null)
-        } else {
-          onClose()
-        }
-      }
+      if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, contained, onClose, inspectedLevel])
+  }, [open, contained, onClose])
 
   if (!mounted) return null
 
@@ -1005,11 +965,7 @@ function ZoomedPrivilegeCardModal({
     if (Math.abs(dragY) > 62) {
       dragStartYRef.current = null
       setDragY(0)
-      if (isInspectingNext) {
-        setInspectedLevel(null)
-      } else {
-        onClose()
-      }
+      onClose()
       return
     }
     dragStartYRef.current = null
@@ -1017,7 +973,7 @@ function ZoomedPrivilegeCardModal({
     setTilt({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
   }
 
-  // Keep the card anchored right at its exact screen coordinates; reserve clean room below for next cards
+  // Keep the card anchored right at its exact screen coordinates; only nudge gently if scrolled close to edges
   const anchorLeft = metrics?.left ?? 16
   const anchorTop = metrics?.top ?? 132
   const anchorWidth = metrics?.width ?? 358
@@ -1025,30 +981,8 @@ function ZoomedPrivilegeCardModal({
   const vw = metrics?.viewportWidth ?? 390
   const vh = metrics?.viewportHeight ?? 844
 
-  const bottomReserved = upcomingLevels.length > 0 ? 186 : 44
-  const ownCardTop = Math.max(16, Math.min(vh - anchorHeight - bottomReserved, anchorTop))
-  const inspectDockTop = vh < 660 ? 14 : 24
-  const currentY = !shown ? anchorTop : isInspectingNext ? inspectDockTop : ownCardTop
-  const inPlaceZoomScale = isInspectingNext
-    ? 1
-    : Math.min(1.045, Math.max(1.015, (vw - 16) / anchorWidth))
-  const inspectPanelMaxH = Math.max(220, vh - (inspectDockTop + anchorHeight + 14) - 18)
-
-  const selectInspectedLevel = (lvl: PrivilegeLevel | null) => {
-    dragStartYRef.current = null
-    setDragY(0)
-    setTilt({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
-    setInspectedLevel(lvl)
-  }
-
-  const inspectWallGradient =
-    displayLevel === 'platinum'
-      ? 'linear-gradient(180deg, rgba(143, 214, 230, 0) 0%, rgba(143, 214, 230, 0.06) 24%, rgba(143, 214, 230, 0.28) 64%, rgba(143, 214, 230, 0.6) 92%, rgba(224, 250, 255, 0.68) 100%)'
-      : 'linear-gradient(180deg, rgba(223, 190, 126, 0) 0%, rgba(223, 190, 126, 0.06) 24%, rgba(223, 190, 126, 0.26) 64%, rgba(223, 190, 126, 0.56) 92%, rgba(251, 240, 211, 0.64) 100%)'
-  const inspectWashGradient =
-    displayLevel === 'platinum'
-      ? 'linear-gradient(0deg, rgba(116, 218, 240, 0.12) 0%, rgba(67, 163, 184, 0.045) 40%, rgba(67, 163, 184, 0) 84%)'
-      : 'linear-gradient(0deg, rgba(223, 190, 126, 0.11) 0%, rgba(209, 166, 84, 0.04) 40%, rgba(209, 166, 84, 0) 84%)'
+  const clampedTop = Math.max(16, Math.min(vh - anchorHeight - 44, anchorTop))
+  const inPlaceZoomScale = Math.min(1.05, Math.max(1.015, (vw - 16) / anchorWidth))
 
   const modalNode = (
     <div
@@ -1059,68 +993,30 @@ function ZoomedPrivilegeCardModal({
           : 'fixed inset-0 z-[9995] overflow-hidden'
       }
       style={{
+        backgroundColor: shown ? 'rgba(8, 12, 20, 0.56)' : 'rgba(8, 12, 20, 0)',
+        backdropFilter: shown ? 'blur(18px)' : 'blur(0px)',
+        WebkitBackdropFilter: shown ? 'blur(18px)' : 'blur(0px)',
         touchAction: 'none',
         overscrollBehavior: 'none',
+        transition: reducedMotion
+          ? 'none'
+          : 'background-color 280ms cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 280ms cubic-bezier(0.22, 1, 0.36, 1)',
       }}
       role="dialog"
       aria-modal="true"
-      aria-label={
-        isInspectingNext
-          ? `Aperçu des privilèges ${def.name}`
-          : 'Inspection détaillée de votre carte Privilège'
-      }
+      aria-label="Inspection détaillée de votre carte Privilège"
       onClick={onClose}
     >
-      {/* Pre-blurred backdrop animated strictly by GPU opacity (zero backdrop-filter transition jank) */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundColor: 'rgba(8, 12, 20, 0.64)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          opacity: shown ? 1 : 0,
-          transition: reducedMotion
-            ? 'none'
-            : shown
-              ? 'opacity 320ms cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'opacity 400ms cubic-bezier(0.22, 1, 0.36, 1)',
-          willChange: 'opacity',
-        }}
-      />
-
-      <style>{`
-        @keyframes privZoomSubReveal {
-          from {
-            opacity: 0;
-            transform: translate3d(0, 12px, 0) scale(0.985);
-          }
-          to {
-            opacity: 1;
-            transform: translate3d(0, 0, 0) scale(1);
-          }
-        }
-      `}</style>
-
-      {/* Pure GPU translate3d positioning wrapper (zero layout 'top' animation) */}
       <div
         style={{
           position: 'absolute',
           left: anchorLeft,
-          top: 0,
+          top: clampedTop,
           width: anchorWidth,
           perspective: 1100,
-          transform: `translate3d(0, ${currentY}px, 0)`,
-          transition: reducedMotion
-            ? 'none'
-            : shown
-              ? 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1)',
-          willChange: 'transform',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Main Hero Card Slot (user's own card OR promoted preview card) */}
         <div
           onPointerDown={handleCardPointerDown}
           onPointerMove={handleCardPointerMove}
@@ -1133,7 +1029,7 @@ function ZoomedPrivilegeCardModal({
             border: `1.5px solid ${def.colors.clientFrameBorder}`,
             touchAction: 'none',
             transformOrigin: 'center center',
-            opacity: shown ? 1 : isInspectingNext ? 0 : 1,
+            opacity: shown ? 1 : 0.96,
             transform: shown
               ? `translate3d(0, ${dragY}px, 0) scale(${inPlaceZoomScale}) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`
               : 'translate3d(0, 0, 0) scale(1)',
@@ -1142,8 +1038,8 @@ function ZoomedPrivilegeCardModal({
               : tilt.active
                 ? 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out'
                 : shown
-                  ? 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out'
-                  : 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease-out',
+                  ? 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out'
+                  : 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease-out',
             willChange: 'transform, opacity',
           }}
         >
@@ -1162,16 +1058,15 @@ function ZoomedPrivilegeCardModal({
           />
 
           <PrivilegeHeroCardSurface
-            level={displayLevel}
+            level={profile.level}
             fullName={profile.fullName}
             pointsBalance={profile.pointsBalance}
-            nextLevel={isInspectingNext ? null : profile.nextLevel}
-            nextThreshold={isInspectingNext ? null : profile.nextThreshold}
-            progressPercent={isInspectingNext ? targetPct : profile.progressPercent}
+            nextLevel={profile.nextLevel}
+            nextThreshold={profile.nextThreshold}
+            progressPercent={profile.progressPercent}
             pointsToNext={profile.pointsToNext}
             displayedPointsOverride={animatedPoints}
-            barWidthOverride={isInspectingNext ? targetPct : barWidthPct}
-            previewTargetThreshold={isInspectingNext ? def.threshold : undefined}
+            barWidthOverride={barWidthPct}
             ambientCardsOpacity={0.45}
             rightAction={
               <button
@@ -1186,248 +1081,15 @@ function ZoomedPrivilegeCardModal({
           />
         </div>
 
-        {/* STATE A: Next Tier Cards Underneath User's Zoomed Card */}
-        {!isInspectingNext && upcomingLevels.length > 0 && (
-          <div
-            key="zoom-state-a"
-            className="mt-4 space-y-2.5"
-            style={{
-              opacity: shown ? 1 : 0,
-              transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
-              transition: reducedMotion
-                ? 'none'
-                : shown
-                  ? 'opacity 300ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, transform 340ms cubic-bezier(0.22, 1, 0.36, 1) 80ms'
-                  : 'opacity 180ms ease-out, transform 200ms ease-out',
-            }}
-          >
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/55 px-1">
-              {upcomingLevels.length > 1 ? 'Prochains niveaux' : 'Niveau supérieur'}
-            </p>
-
-            <div
-              className={
-                upcomingLevels.length > 1 ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-1'
-              }
-            >
-              {upcomingLevels.map((lvl) => {
-                const tDef = PRIVILEGE_LEVELS[lvl]
-                const remaining = Math.max(0, tDef.threshold - profile.pointsBalance)
-                const teaseText =
-                  lvl === 'gold'
-                    ? '−5 % · Lavage offert'
-                    : '−7 % · Plein offert'
-
-                return (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => selectInspectedLevel(lvl)}
-                    className={`group relative overflow-hidden rounded-[20px] text-left cursor-pointer active:scale-[0.97] transition-transform duration-150 ease-out ${
-                      upcomingLevels.length === 1
-                        ? 'p-3.5 flex items-center justify-between gap-3'
-                        : 'p-3 space-y-2'
-                    }`}
-                    style={{
-                      backgroundImage: tDef.colors.clientFrameBg,
-                      border: `1px solid ${tDef.colors.clientFrameBorder}`,
-                      boxShadow: '0 14px 32px -10px rgba(0, 0, 0, 0.5)',
-                    }}
-                  >
-                    <div
-                      className={
-                        upcomingLevels.length === 1
-                          ? 'flex items-center gap-3 min-w-0'
-                          : 'flex items-center justify-between gap-2'
-                      }
-                    >
-                      <MetallicLionEmblem
-                        level={lvl}
-                        width={upcomingLevels.length === 1 ? 42 : 34}
-                        height={upcomingLevels.length === 1 ? 28 : 22}
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span
-                            className="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-extrabold tracking-wider"
-                            style={{
-                              backgroundImage: tDef.colors.metallicGradient,
-                              color: '#111827',
-                            }}
-                          >
-                            {tDef.upperName}
-                          </span>
-                          <span className="text-[11px] font-semibold text-white/60 tnum">
-                            {tDef.threshold} pts
-                          </span>
-                        </div>
-                        {upcomingLevels.length === 1 && (
-                          <p className="text-[12px] font-medium text-white/80 mt-1 truncate">
-                            {teaseText}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {upcomingLevels.length > 1 ? (
-                      <div>
-                        <p className="text-[11px] font-medium text-white/75 leading-snug truncate">
-                          {teaseText}
-                        </p>
-                        <div className="mt-1.5 flex items-center justify-between gap-1">
-                          <span
-                            className="text-[11px] font-bold tnum"
-                            style={{ color: tDef.colors.cardBackAccent }}
-                          >
-                            Encore {remaining} pts
-                          </span>
-                          <ChevronRight className="w-3.5 h-3.5 text-white/55 group-hover:translate-x-0.5 transition-transform" />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className="text-[11.5px] font-bold tnum"
-                          style={{ color: tDef.colors.cardBackAccent }}
-                        >
-                          Encore {remaining} pts
-                        </span>
-                        <span className="w-7 h-7 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white/85">
-                          <ChevronRight className="w-4 h-4" />
-                        </span>
-                      </div>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* STATE B: Promoted Next Card Features + Leave / Return Button */}
-        {isInspectingNext && (
-          <div
-            key={`zoom-state-b-${displayLevel}`}
-            className="relative mt-3.5 rounded-b-[24px] overflow-hidden"
-            style={{
-              backgroundImage: inspectWashGradient,
-              opacity: shown ? 1 : 0,
-              transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
-              transition: reducedMotion
-                ? 'none'
-                : shown
-                  ? 'opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms cubic-bezier(0.22, 1, 0.36, 1)'
-                  : 'opacity 180ms ease-out, transform 200ms ease-out',
-            }}
-          >
-            {/* Straight fading vertical walls */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-b-[24px]"
-              style={{
-                padding: '0 1px 1px 1px',
-                background: inspectWallGradient,
-                WebkitMask:
-                  'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-                WebkitMaskComposite: 'xor',
-                maskComposite: 'exclude',
-              }}
-            />
-
-            <div
-              className="relative flex flex-col px-3.5 pt-3.5 pb-3.5"
-              style={{ maxHeight: `${inspectPanelMaxH}px` }}
-            >
-              <div className="mb-2.5 shrink-0">
-                <p
-                  className="text-[10.5px] font-semibold uppercase tracking-[0.14em] leading-none"
-                  style={{ color: def.colors.cardBackAccent }}
-                >
-                  Aperçu du rang · {def.threshold} pts
-                </p>
-                <h2 className="text-[16px] font-extrabold text-white tracking-tight leading-tight mt-1.5">
-                  Tous les privilèges {def.name}
-                </h2>
-              </div>
-
-              <div
-                className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5 pb-4"
-                style={{
-                  touchAction: 'pan-y',
-                  overscrollBehaviorY: 'contain',
-                  WebkitOverflowScrolling: 'touch',
-                  WebkitMaskImage:
-                    'linear-gradient(180deg, #000 0%, #000 86%, transparent 100%)',
-                  maskImage:
-                    'linear-gradient(180deg, #000 0%, #000 86%, transparent 100%)',
-                }}
-              >
-                {def.benefits.map((b) => (
-                  <div
-                    key={b}
-                    className="flex items-center gap-2.5 px-2.5 py-2 rounded-2xl"
-                    style={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.045)',
-                      border: `1px solid ${
-                        displayLevel === 'platinum'
-                          ? 'rgba(165, 217, 230, 0.12)'
-                          : 'rgba(223, 190, 126, 0.12)'
-                      }`,
-                    }}
-                  >
-                    <span
-                      className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
-                      style={{
-                        backgroundColor:
-                          displayLevel === 'platinum'
-                            ? 'rgba(143, 214, 230, 0.13)'
-                            : 'rgba(223, 190, 126, 0.13)',
-                        border: `1px solid ${
-                          displayLevel === 'platinum'
-                            ? 'rgba(165, 217, 230, 0.28)'
-                            : 'rgba(223, 190, 126, 0.28)'
-                        }`,
-                        color: def.colors.cardBackAccent,
-                      }}
-                    >
-                      <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
-                    </span>
-                    <span className="text-[12.5px] font-semibold text-white/95 leading-snug">
-                      {b}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-3 pt-0.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => selectInspectedLevel(null)}
-                  className="w-full min-h-[44px] rounded-2xl bg-white/12 hover:bg-white/18 border border-white/20 text-white font-bold text-[13.5px] inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[0.97] transition-transform duration-150 ease-out"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Retour à ma carte</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {!isInspectingNext && (
-          <p
-            className="text-center text-[11.5px] font-medium text-white/70 mt-3.5 select-none"
-            style={{
-              opacity: shown ? 1 : 0,
-              transition: reducedMotion
-                ? 'none'
-                : shown
-                  ? 'opacity 240ms ease-out 100ms'
-                  : 'opacity 120ms ease-out',
-            }}
-          >
-            Touchez à l&apos;extérieur ou glissez pour refermer
-          </p>
-        )}
+        <p
+          className="text-center text-[11.5px] font-medium text-white/75 mt-3.5 select-none"
+          style={{
+            opacity: shown ? 1 : 0,
+            transition: reducedMotion ? 'none' : 'opacity 280ms ease-out 140ms',
+          }}
+        >
+          Touchez à l&apos;extérieur ou glissez pour refermer
+        </p>
       </div>
     </div>
   )
@@ -1892,7 +1554,6 @@ export function PrivilegeClientView({
   // Bottom sheets, anchored hero card ref, & zoomed / upgrade overlay state
   const heroCardRef = useRef<HTMLElement>(null)
   const [zoomedCardOpen, setZoomedCardOpen] = useState(false)
-  const [zoomModalMounted, setZoomModalMounted] = useState(false)
   const [upgradeCeremonyOpen, setUpgradeCeremonyOpen] = useState(false)
   const [edgePulse, setEdgePulse] = useState<{ key: number; level: PrivilegeLevel } | null>(null)
   const [sheetBenefits, setSheetBenefits] = useState(false)
@@ -2412,10 +2073,8 @@ export function PrivilegeClientView({
               setZoomedCardOpen(true)
             }
           }}
-          className={`relative rounded-[24px] overflow-hidden p-4 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.38)] cursor-pointer active:scale-[0.985] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] ${
-            zoomedCardOpen || zoomModalMounted || upgradeCeremonyOpen
-              ? 'opacity-0 pointer-events-none'
-              : 'opacity-100'
+          className={`relative rounded-[24px] overflow-hidden p-4 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.38)] cursor-pointer active:scale-[0.985] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] ${
+            zoomedCardOpen || upgradeCeremonyOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
           style={{
             backgroundImage: def.colors.clientFrameBg,
@@ -3364,7 +3023,6 @@ export function PrivilegeClientView({
       <ZoomedPrivilegeCardModal
         open={zoomedCardOpen}
         onClose={() => setZoomedCardOpen(false)}
-        onActiveChange={setZoomModalMounted}
         profile={activeProfile}
         anchorRef={heroCardRef}
         contained={isMockup}
