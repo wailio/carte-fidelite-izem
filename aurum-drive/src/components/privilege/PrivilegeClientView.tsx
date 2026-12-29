@@ -835,7 +835,7 @@ function IosSheetWrapper({
 function ZoomedPrivilegeCardModal({
   open,
   onClose,
-  onMountedChange,
+  onActiveChange,
   profile,
   anchorRef,
   contained = false,
@@ -843,7 +843,7 @@ function ZoomedPrivilegeCardModal({
 }: {
   open: boolean
   onClose: () => void
-  onMountedChange?: (mounted: boolean) => void
+  onActiveChange?: (active: boolean) => void
   profile: ClientSafeProfile
   anchorRef: React.RefObject<HTMLElement | null>
   contained?: boolean
@@ -859,6 +859,11 @@ function ZoomedPrivilegeCardModal({
   const [dragY, setDragY] = useState(0)
   const overlayRef = useRef<HTMLDivElement>(null)
   const dragStartYRef = useRef<number | null>(null)
+
+  // Synchronously mount on the very first render when `open` becomes true so there is zero 1-frame gap
+  if (open && !mounted) {
+    setMounted(true)
+  }
 
   const upcomingLevels: PrivilegeLevel[] =
     profile.level === 'silver'
@@ -877,16 +882,13 @@ function ZoomedPrivilegeCardModal({
       ? profile.progressPercent
       : 100
 
-  useEffect(() => {
-    onMountedChange?.(mounted)
-  }, [mounted, onMountedChange])
-
   useBodyScrollLock(mounted, contained)
 
   useLayoutEffect(() => {
     if (!open) return
+    onActiveChange?.(true)
     setMetrics(computeAnchoredMetrics(anchorRef.current, overlayRef.current, contained))
-  }, [open, anchorRef, contained])
+  }, [open, anchorRef, contained, onActiveChange])
 
   useEffect(() => {
     if (open) {
@@ -894,6 +896,7 @@ function ZoomedPrivilegeCardModal({
       setTilt({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
       setInspectedLevel(null)
       setMounted(true)
+      onActiveChange?.(true)
       if (reducedMotion) {
         setShown(true)
         setAnimatedPoints(profile.pointsBalance)
@@ -940,16 +943,19 @@ function ZoomedPrivilegeCardModal({
       setTilt({ rx: 0, ry: 0, sx: 48, sy: 28, active: false })
       if (reducedMotion) {
         setMounted(false)
+        onActiveChange?.(false)
         setInspectedLevel(null)
         return
       }
       const timer = setTimeout(() => {
+        // Batch unmounting modal + revealing heroCardRef in the exact same commit (zero blink)
         setMounted(false)
+        onActiveChange?.(false)
         setInspectedLevel(null)
-      }, 280)
+      }, 470)
       return () => clearTimeout(timer)
     }
-  }, [open, reducedMotion, profile.pointsBalance, profile.progressPercent, nextDef, anchorRef, contained])
+  }, [open, reducedMotion, profile.pointsBalance, profile.progressPercent, nextDef, anchorRef, contained, onActiveChange])
 
   useEffect(() => {
     if (!open || contained) return
@@ -1077,8 +1083,8 @@ function ZoomedPrivilegeCardModal({
           transition: reducedMotion
             ? 'none'
             : shown
-              ? 'opacity 260ms cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'opacity 220ms ease-out',
+              ? 'opacity 320ms cubic-bezier(0.22, 1, 0.36, 1)'
+              : 'opacity 400ms cubic-bezier(0.22, 1, 0.36, 1)',
           willChange: 'opacity',
         }}
       />
@@ -1108,8 +1114,8 @@ function ZoomedPrivilegeCardModal({
           transition: reducedMotion
             ? 'none'
             : shown
-              ? 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'transform 250ms cubic-bezier(0.32, 0.72, 0, 1)',
+              ? 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)'
+              : 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1)',
           willChange: 'transform',
         }}
         onClick={(e) => e.stopPropagation()}
@@ -1136,8 +1142,8 @@ function ZoomedPrivilegeCardModal({
               : tilt.active
                 ? 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out'
                 : shown
-                  ? 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out'
-                  : 'transform 250ms cubic-bezier(0.32, 0.72, 0, 1), opacity 210ms ease-out',
+                  ? 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out'
+                  : 'transform 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease-out',
             willChange: 'transform, opacity',
           }}
         >
@@ -1187,16 +1193,12 @@ function ZoomedPrivilegeCardModal({
             className="mt-4 space-y-2.5"
             style={{
               opacity: shown ? 1 : 0,
-              transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 8px, 0)',
+              transform: shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, 10px, 0)',
               transition: reducedMotion
                 ? 'none'
                 : shown
-                  ? 'opacity 260ms cubic-bezier(0.22, 1, 0.36, 1) 70ms, transform 300ms cubic-bezier(0.22, 1, 0.36, 1) 70ms'
-                  : 'opacity 150ms ease-out, transform 170ms ease-out',
-              animation:
-                !reducedMotion && shown
-                  ? 'privZoomSubReveal 240ms cubic-bezier(0.22, 1, 0.36, 1) both'
-                  : undefined,
+                  ? 'opacity 300ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, transform 340ms cubic-bezier(0.22, 1, 0.36, 1) 80ms'
+                  : 'opacity 180ms ease-out, transform 200ms ease-out',
             }}
           >
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/55 px-1">
@@ -1314,12 +1316,8 @@ function ZoomedPrivilegeCardModal({
               transition: reducedMotion
                 ? 'none'
                 : shown
-                  ? 'opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1)'
-                  : 'opacity 150ms ease-out, transform 170ms ease-out',
-              animation:
-                !reducedMotion && shown
-                  ? 'privZoomSubReveal 260ms cubic-bezier(0.22, 1, 0.36, 1) both'
-                  : undefined,
+                  ? 'opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'opacity 180ms ease-out, transform 200ms ease-out',
             }}
           >
             {/* Straight fading vertical walls */}
@@ -3366,7 +3364,7 @@ export function PrivilegeClientView({
       <ZoomedPrivilegeCardModal
         open={zoomedCardOpen}
         onClose={() => setZoomedCardOpen(false)}
-        onMountedChange={setZoomModalMounted}
+        onActiveChange={setZoomModalMounted}
         profile={activeProfile}
         anchorRef={heroCardRef}
         contained={isMockup}
