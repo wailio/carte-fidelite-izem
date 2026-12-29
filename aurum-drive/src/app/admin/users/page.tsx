@@ -58,12 +58,9 @@ const STATUS_META = {
 }
 
 const AVAILABLE_PERMISSIONS = [
-  { key: 'dashboard',    label: 'Dashboard',      desc: 'Vue globale et métriques' },
-  { key: 'products',     label: 'Produits',       desc: 'Catalogue et stocks' },
-  { key: 'orders',       label: 'Commandes',      desc: 'Messages et demandes clients' },
-  { key: 'sales',        label: 'Ventes CRM',     desc: 'Funnel et leads commerciaux' },
-  { key: 'website-info', label: 'Infos site',     desc: 'Textes et horaires' },
-  { key: 'users',        label: 'Utilisateurs',   desc: 'Créer et gérer les comptes admin' },
+  { key: 'dashboard', label: 'Dashboard',    desc: 'Vue globale, métriques et clics Avis Google' },
+  { key: 'privilege', label: 'Privilège',    desc: 'Clients Fidèles, Journal & Points, Interface client' },
+  { key: 'users',     label: 'Utilisateurs', desc: 'Créer et gérer les comptes admin' },
 ]
 
 function timeAgo(iso?: string) {
@@ -103,7 +100,7 @@ export default function AdminUsersPage() {
     displayName: '',
     email: '',
     phone: '',
-    permissions: ['products', 'orders', 'sales', 'website-info'],
+    permissions: ['dashboard', 'privilege'],
   })
 
   // Load current user and users list
@@ -209,7 +206,7 @@ export default function AdminUsersPage() {
         displayName: '',
         email: '',
         phone: '',
-        permissions: ['products', 'orders', 'sales', 'website-info'],
+        permissions: ['dashboard', 'privilege'],
       })
       await loadUsers()
     } catch {

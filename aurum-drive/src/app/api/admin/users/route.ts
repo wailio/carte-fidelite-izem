@@ -39,7 +39,7 @@ const BUILTIN_ADMIN = {
   phone: '0561 71 91 00',
   createdAt: '2024-01-01T00:00:00Z',
   status: 'active' as const,
-  permissions: ['products', 'orders', 'sales', 'website-info'],
+  permissions: ['dashboard', 'privilege', 'users'],
   isBuiltIn: true,
 }
 
@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
       createdAt: u.createdAt || new Date().toISOString(),
       lastLogin: u.lastLogin || null,
       status: u.status || 'active',
-      permissions: u.permissions || ['products', 'orders', 'sales', 'website-info'],
+      permissions: u.permissions || ['dashboard', 'privilege'],
       isBuiltIn: false,
     }))
 
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
       status: 'active',
       permissions: Array.isArray(permissions) && permissions.length > 0
         ? permissions
-        : ['products', 'orders', 'sales', 'website-info'],
+        : ['dashboard', 'privilege'],
       passwordHash,
     }
 

@@ -37,36 +37,22 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               const perms: string[] = Array.isArray(user?.permissions) ? user.permissions : []
               const routePermMap: Record<string, string> = {
                 '/admin/dashboard': 'dashboard',
+                '/admin/avis-google': 'dashboard',
                 '/admin/clients-fideles': 'privilege',
                 '/admin/activite': 'privilege',
                 '/admin/interface-client': 'privilege',
-                '/admin/calendrier': 'sales',
-                '/admin/qr': 'sales',
-                '/admin/products': 'products',
-                '/admin/orders': 'orders',
-                '/admin/sales': 'sales',
-                '/admin/cold-leads': 'sales',
-                '/admin/website-info': 'website-info',
                 '/admin/users': 'users',
               }
 
               for (const [route, perm] of Object.entries(routePermMap)) {
                 if (pathname === route || pathname.startsWith(route + '/')) {
-                  const hasAccess =
-                    perm === 'privilege'
-                      ? perms.includes('privilege') || perms.includes('sales')
-                      : perms.includes(perm)
-                  if (!hasAccess) {
-                    const firstAllowed = perms.includes('orders')
-                      ? '/admin/orders'
-                      : perms.includes('sales')
-                      ? '/admin/sales'
-                      : perms.includes('products')
-                      ? '/admin/products'
-                      : perms.includes('website-info')
-                      ? '/admin/website-info'
-                      : perms.includes('dashboard')
+                  if (!perms.includes(perm)) {
+                    const firstAllowed = perms.includes('dashboard')
                       ? '/admin/dashboard'
+                      : perms.includes('privilege')
+                      ? '/admin/clients-fideles'
+                      : perms.includes('users')
+                      ? '/admin/users'
                       : '/admin/login'
 
                     if (pathname !== firstAllowed) {

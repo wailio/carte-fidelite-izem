@@ -7,12 +7,6 @@ import { IzemBrandLockup } from '@/components/common/IzemBrandLockup'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard,
-  Car,
-  Globe,
-  CalendarCheck,
-  Calendar,
-  Key,
-  QrCode,
   Settings,
   LogOut,
   ChevronRight,
@@ -28,7 +22,7 @@ interface NavItem {
   label: string
   href: string
   icon: any
-  permKey?: 'dashboard' | 'privilege' | 'products' | 'website-info' | 'orders' | 'sales' | 'users'
+  permKey?: 'dashboard' | 'privilege' | 'users'
   adminOnly?: boolean
 }
 
@@ -48,19 +42,8 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
     ],
   },
   {
-    group: 'Gestion Parc',
-    items: [
-      { label: 'Locations en cours', href: '/admin/sales', icon: Key, permKey: 'sales' },
-      { label: 'Calendrier', href: '/admin/calendrier', icon: Calendar, permKey: 'sales' },
-      { label: 'QR Codes Flotte', href: '/admin/qr/1', icon: QrCode, permKey: 'sales' },
-      { label: 'Véhicules & Flotte', href: '/admin/products', icon: Car, permKey: 'products' },
-      { label: 'Réservations & Attente', href: '/admin/orders', icon: CalendarCheck, permKey: 'orders' },
-    ],
-  },
-  {
     group: 'Configuration',
     items: [
-      { label: 'Infos agence & site', href: '/admin/website-info', icon: Globe, permKey: 'website-info' },
       { label: 'Utilisateurs', href: '/admin/users', icon: Users2, permKey: 'users', adminOnly: true },
     ],
   },
@@ -97,7 +80,7 @@ export default function AdminSidebar() {
     username: 'admin',
     role: 'admin',
     displayName: 'Admin',
-    permissions: ['dashboard', 'privilege', 'products', 'orders', 'sales', 'website-info', 'users'],
+    permissions: ['dashboard', 'privilege', 'users'],
   })
 
   // Close mobile drawer whenever route changes
@@ -159,9 +142,7 @@ export default function AdminSidebar() {
   }
 
   const isActive = (href: string) =>
-    pathname === href ||
-    pathname.startsWith(href + '/') ||
-    (href.startsWith('/admin/qr') && pathname.startsWith('/admin/qr'))
+    pathname === href || pathname.startsWith(href + '/')
   const isSettingsActive = pathname === '/admin/settings' || pathname.startsWith('/admin/settings/')
 
   function applyHover(el: HTMLElement) {
@@ -187,7 +168,7 @@ export default function AdminSidebar() {
       return perms.includes('users')
     }
     if (item.permKey === 'privilege') {
-      return perms.includes('privilege') || perms.includes('sales')
+      return perms.includes('privilege')
     }
     if (item.permKey) {
       return perms.includes(item.permKey)
