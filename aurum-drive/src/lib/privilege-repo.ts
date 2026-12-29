@@ -196,6 +196,12 @@ function hasLiveSupabase(): boolean {
   return Boolean(url && key)
 }
 
+const PRIVILEGE_BLOB_PATH = 'privilege/privilege-db.json'
+
+function hasVercelBlob(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN)
+}
+
 function generateId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}-${crypto.randomUUID()}`
@@ -747,6 +753,33 @@ async function buildSeedDatabase(): Promise<PrivilegeDatabase> {
 }
 
 async function readLocalDatabase(): Promise<PrivilegeDatabase> {
+  if (hasVercelBlob()) {
+    try {
+      const { get } = await import('@vercel/blob')
+      const res = await get(PRIVILEGE_BLOB_PATH, {
+        access: 'private',
+        useCache: false,
+      })
+      if (res && res.statusCode === 200 && res.stream) {
+        const raw = await new Response(res.stream).text()
+        const parsed = JSON.parse(raw) as PrivilegeDatabase
+        if (parsed && Array.isArray(parsed.clients)) {
+          globalThis.__IZEM_PRIVILEGE_DB__ = parsed
+          return parsed
+        }
+      }
+    } catch (err: any) {
+      if (err?.name !== 'BlobNotFoundError') {
+        console.error('Failed to read privilege DB from Vercel Blob:', err)
+      }
+    }
+
+    const seeded = await buildSeedDatabase()
+    globalThis.__IZEM_PRIVILEGE_DB__ = seeded
+    await writeLocalDatabase(seeded)
+    return seeded
+  }
+
   if (globalThis.__IZEM_PRIVILEGE_DB__) {
     return globalThis.__IZEM_PRIVILEGE_DB__
   }
@@ -775,6 +808,22 @@ async function readLocalDatabase(): Promise<PrivilegeDatabase> {
 
 async function writeLocalDatabase(db: PrivilegeDatabase): Promise<void> {
   globalThis.__IZEM_PRIVILEGE_DB__ = db
+
+  if (hasVercelBlob()) {
+    try {
+      const { put } = await import('@vercel/blob')
+      await put(PRIVILEGE_BLOB_PATH, JSON.stringify(db), {
+        access: 'private',
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: 'application/json',
+      })
+    } catch (err) {
+      console.error('Failed to persist privilege DB to Vercel Blob:', err)
+    }
+    return
+  }
+
   const fs = await getFsModule()
   const dbPath = await getLocalDbPath()
   if (fs && dbPath) {
