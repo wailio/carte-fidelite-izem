@@ -192,7 +192,11 @@ export function ClientCreateModal({
 
   function handleCopyCredentials() {
     if (!createdInfo) return
-    const text = `Nom d'utilisateur: ${createdInfo.client.username}\n\nMot de passe: ${createdInfo.plainPassword}`
+    const origin =
+      typeof window !== 'undefined'
+        ? window.location.origin
+        : 'https://izem-carte-fidelite.vercel.app'
+    const text = `Nom d'utilisateur: ${createdInfo.client.username}\n\nMot de passe: ${createdInfo.plainPassword}\n\nLien: ${origin}/carte-fid`
 
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(text).catch(() => {})

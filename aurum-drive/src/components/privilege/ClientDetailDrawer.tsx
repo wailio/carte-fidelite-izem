@@ -1027,8 +1027,10 @@ export function ClientDetailDrawer({
                           type="button"
                           onClick={() => {
                             const origin =
-                              typeof window !== 'undefined' ? window.location.origin : ''
-                            const txt = `Nom d'utilisateur: ${detail.username}\n\nMot de passe: ${savedPwPreview}`
+                              typeof window !== 'undefined'
+                                ? window.location.origin
+                                : 'https://izem-carte-fidelite.vercel.app'
+                            const txt = `Nom d'utilisateur: ${detail.username}\n\nMot de passe: ${savedPwPreview}\n\nLien: ${origin}/carte-fid`
                             navigator.clipboard?.writeText(txt).catch(() => {})
                             setCopiedPw(true)
                             setTimeout(() => setCopiedPw(false), 2000)
