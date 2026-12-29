@@ -567,7 +567,7 @@ function IosSheetWrapper({
     reducedMotion || isDragging
       ? 'none'
       : shown
-        ? 'transform 360ms cubic-bezier(0.22, 1.15, 0.36, 1)'
+        ? 'transform 360ms cubic-bezier(0.22, 1, 0.36, 1)'
         : 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1)'
 
   const sheetNode = (
@@ -861,7 +861,7 @@ function ZoomedPrivilegeCardModal({
               : tilt.active
                 ? 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out'
                 : shown
-                  ? 'transform 380ms cubic-bezier(0.22, 1.12, 0.36, 1), opacity 200ms ease-out'
+                  ? 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out'
                   : 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease-out',
             willChange: 'transform, opacity',
           }}
@@ -1258,6 +1258,80 @@ function PrivilegeLoginScreen({
   )
 }
 
+const EDGE_PULSE_STYLES: Record<
+  PrivilegeLevel,
+  { rim: string; glow: string; wash: string }
+> = {
+  silver: {
+    rim: 'rgba(226, 232, 240, 0.58)',
+    glow: 'rgba(203, 213, 225, 0.36)',
+    wash: 'rgba(148, 163, 184, 0.14)',
+  },
+  gold: {
+    rim: 'rgba(255, 241, 198, 0.68)',
+    glow: 'rgba(226, 192, 122, 0.44)',
+    wash: 'rgba(212, 168, 83, 0.18)',
+  },
+  platinum: {
+    rim: 'rgba(224, 250, 255, 0.72)',
+    glow: 'rgba(116, 220, 240, 0.46)',
+    wash: 'rgba(67, 163, 184, 0.19)',
+  },
+}
+
+function buildProfileSignature(p: ClientSafeProfile): string {
+  return `${p.id}|${p.level}|${p.lastSeenLevel}|${p.levelUpPending}|${p.levelUpFrom}|${p.pointsBalance}|${p.rentalsCount}|${p.username}|${p.fullName}|${p.googleReviewStatus}`
+}
+
+function PrivilegeEdgeLightPulse({
+  pulse,
+  contained,
+  reducedMotion,
+  onDone,
+}: {
+  pulse: { key: number; level: PrivilegeLevel } | null
+  contained: boolean
+  reducedMotion: boolean
+  onDone: () => void
+}) {
+  useEffect(() => {
+    if (!pulse) return
+    const timer = setTimeout(onDone, reducedMotion ? 420 : 1280)
+    return () => clearTimeout(timer)
+  }, [pulse, reducedMotion, onDone])
+
+  if (!pulse) return null
+  const palette = EDGE_PULSE_STYLES[pulse.level]
+
+  const node = (
+    <div
+      key={pulse.key}
+      aria-hidden="true"
+      className={
+        contained
+          ? 'pointer-events-none fixed top-[12px] bottom-[12px] left-[12px] right-[12px] rounded-[43px] overflow-hidden z-[75]'
+          : 'pointer-events-none fixed inset-0 overflow-hidden z-[9998]'
+      }
+    >
+      <style>{`@keyframes privEdgePulse{0%{opacity:0;transform:scale(1.018)}20%{opacity:1;transform:scale(1)}46%{opacity:0.82;transform:scale(1)}100%{opacity:0;transform:scale(1)}}`}</style>
+      <div
+        className="w-full h-full rounded-[inherit]"
+        style={{
+          boxShadow: `inset 0 0 0 1.5px ${palette.rim}, inset 0 0 28px 2px ${palette.glow}, inset 0 0 72px 8px ${palette.wash}`,
+          animation: reducedMotion
+            ? 'privEdgePulse 400ms ease-out both'
+            : 'privEdgePulse 1250ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        }}
+      />
+    </div>
+  )
+
+  if (!contained && typeof document !== 'undefined') {
+    return createPortal(node, document.body)
+  }
+  return node
+}
+
 export interface PrivilegeClientViewProps {
   /** Initial level from ?niveau= used ONLY for theming login / preview */
   initialThemeLevel?: PrivilegeLevel
@@ -1304,6 +1378,7 @@ export function PrivilegeClientView({
   const heroCardRef = useRef<HTMLElement>(null)
   const [zoomedCardOpen, setZoomedCardOpen] = useState(false)
   const [upgradeCeremonyOpen, setUpgradeCeremonyOpen] = useState(false)
+  const [edgePulse, setEdgePulse] = useState<{ key: number; level: PrivilegeLevel } | null>(null)
   const [sheetBenefits, setSheetBenefits] = useState(false)
   const [sheetRentals, setSheetRentals] = useState(false)
   const [sheetReview, setSheetReview] = useState(false)
@@ -1361,20 +1436,42 @@ export function PrivilegeClientView({
     checkSession()
   }, [checkSession])
 
-  // Background freshness sync when tab regains focus or restores from bfcache:
-  // ensures returning clients stay auto-logged-in and detect newly unlocked upgrades immediately
+  const hasLiveProfile = Boolean(liveProfile)
+  const lastProfileSigRef = useRef<string>(
+    initialProfile ? buildProfileSignature(initialProfile) : ''
+  )
+  useEffect(() => {
+    lastProfileSigRef.current = liveProfile ? buildProfileSignature(liveProfile) : ''
+  }, [liveProfile])
+
+  // Real-time live sync: polls /api/privilege/me while foregrounded + syncs on focus/visibility/pageshow,
+  // so clients receive admin point additions & level-up ceremonies immediately WITHOUT manual refresh.
   useEffect(() => {
     if (isMockup || externalProfile !== undefined || typeof window === 'undefined') return
+    if (!hasLiveProfile) return
+
+    let disposed = false
+    let inFlight = false
+
     const syncFreshProfile = async () => {
+      if (disposed || inFlight || upgradeCeremonyOpen) return
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      inFlight = true
       try {
         const res = await fetch('/api/privilege/me', { cache: 'no-store' })
         if (!res.ok) return
         const data = await res.json().catch(() => ({}))
-        if (data?.profile) {
-          setLiveProfile(data.profile as ClientSafeProfile)
+        const nextProfile = data?.profile as ClientSafeProfile | undefined
+        if (!nextProfile || disposed) return
+        const nextSig = buildProfileSignature(nextProfile)
+        if (nextSig !== lastProfileSigRef.current) {
+          lastProfileSigRef.current = nextSig
+          setLiveProfile(nextProfile)
         }
       } catch {
         // ignore transient network check
+      } finally {
+        inFlight = false
       }
     }
 
@@ -1383,16 +1480,37 @@ export function PrivilegeClientView({
         void syncFreshProfile()
       }
     }
-    const onPageShow = () => {
+    const onFocusOrPageShow = () => {
       void syncFreshProfile()
     }
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pageshow', onPageShow)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pageshow', onPageShow)
+
+    // Unlock Web Audio cleanly on first client gesture anywhere on dashboard
+    const onFirstGesture = () => {
+      void unlockPrivilegeAudio()
     }
-  }, [isMockup, externalProfile])
+
+    const intervalId = setInterval(() => {
+      void syncFreshProfile()
+    }, 3000)
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('focus', onFocusOrPageShow)
+    window.addEventListener('pageshow', onFocusOrPageShow)
+    window.addEventListener('online', onFocusOrPageShow)
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true, once: true })
+    window.addEventListener('touchstart', onFirstGesture, { passive: true, once: true })
+
+    return () => {
+      disposed = true
+      clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('focus', onFocusOrPageShow)
+      window.removeEventListener('pageshow', onFocusOrPageShow)
+      window.removeEventListener('online', onFocusOrPageShow)
+      window.removeEventListener('pointerdown', onFirstGesture)
+      window.removeEventListener('touchstart', onFirstGesture)
+    }
+  }, [isMockup, externalProfile, hasLiveProfile, upgradeCeremonyOpen])
 
   const activeProfile: ClientSafeProfile | null = isMockup
     ? mockupScreen === 'login'
@@ -1410,6 +1528,12 @@ export function PrivilegeClientView({
     if (activeProfile.levelUpPending && activeProfile.levelUpFrom) {
       setIntroMode(null)
       setZoomedCardOpen(false)
+      setSheetProfile(false)
+      setSheetBenefits(false)
+      setSheetRentals(false)
+      setSheetReview(false)
+      setSheetAssistance(false)
+      setShowLogoutConfirm(false)
       const raf = requestAnimationFrame(() => {
         setUpgradeCeremonyOpen(true)
       })
@@ -2718,9 +2842,20 @@ export function PrivilegeClientView({
           contained={isMockup}
           reducedMotion={reducedMotion}
           onAcknowledgeLevel={handleAcknowledgeLevel}
+          onConfirmCelebrate={(level) =>
+            setEdgePulse({ key: Date.now(), level })
+          }
           onFinish={handleUpgradeCeremonyFinish}
         />
       )}
+
+      {/* Subtle 4-Sided Screen-Edge Light Aura upon Clicking Continuer */}
+      <PrivilegeEdgeLightPulse
+        pulse={edgePulse}
+        contained={isMockup}
+        reducedMotion={reducedMotion}
+        onDone={() => setEdgePulse(null)}
+      />
 
       {/* 3D Card Replay Overlay ('Carte 3D' button) */}
       {!isMockup && introMode !== null && (

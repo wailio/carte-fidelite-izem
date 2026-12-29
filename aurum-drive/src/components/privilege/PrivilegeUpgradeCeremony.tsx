@@ -192,7 +192,7 @@ const TIER_UPGRADE_THEME: Record<
       'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(226,232,240,0.45) 55%, rgba(255,255,255,0.85) 75%, rgba(255,255,255,0) 100%)',
     drawerBg:
       'linear-gradient(165deg, rgba(30, 35, 44, 0.96) 0%, rgba(16, 19, 24, 0.98) 100%)',
-    drawerBorder: 'rgba(203, 213, 225, 0.26)',
+    drawerBorder: 'rgba(203, 213, 225, 0.2)',
     drawerShadow: '0 26px 56px -14px rgba(0, 0, 0, 0.68)',
     badgeBg: 'rgba(203, 213, 225, 0.14)',
     badgeText: '#E2E8F0',
@@ -213,7 +213,7 @@ const TIER_UPGRADE_THEME: Record<
       'linear-gradient(90deg, rgba(255,244,210,0) 0%, rgba(223,190,126,0.48) 52%, rgba(255,250,235,0.92) 74%, rgba(255,244,210,0) 100%)',
     drawerBg:
       'linear-gradient(165deg, rgba(42, 33, 18, 0.96) 0%, rgba(21, 16, 10, 0.98) 100%)',
-    drawerBorder: 'rgba(223, 190, 126, 0.32)',
+    drawerBorder: 'rgba(223, 190, 126, 0.22)',
     drawerShadow:
       '0 28px 60px -14px rgba(0, 0, 0, 0.72), 0 8px 28px -8px rgba(209, 166, 84, 0.22)',
     badgeBg: 'rgba(223, 190, 126, 0.15)',
@@ -235,7 +235,7 @@ const TIER_UPGRADE_THEME: Record<
       'linear-gradient(90deg, rgba(215,248,255,0) 0%, rgba(105,214,238,0.48) 52%, rgba(255,255,255,0.95) 74%, rgba(215,248,255,0) 100%)',
     drawerBg:
       'linear-gradient(165deg, rgba(16, 37, 45, 0.96) 0%, rgba(9, 19, 24, 0.98) 100%)',
-    drawerBorder: 'rgba(165, 217, 230, 0.34)',
+    drawerBorder: 'rgba(165, 217, 230, 0.22)',
     drawerShadow:
       '0 28px 60px -14px rgba(0, 0, 0, 0.74), 0 8px 30px -8px rgba(67, 163, 184, 0.28)',
     badgeBg: 'rgba(143, 214, 230, 0.14)',
@@ -266,6 +266,8 @@ export interface PrivilegeUpgradeCeremonyProps {
   reducedMotion: boolean
   /** Must persist lastSeenLevel in DB before resolving true; only called when user clicks Continuer */
   onAcknowledgeLevel: () => Promise<boolean>
+  /** Fires gentle peripheral screen-edge aura in target tier color when confirming */
+  onConfirmCelebrate?: (level: PrivilegeLevel) => void
   onFinish: () => void
 }
 
@@ -275,6 +277,7 @@ export function PrivilegeUpgradeCeremony({
   contained = false,
   reducedMotion,
   onAcknowledgeLevel,
+  onConfirmCelebrate,
   onFinish,
 }: PrivilegeUpgradeCeremonyProps) {
   const fromLevel: PrivilegeLevel = profile.levelUpFrom ?? 'silver'
@@ -298,6 +301,7 @@ export function PrivilegeUpgradeCeremony({
   const borderTopRef = useRef<SVGPathElement>(null)
   const borderBottomRef = useRef<SVGPathElement>(null)
   const finishSheenRef = useRef<HTMLDivElement>(null)
+  const curtainMaskRef = useRef<HTMLDivElement>(null)
   const featuresWrapRef = useRef<HTMLDivElement>(null)
   const continueBtnWrapRef = useRef<HTMLDivElement>(null)
 
@@ -387,9 +391,10 @@ export function PrivilegeUpgradeCeremony({
       if (newLayerRef.current) {
         newLayerRef.current.style.clipPath = 'inset(0% 0% 0% 0%)'
       }
+      if (curtainMaskRef.current) {
+        curtainMaskRef.current.style.opacity = '1'
+      }
       if (featuresWrapRef.current) {
-        featuresWrapRef.current.style.opacity = '1'
-        featuresWrapRef.current.style.clipPath = 'inset(0% 0% 0% 0%)'
         featuresWrapRef.current.style.transform = 'translate3d(0, 0, 0)'
       }
       if (continueBtnWrapRef.current) {
@@ -456,16 +461,17 @@ export function PrivilegeUpgradeCeremony({
       if (finishSheenRef.current) {
         gsap.set(finishSheenRef.current, { xPercent: -120, opacity: 0 })
       }
+      if (curtainMaskRef.current) {
+        gsap.set(curtainMaskRef.current, { opacity: 0 })
+      }
       gsap.set(featuresWrapRef.current, {
-        y: -36,
-        opacity: 0,
-        clipPath: 'inset(0% 0% 100% 0%)',
+        yPercent: -102,
       })
       const perkItems = featuresWrapRef.current
         ? Array.from(featuresWrapRef.current.querySelectorAll('.priv-perk-row'))
         : []
       gsap.set(perkItems, { opacity: 0, y: 10 })
-      gsap.set(continueBtnWrapRef.current, { opacity: 0, y: 12, scale: 0.97 })
+      gsap.set(continueBtnWrapRef.current, { opacity: 0, y: 10, scale: 0.98 })
 
       const barProxy = { oldPct: oldBarPct, newScale: 0, footerAlpha: 0, wipeRight: 100 }
 
@@ -683,35 +689,45 @@ export function PrivilegeUpgradeCeremony({
           .to(finishSheenRef.current, { opacity: 0, duration: 0.22 }, 3.58)
       }
 
-      // ─── PHASE 4: Card Glides Upward, New Features Slide Out From Underneath ─
+      // ─── PHASE 4: Card Glides Upward & Settles to 1:1 Width, Curtain Rolls Down Behind It ─
       tl.to(
         unitRef.current,
         {
           y: upDeltaY,
-          duration: 0.84,
+          duration: 0.86,
           ease: 'power3.inOut',
         },
         3.52
       ).to(
         cardWrapRef.current,
         {
-          scale: Math.min(1.02, zoomScale),
-          duration: 0.84,
+          scale: 1,
+          duration: 0.82,
           ease: 'power3.inOut',
         },
         3.52
       )
 
+      if (curtainMaskRef.current) {
+        tl.to(
+          curtainMaskRef.current,
+          {
+            opacity: 1,
+            duration: 0.16,
+            ease: 'power1.out',
+          },
+          3.72
+        )
+      }
+
       tl.to(
         featuresWrapRef.current,
         {
-          y: 0,
-          opacity: 1,
-          clipPath: 'inset(0% 0% 0% 0%)',
-          duration: 0.76,
+          yPercent: 0,
+          duration: 0.92,
           ease: 'power3.out',
         },
-        3.78
+        3.74
       )
 
       if (perkItems.length > 0) {
@@ -720,11 +736,11 @@ export function PrivilegeUpgradeCeremony({
           {
             opacity: 1,
             y: 0,
-            stagger: 0.065,
-            duration: 0.42,
+            stagger: 0.06,
+            duration: 0.4,
             ease: 'power2.out',
           },
-          4.04
+          4.08
         )
       }
 
@@ -734,11 +750,11 @@ export function PrivilegeUpgradeCeremony({
           opacity: 1,
           y: 0,
           scale: 1,
-          duration: 0.46,
+          duration: 0.44,
           ease: 'power3.out',
           onComplete: () => setContinueReady(true),
         },
-        4.32
+        4.34
       )
     }, overlayRef)
 
@@ -773,6 +789,7 @@ export function PrivilegeUpgradeCeremony({
     }
 
     exitingRef.current = true
+    onConfirmCelebrate?.(toLevel)
 
     if (reducedMotion) {
       onFinish()
@@ -788,19 +805,26 @@ export function PrivilegeUpgradeCeremony({
       .to(
         featuresWrapRef.current,
         {
-          y: -26,
-          opacity: 0,
-          clipPath: 'inset(0% 0% 100% 0%)',
-          duration: 0.3,
+          yPercent: -102,
+          duration: 0.34,
           ease: 'power2.inOut',
         },
         0
       )
       .to(
+        curtainMaskRef.current,
+        {
+          opacity: 0,
+          duration: 0.24,
+          ease: 'power2.in',
+        },
+        0.12
+      )
+      .to(
         unitRef.current,
         {
           y: 0,
-          duration: 0.38,
+          duration: 0.4,
           ease: 'power3.inOut',
         },
         0.04
@@ -809,7 +833,7 @@ export function PrivilegeUpgradeCeremony({
         cardWrapRef.current,
         {
           scale: 1,
-          duration: 0.38,
+          duration: 0.4,
           ease: 'power3.inOut',
         },
         0.04
@@ -818,7 +842,7 @@ export function PrivilegeUpgradeCeremony({
         backdropRef.current,
         {
           opacity: 0,
-          duration: 0.34,
+          duration: 0.36,
           ease: 'power2.out',
         },
         0.12
@@ -1047,51 +1071,59 @@ export function PrivilegeUpgradeCeremony({
             />
           </div>
 
-          {/* SLIDING NEW-LEVEL BENEFITS SHEET (slides cleanly OUT FROM UNDERNEATH the upward-moved card) */}
+          {/* BEHIND-CARD SILK CURTAIN (same width as card, emerges cleanly straight down from behind it) */}
           <div
-            ref={featuresWrapRef}
-            className={`relative z-20 -mt-5 rounded-b-[26px] rounded-t-[14px] overflow-y-auto ${
-              toDef.exclusiveNewBenefits.length > 4
-                ? 'pt-8 px-3.5 pb-3.5'
-                : 'pt-8 px-4 pb-4'
-            }`}
-            style={{
-              backgroundImage: theme.drawerBg,
-              border: `1.5px solid ${theme.drawerBorder}`,
-              borderTop: 'none',
-              boxShadow: theme.drawerShadow,
-              willChange: 'transform, opacity, clip-path',
-            }}
+            ref={curtainMaskRef}
+            className="relative z-10 -mt-[24px] overflow-hidden rounded-b-[24px]"
+            style={{ boxShadow: theme.drawerShadow }}
           >
-            {/* Header Label */}
             <div
-              className={`flex items-center justify-between gap-2 ${
-                toDef.exclusiveNewBenefits.length > 4 ? 'mb-2' : 'mb-3'
+              ref={featuresWrapRef}
+              className={`relative rounded-b-[24px] overflow-y-auto ${
+                toDef.exclusiveNewBenefits.length > 4
+                  ? 'pt-9 px-3.5 pb-3.5'
+                  : 'pt-10 px-4 pb-4'
               }`}
+              style={{
+                backgroundImage: theme.drawerBg,
+                borderLeft: `1px solid ${theme.drawerBorder}`,
+                borderRight: `1px solid ${theme.drawerBorder}`,
+                borderBottom: `1px solid ${theme.drawerBorder}`,
+                willChange: 'transform',
+              }}
             >
-              <div>
-                <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase tracking-wider border"
-                  style={{
-                    backgroundColor: theme.badgeBg,
-                    color: theme.badgeText,
-                    borderColor: theme.badgeBorder,
-                  }}
+              {/* Soft depth shadow cast by the hero card onto the unfolding curtain */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 inset-x-0 h-11"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(0, 0, 0, 0.54) 0%, rgba(0, 0, 0, 0.16) 54%, rgba(0, 0, 0, 0) 100%)',
+                }}
+              />
+
+              {/* Header Label — Clean Editorial Typography (Zero Pill Badge) */}
+              <div
+                className={`relative ${
+                  toDef.exclusiveNewBenefits.length > 4 ? 'mb-2.5' : 'mb-3.5'
+                }`}
+              >
+                <p
+                  className="text-[11px] font-semibold uppercase tracking-[0.14em] leading-none"
+                  style={{ color: theme.badgeText }}
                 >
-                  <Sparkles className="w-3 h-3" />
                   Statut {toDef.name} débloqué
-                </span>
+                </p>
                 <h2
-                  className={`font-extrabold text-white tracking-tight leading-tight ${
+                  className={`font-extrabold text-white tracking-tight leading-tight mt-1.5 ${
                     toDef.exclusiveNewBenefits.length > 4
-                      ? 'text-[15.5px] mt-1.5'
-                      : 'text-[17px] mt-2'
+                      ? 'text-[16px]'
+                      : 'text-[17.5px]'
                   }`}
                 >
                   Vos nouveaux privilèges {toDef.name}
                 </h2>
               </div>
-            </div>
 
             {/* Exclusively New Features For This Level (Zero Old Tier Clutter) */}
             <div
@@ -1169,6 +1201,7 @@ export function PrivilegeUpgradeCeremony({
                 <Check className="w-4 h-4" />
                 <span>{savingAck ? 'Validation…' : 'Continuer'}</span>
               </button>
+            </div>
             </div>
           </div>
         </div>

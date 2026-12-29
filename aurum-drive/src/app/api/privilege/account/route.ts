@@ -7,6 +7,9 @@ import {
 } from '@/lib/privilege-auth'
 import { updateClientSelfAccount } from '@/lib/privilege-repo'
 
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 export async function PATCH(request: NextRequest) {
   const session = await requirePrivilegeSession(request)
   if (!session) {

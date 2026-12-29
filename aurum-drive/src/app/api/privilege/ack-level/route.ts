@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requirePrivilegeSession } from '@/lib/privilege-auth'
 import { acknowledgeClientLevelSeen } from '@/lib/privilege-repo'
 
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 export async function POST(request: NextRequest) {
   const session = await requirePrivilegeSession(request)
   if (!session) {
