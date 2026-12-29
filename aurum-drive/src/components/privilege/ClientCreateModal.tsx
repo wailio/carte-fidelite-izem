@@ -192,14 +192,7 @@ export function ClientCreateModal({
 
   function handleCopyCredentials() {
     if (!createdInfo) return
-    const origin = typeof window !== 'undefined' ? window.location.origin : ''
-    const text = [
-      `IZEM MOTORS Privilège — Carte ${PRIVILEGE_LEVELS[createdInfo.client.level].name}`,
-      `Membre : ${createdInfo.client.fullName} (${createdInfo.client.memberNumber})`,
-      `Identifiant : ${createdInfo.client.username}`,
-      `Mot de passe : ${createdInfo.plainPassword}`,
-      `Espace client : ${origin}/carte-fid`,
-    ].join('\n')
+    const text = `Nom d'utilisateur: ${createdInfo.client.username}\n\nMot de passe: ${createdInfo.plainPassword}`
 
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(text).catch(() => {})
