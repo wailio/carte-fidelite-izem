@@ -1161,7 +1161,7 @@ function ZoomedPrivilegeCardModal({
                 const teaseText =
                   lvl === 'gold'
                     ? '−5 % · Lavage offert'
-                    : '−7 % · Plein offert · Tout Alger'
+                    : '−7 % · Plein offert'
 
                 return (
                   <button
@@ -1288,11 +1288,15 @@ function ZoomedPrivilegeCardModal({
               </div>
 
               <div
-                className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5"
+                className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5 pb-4"
                 style={{
                   touchAction: 'pan-y',
                   overscrollBehaviorY: 'contain',
                   WebkitOverflowScrolling: 'touch',
+                  WebkitMaskImage:
+                    'linear-gradient(180deg, #000 0%, #000 86%, transparent 100%)',
+                  maskImage:
+                    'linear-gradient(180deg, #000 0%, #000 86%, transparent 100%)',
                 }}
               >
                 {def.benefits.map((b) => (
