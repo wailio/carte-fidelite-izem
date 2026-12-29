@@ -1028,7 +1028,7 @@ export function ClientDetailDrawer({
                           onClick={() => {
                             const origin =
                               typeof window !== 'undefined' ? window.location.origin : ''
-                            const txt = `Identifiant : ${detail.username}\nMot de passe : ${savedPwPreview}\nLien : ${origin}/privilege`
+                            const txt = `Identifiant : ${detail.username}\nMot de passe : ${savedPwPreview}\nLien : ${origin}/carte-fid`
                             navigator.clipboard?.writeText(txt).catch(() => {})
                             setCopiedPw(true)
                             setTimeout(() => setCopiedPw(false), 2000)

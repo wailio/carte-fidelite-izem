@@ -198,7 +198,7 @@ export function ClientCreateModal({
       `Membre : ${createdInfo.client.fullName} (${createdInfo.client.memberNumber})`,
       `Identifiant : ${createdInfo.client.username}`,
       `Mot de passe : ${createdInfo.plainPassword}`,
-      `Espace client : ${origin}/privilege`,
+      `Espace client : ${origin}/carte-fid`,
     ].join('\n')
 
     if (typeof navigator !== 'undefined' && navigator.clipboard) {

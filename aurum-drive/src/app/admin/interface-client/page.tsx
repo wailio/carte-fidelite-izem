@@ -97,7 +97,7 @@ function InterfaceClientContent() {
   const levelIndex = PRIVILEGE_LEVEL_ORDER.indexOf(selectedLevel) + 1
 
   // Unified permanent URL shared across all Privilège cards (client is remembered automatically)
-  const targetUrl = `${baseUrl}/privilege`
+  const targetUrl = `${baseUrl}/carte-fid`
 
   // Generate identical transparent pure-white PNG QR code directly on /images/qrbg.webp
   useEffect(() => {
@@ -439,7 +439,7 @@ function InterfaceClientContent() {
                   QR Code Unique &amp; Connexion Mémorisée
                 </h4>
                 <p className="leading-relaxed">
-                  Toutes les cartes utilisent le même QR code vers <strong>/privilege</strong>. Lors de la première connexion, le client reste connecté automatiquement sur son téléphone : chaque scan ouvre directement son espace avec son niveau réel.
+                  Toutes les cartes utilisent le même QR code vers <strong>/carte-fid</strong>. Lors de la première connexion, le client reste connecté automatiquement sur son téléphone : chaque scan ouvre directement son espace avec son niveau réel.
                 </p>
               </div>
             </div>

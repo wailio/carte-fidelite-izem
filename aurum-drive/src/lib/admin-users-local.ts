@@ -1,8 +1,12 @@
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import type { AdminUsersStorageData } from './admin-auth'
 
-const FILE_PATH = path.join(process.cwd(), '.data', 'admin-users-data.json')
+const FILE_PATH =
+  process.env.VERCEL || process.env.NOW_REGION
+    ? path.join(os.tmpdir(), 'izem-admin-users-data.json')
+    : path.join(process.cwd(), '.data', 'admin-users-data.json')
 
 export async function readLocalAdminUsersData(): Promise<AdminUsersStorageData> {
   try {

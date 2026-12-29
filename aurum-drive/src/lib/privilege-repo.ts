@@ -223,6 +223,10 @@ async function getLocalDbPath(): Promise<string | null> {
   if (typeof process === 'undefined' || !process.versions?.node) return null
   try {
     const path = await import('node:path')
+    if (process.env.VERCEL || process.env.NOW_REGION) {
+      const os = await import('node:os')
+      return path.join(os.tmpdir(), 'izem-privilege-db.json')
+    }
     return path.join(process.cwd(), '.data', 'privilege-db.json')
   } catch {
     return null

@@ -52,6 +52,7 @@ export function Footer() {
     pathname?.startsWith("/admin") ||
     pathname?.startsWith("/car/") ||
     pathname?.startsWith("/c/") ||
+    pathname?.startsWith("/carte-fid") ||
     pathname?.startsWith("/privilege")
   ) {
     return null;

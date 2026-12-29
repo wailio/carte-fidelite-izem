@@ -131,7 +131,7 @@ export function PrivilegeCard({
     const origin =
       qrBaseUrl ||
       (typeof window !== 'undefined' ? window.location.origin : 'https://izem.autos')
-    const url = `${origin}/privilege`
+    const url = `${origin}/carte-fid`
     import('qrcode')
       .then(({ default: QRCode }) =>
         QRCode.toDataURL(url, {
