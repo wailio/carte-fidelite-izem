@@ -117,8 +117,8 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       bannerBorder: 'rgba(148, 163, 184, 0.38)',
       cardBackAccent: '#CBD5E1',
       clientFrameBg:
-        'linear-gradient(155deg, rgba(36, 40, 48, 0.96) 0%, rgba(19, 22, 27, 0.98) 100%)',
-      clientFrameBorder: 'rgba(226, 232, 240, 0.22)',
+        'linear-gradient(155deg, rgba(36, 40, 48, 0.98) 0%, rgba(19, 22, 27, 0.99) 100%)',
+      clientFrameBorder: 'rgba(255, 255, 255, 0.08)',
       clientProgressBar:
         'linear-gradient(90deg, #94A3B8 0%, #E2E8F0 70%, #FFFFFF 100%)',
       rowWashGradient:
@@ -167,8 +167,8 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       bannerBorder: 'rgba(209, 166, 84, 0.42)',
       cardBackAccent: '#DFBE7E',
       clientFrameBg:
-        'linear-gradient(155deg, rgba(50, 40, 24, 0.96) 0%, rgba(25, 20, 12, 0.98) 100%)',
-      clientFrameBorder: 'rgba(223, 190, 126, 0.28)',
+        'linear-gradient(155deg, rgba(50, 40, 24, 0.98) 0%, rgba(25, 20, 12, 0.99) 100%)',
+      clientFrameBorder: 'rgba(255, 255, 255, 0.08)',
       clientProgressBar:
         'linear-gradient(90deg, #B98E3F 0%, #E7C986 72%, #FFF3CE 100%)',
       rowWashGradient:
@@ -222,8 +222,8 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
       bannerBorder: 'rgba(67, 163, 184, 0.4)',
       cardBackAccent: '#A5D9E6',
       clientFrameBg:
-        'linear-gradient(155deg, rgba(20, 44, 52, 0.96) 0%, rgba(12, 23, 28, 0.98) 100%)',
-      clientFrameBorder: 'rgba(165, 217, 230, 0.28)',
+        'linear-gradient(155deg, rgba(20, 44, 52, 0.98) 0%, rgba(12, 23, 28, 0.99) 100%)',
+      clientFrameBorder: 'rgba(255, 255, 255, 0.08)',
       clientProgressBar:
         'linear-gradient(90deg, #2D8CA1 0%, #8FD6E6 74%, #E8FAFF 100%)',
       rowWashGradient:

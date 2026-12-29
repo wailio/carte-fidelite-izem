@@ -33,6 +33,7 @@ import {
   playLevelTransformSound,
   unlockPrivilegeAudio,
 } from '@/lib/privilege-sound'
+import { useBodyScrollLock } from '@/lib/privilege-scroll-lock'
 
 export interface AnchoredBoxMetrics {
   left: number
@@ -92,14 +93,18 @@ export function computeAnchoredMetrics(
   }
 
   const vw = window.innerWidth
-  const vh = window.innerHeight
+  const vh = window.visualViewport?.height || window.innerHeight
   if (anchorEl) {
     const r = anchorEl.getBoundingClientRect()
     if (r.width > 0 && r.height > 0) {
+      const clampedW = Math.min(r.width, vw - 24)
+      const clampedLeft = Math.max(12, Math.min(r.left, vw - clampedW - 12))
+      // Guard against negative/offscreen anchor when returning to tab or mid-scroll
+      const clampedTop = Math.max(76, Math.min(r.top, Math.max(76, vh - r.height - 24)))
       return {
-        left: r.left,
-        top: r.top,
-        width: r.width,
+        left: clampedLeft,
+        top: clampedTop,
+        width: clampedW,
         height: r.height,
         viewportWidth: vw,
         viewportHeight: vh,
@@ -116,6 +121,37 @@ export function computeAnchoredMetrics(
     viewportWidth: vw,
     viewportHeight: vh,
   }
+}
+
+function computeCeremonyDockLayout(
+  m: AnchoredBoxMetrics,
+  featureCount: number,
+  vhOverride?: number
+) {
+  const vh = vhOverride ?? m.viewportHeight
+  const isCompactDrawer = featureCount > 4
+  const approxDrawerHeight = isCompactDrawer
+    ? 148 + featureCount * 42
+    : 158 + featureCount * 54
+  const curtainOverlap = 22
+  const safeTopMargin = vh < 660 ? 12 : 18
+  const approxUnitHeight = m.height - curtainOverlap + approxDrawerHeight
+  const centeredTop = Math.round((vh - approxUnitHeight) * 0.34)
+  const targetDockTop = Math.max(
+    safeTopMargin,
+    Math.min(m.top - 24, centeredTop)
+  )
+  // Never force unitRef above safeTopMargin even if m.top is already compact
+  const upDeltaY = Math.max(
+    safeTopMargin - m.top,
+    Math.min(0, targetDockTop - m.top)
+  )
+  const finalCardTop = m.top + upDeltaY
+  const maxDrawerBodyH = Math.max(
+    180,
+    vh - (finalCardTop + m.height - curtainOverlap) - 16
+  )
+  return { upDeltaY, maxDrawerBodyH, finalCardTop }
 }
 
 function ExclusiveBenefitRowIcon({
@@ -322,9 +358,20 @@ export function PrivilegeUpgradeCeremony({
   const exitingRef = useRef(false)
   const timelineRef = useRef<gsap.core.Timeline | null>(null)
   const soundPlayedRef = useRef(false)
+  const continueReadyRef = useRef(reducedMotion)
 
-  // Measure the exact anchor rectangle immediately after mount
+  useEffect(() => {
+    continueReadyRef.current = continueReady
+  }, [continueReady])
+
+  // Reset & lock background scroll cleanly at top = 0 BEFORE measuring hero card anchor
+  useBodyScrollLock(true, contained, { forceTopZero: true, layout: true })
+
+  // Measure hero card anchor coordinates cleanly right after locking top = 0
   useLayoutEffect(() => {
+    if (!contained && typeof window !== 'undefined' && window.scrollY > 0) {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
     const measured = computeAnchoredMetrics(
       anchorRef.current,
       overlayRef.current,
@@ -332,6 +379,51 @@ export function PrivilegeUpgradeCeremony({
     )
     setMetrics(measured)
   }, [anchorRef, contained])
+
+  // Keep layout locked inside visible bounds when leaving & re-entering Chrome or on toolbar resize
+  useEffect(() => {
+    if (!metrics || contained || typeof window === 'undefined') return
+
+    const syncViewportBounds = () => {
+      if (window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: 'auto' })
+      }
+      const vh = window.visualViewport?.height || window.innerHeight
+      const { upDeltaY, maxDrawerBodyH } = computeCeremonyDockLayout(
+        metrics,
+        toDef.exclusiveNewBenefits.length,
+        vh
+      )
+      if (featuresWrapRef.current) {
+        featuresWrapRef.current.style.maxHeight = `${maxDrawerBodyH}px`
+      }
+      // If ceremony finished while user left Chrome and returned, ensure card stays docked cleanly in view
+      if (continueReadyRef.current && unitRef.current && !exitingRef.current) {
+        gsap.set(unitRef.current, { y: upDeltaY })
+        if (cardWrapRef.current) gsap.set(cardWrapRef.current, { scale: 1 })
+        if (curtainMaskRef.current) gsap.set(curtainMaskRef.current, { opacity: 1 })
+        if (featuresWrapRef.current) gsap.set(featuresWrapRef.current, { yPercent: 0 })
+      }
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        requestAnimationFrame(syncViewportBounds)
+      }
+    }
+
+    window.addEventListener('resize', syncViewportBounds)
+    window.addEventListener('pageshow', syncViewportBounds)
+    window.visualViewport?.addEventListener('resize', syncViewportBounds)
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      window.removeEventListener('resize', syncViewportBounds)
+      window.removeEventListener('pageshow', syncViewportBounds)
+      window.visualViewport?.removeEventListener('resize', syncViewportBounds)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [metrics, contained, toDef.exclusiveNewBenefits.length])
 
   // Keep user gestures able to unlock audio cleanly on iOS/Chrome direct visits
   useEffect(() => {
@@ -356,25 +448,9 @@ export function PrivilegeUpgradeCeremony({
 
     const m = metrics
     const zoomScale = Math.min(1.045, Math.max(1.01, (m.viewportWidth - 16) / m.width))
-    const featureCount = toDef.exclusiveNewBenefits.length
-    const isCompactDrawer = featureCount > 4
-    const approxDrawerHeight = isCompactDrawer
-      ? 138 + featureCount * 42
-      : 146 + featureCount * 54
-    const targetDockTop =
-      m.viewportHeight < 660
-        ? 12
-        : Math.max(
-            18,
-            Math.min(
-              m.top - 52,
-              Math.round((m.viewportHeight - (m.height + approxDrawerHeight)) * 0.32)
-            )
-          )
-    const upDeltaY = Math.min(-24, targetDockTop - m.top)
-    const maxDrawerBodyH = Math.max(
-      180,
-      m.viewportHeight - (targetDockTop + m.height + 16)
+    const { upDeltaY, maxDrawerBodyH } = computeCeremonyDockLayout(
+      m,
+      toDef.exclusiveNewBenefits.length
     )
     if (featuresWrapRef.current) {
       featuresWrapRef.current.style.maxHeight = `${maxDrawerBodyH}px`
@@ -622,7 +698,7 @@ export function PrivilegeUpgradeCeremony({
           )
       })
 
-      // Dual Perimeter Metallic Edge Trace forging top & bottom card rims
+      // Dual Perimeter Metallic Edge Trace forging top & bottom card rims (fades cleanly to 0 after forge)
       if (borderTopRef.current) {
         tl.to(borderTopRef.current, { opacity: 0.95, duration: 0.2 }, 1.02)
           .to(
@@ -630,7 +706,7 @@ export function PrivilegeUpgradeCeremony({
             { strokeDashoffset: 0, duration: 1.38, ease: 'power2.inOut' },
             1.02
           )
-          .to(borderTopRef.current, { opacity: 0.32, duration: 0.5 }, 2.4)
+          .to(borderTopRef.current, { opacity: 0, duration: 0.42, ease: 'power2.out' }, 2.4)
       }
       if (borderBottomRef.current) {
         tl.to(borderBottomRef.current, { opacity: 0.9, duration: 0.2 }, 1.06)
@@ -639,7 +715,7 @@ export function PrivilegeUpgradeCeremony({
             { strokeDashoffset: 0, duration: 1.38, ease: 'power2.inOut' },
             1.06
           )
-          .to(borderBottomRef.current, { opacity: 0.26, duration: 0.5 }, 2.44)
+          .to(borderBottomRef.current, { opacity: 0, duration: 0.42, ease: 'power2.out' }, 2.42)
       }
 
       // Unique Platinum Cryo Prism Cross-Sheen vs Gold Satin Luster
@@ -916,10 +992,13 @@ export function PrivilegeUpgradeCeremony({
             style={{ background: theme.auraGlow }}
           />
 
-          {/* Morphing Hero Status Card (stays z-30 above emerging drawer) */}
+          {/* Morphing Hero Status Card (opaque backing + z-30 elevation so curtain unfolds unmistakably from behind) */}
           <div
             ref={cardWrapRef}
-            className="relative z-30 grid rounded-[24px] overflow-hidden shadow-[0_32px_70px_-14px_rgba(0,0,0,0.72)] select-none"
+            className="relative z-30 grid rounded-[24px] overflow-hidden bg-[#0A0C10] select-none"
+            style={{
+              boxShadow: '0 22px 48px -12px rgba(0, 0, 0, 0.86)',
+            }}
           >
             {/* LAYER 1: Old Level Card (Silver or Gold — isolated z-0 stacking context) */}
             <div
@@ -1071,11 +1150,15 @@ export function PrivilegeUpgradeCeremony({
             />
           </div>
 
-          {/* BEHIND-CARD SILK CURTAIN (same width as card, emerges cleanly straight down from behind it) */}
+          {/* BEHIND-CARD SILK CURTAIN (tucked invisibly inside card corner arc, widening to full width cleanly below card) */}
           <div
             ref={curtainMaskRef}
-            className="relative z-10 -mt-[24px] overflow-hidden rounded-b-[24px]"
-            style={{ boxShadow: theme.drawerShadow }}
+            className="relative z-10 -mt-[22px] overflow-hidden rounded-b-[24px]"
+            style={{
+              clipPath:
+                'polygon(24px 0%, calc(100% - 24px) 0%, calc(100% - 7px) 18px, 100% 36px, 100% 100%, 0% 100%, 0% 36px, 7px 18px)',
+              boxShadow: theme.drawerShadow,
+            }}
           >
             <div
               ref={featuresWrapRef}
@@ -1092,13 +1175,13 @@ export function PrivilegeUpgradeCeremony({
                 willChange: 'transform',
               }}
             >
-              {/* Soft depth shadow cast by the hero card onto the unfolding curtain */}
+              {/* Deep shadow cast by the card onto the silk curtain emerging straight from behind it */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0 inset-x-0 h-11"
+                className="pointer-events-none absolute top-0 inset-x-0 h-14"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(0, 0, 0, 0.54) 0%, rgba(0, 0, 0, 0.16) 54%, rgba(0, 0, 0, 0) 100%)',
+                    'linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.24) 55%, rgba(0, 0, 0, 0) 100%)',
                 }}
               />
 

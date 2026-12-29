@@ -47,6 +47,7 @@ import {
   computeAnchoredMetrics,
 } from '@/components/privilege/PrivilegeUpgradeCeremony'
 import { unlockPrivilegeAudio } from '@/lib/privilege-sound'
+import { useBodyScrollLock } from '@/lib/privilege-scroll-lock'
 
 const PrivilegeCardIntro = dynamic(
   () => import('@/components/privilege/PrivilegeCardIntro').then((m) => m.PrivilegeCardIntro),
@@ -399,6 +400,8 @@ function IosSheetWrapper({
     currentOffset: 0,
   })
 
+  useBodyScrollLock(mounted, contained)
+
   useEffect(() => {
     if (open) {
       setDragOffset(0)
@@ -407,6 +410,9 @@ function IosSheetWrapper({
       dragStateRef.current.pointerId = null
       dragStateRef.current.currentOffset = 0
       setMounted(true)
+      if (scrollRef.current) {
+        scrollRef.current.scrollTop = 0
+      }
       if (reducedMotion) {
         setShown(true)
         return
@@ -443,18 +449,177 @@ function IosSheetWrapper({
 
   const applyRubberband = (rawDelta: number) => {
     if (rawDelta >= 0) return rawDelta
-    const damp = 0.24
+    const damp = 0.22
     const abs = Math.abs(rawDelta)
-    return -((abs * 240 * damp) / (240 + damp * abs))
+    return -((abs * 220 * damp) / (220 + damp * abs))
   }
+
+  // Native non-passive touch handling across the ENTIRE sheet (handle + scrollable body):
+  // Immediately captures downward swipe at scrollTop <= 0 (or upward/downward rubberband when content fits)
+  // AND smoothly hands off when an upward scroll comes back down to top === 0, matching native iOS sheets.
+  useEffect(() => {
+    if (!mounted) return
+    const sheetEl = sheetRef.current
+    if (!sheetEl) return
+
+    const touchState = {
+      tracking: false,
+      mode: 'undecided' as 'undecided' | 'drag' | 'scroll' | 'horizontal',
+      startX: 0,
+      startY: 0,
+      dragAnchorY: 0,
+      lastY: 0,
+      lastTime: 0,
+      velocityY: 0,
+      currentOffset: 0,
+      startedInInput: false,
+    }
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return
+      const touch = e.touches[0]
+      const target = e.target as HTMLElement | null
+      const inScroll = Boolean(target && scrollRef.current?.contains(target))
+      const inInput = Boolean(target?.closest('input, textarea, select'))
+      const now = performance.now()
+
+      touchState.tracking = true
+      touchState.mode = !inScroll ? 'drag' : 'undecided'
+      touchState.startX = touch.clientX
+      touchState.startY = touch.clientY
+      touchState.dragAnchorY = touch.clientY
+      touchState.lastY = touch.clientY
+      touchState.lastTime = now
+      touchState.velocityY = 0
+      touchState.currentOffset = 0
+      touchState.startedInInput = inInput
+
+      if (!inScroll && !inInput) {
+        setIsDragging(true)
+      }
+    }
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!touchState.tracking || e.touches.length !== 1) return
+      const touch = e.touches[0]
+      const dx = touch.clientX - touchState.startX
+      const dy = touch.clientY - touchState.startY
+      const scrollEl = scrollRef.current
+
+      if (touchState.startedInInput && touchState.mode !== 'drag') {
+        return
+      }
+
+      if (touchState.mode === 'undecided') {
+        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+          touchState.mode = 'horizontal'
+          return
+        }
+
+        const atTop = !scrollEl || scrollEl.scrollTop <= 1
+        const hasScrollableOverflow = Boolean(
+          scrollEl && scrollEl.scrollHeight > scrollEl.clientHeight + 2
+        )
+
+        if (dy > 0 && atTop) {
+          touchState.mode = 'drag'
+          touchState.dragAnchorY = touch.clientY
+          setIsDragging(true)
+        } else if (dy < 0 && hasScrollableOverflow) {
+          touchState.mode = 'scroll'
+          touchState.lastY = touch.clientY
+          return
+        } else {
+          // Content fits cleanly without scrollbars: allow gentle Apple upward rubberband & downward dismiss
+          touchState.mode = 'drag'
+          touchState.dragAnchorY = touch.clientY
+          setIsDragging(true)
+        }
+      }
+
+      if (touchState.mode === 'horizontal') return
+
+      if (touchState.mode === 'scroll') {
+        // Scroll-to-dismiss seamless handoff when scrolling back to the very top without lifting finger
+        const movingDown = touch.clientY > touchState.lastY + 1
+        if (scrollEl && scrollEl.scrollTop <= 0 && movingDown) {
+          touchState.mode = 'drag'
+          touchState.dragAnchorY = touch.clientY
+          touchState.lastTime = performance.now()
+          setIsDragging(true)
+        } else {
+          touchState.lastY = touch.clientY
+          return
+        }
+      }
+
+      if (touchState.mode === 'drag') {
+        if (e.cancelable) {
+          e.preventDefault()
+        }
+        const now = performance.now()
+        const dt = Math.max(4, now - touchState.lastTime)
+        const instantVel = (touch.clientY - touchState.lastY) / dt
+        touchState.velocityY = touchState.velocityY * 0.35 + instantVel * 0.65
+        touchState.lastY = touch.clientY
+        touchState.lastTime = now
+
+        const nextOffset = applyRubberband(touch.clientY - touchState.dragAnchorY)
+        touchState.currentOffset = nextOffset
+        dragStateRef.current.currentOffset = nextOffset
+        setDragOffset(nextOffset)
+      }
+    }
+
+    const handleTouchEnd = () => {
+      if (!touchState.tracking) return
+      const wasDragging = touchState.mode === 'drag'
+      const offset = touchState.currentOffset
+      const velocityY = touchState.velocityY
+
+      touchState.tracking = false
+      touchState.mode = 'undecided'
+      touchState.currentOffset = 0
+
+      if (!wasDragging) return
+      setIsDragging(false)
+
+      const sheetH = sheetEl.offsetHeight || 560
+      const distanceThreshold = Math.min(120, sheetH * 0.22)
+      const shouldDismiss =
+        offset > distanceThreshold || (offset > 22 && velocityY > 0.36)
+
+      if (shouldDismiss) {
+        setDragOffset(0)
+        onClose()
+      } else {
+        setDragOffset(0)
+      }
+    }
+
+    sheetEl.addEventListener('touchstart', handleTouchStart, { passive: true })
+    sheetEl.addEventListener('touchmove', handleTouchMove, { passive: false })
+    sheetEl.addEventListener('touchend', handleTouchEnd, { passive: true })
+    sheetEl.addEventListener('touchcancel', handleTouchEnd, { passive: true })
+
+    return () => {
+      sheetEl.removeEventListener('touchstart', handleTouchStart)
+      sheetEl.removeEventListener('touchmove', handleTouchMove)
+      sheetEl.removeEventListener('touchend', handleTouchEnd)
+      sheetEl.removeEventListener('touchcancel', handleTouchEnd)
+    }
+  }, [mounted, onClose])
 
   const startDrag = (
     e: React.PointerEvent<HTMLDivElement>,
     source: 'handle' | 'scroll'
   ) => {
+    // Touch devices use our dedicated native non-passive touch pipeline above
+    if (e.pointerType === 'touch') return
+    const target = e.target as HTMLElement
+    if (target.closest('button, a, input, textarea, select, label')) return
     if (source === 'handle') {
-      const target = e.target as HTMLElement
-      if (target.closest('button, a, input, textarea, select')) return
       try {
         e.currentTarget.setPointerCapture(e.pointerId)
       } catch {
@@ -479,6 +644,7 @@ function IosSheetWrapper({
   }
 
   const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return
     const st = dragStateRef.current
     if (st.pointerId !== e.pointerId) return
 
@@ -487,8 +653,7 @@ function IosSheetWrapper({
 
     if (!st.active && st.source === 'scroll') {
       const scrollTop = scrollRef.current?.scrollTop ?? 0
-      // Only hijack scroll into sheet swipe when already at top and pulling clearly downward
-      if (scrollTop <= 0 && dy > 8 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+      if (scrollTop <= 1 && dy > 6 && Math.abs(dy) >= Math.abs(dx)) {
         st.active = true
         st.startY = e.clientY
         st.lastY = e.clientY
@@ -517,6 +682,7 @@ function IosSheetWrapper({
   }
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return
     const st = dragStateRef.current
     if (st.pointerId !== e.pointerId) return
     st.pointerId = null
@@ -535,11 +701,11 @@ function IosSheetWrapper({
     st.active = false
     setIsDragging(false)
 
-    const sheetH = sheetRef.current?.offsetHeight || 420
-    const distanceThreshold = Math.min(130, sheetH * 0.28)
+    const sheetH = sheetRef.current?.offsetHeight || 560
+    const distanceThreshold = Math.min(120, sheetH * 0.22)
     const shouldDismiss =
       st.currentOffset > distanceThreshold ||
-      (st.currentOffset > 28 && st.velocityY > 0.45)
+      (st.currentOffset > 22 && st.velocityY > 0.36)
 
     if (shouldDismiss) {
       setDragOffset(0)
@@ -575,12 +741,14 @@ function IosSheetWrapper({
       className={
         contained
           ? 'fixed top-[12px] bottom-[12px] left-[12px] right-[12px] rounded-[43px] overflow-hidden z-50 flex items-end justify-center'
-          : 'fixed inset-0 z-[9990] flex items-end justify-center'
+          : 'fixed inset-0 z-[9990] flex items-end justify-center overflow-hidden'
       }
       style={{
         backgroundColor: `rgba(15, 23, 42, ${0.38 * dragFade})`,
         backdropFilter: `blur(${12 * dragFade}px)`,
         WebkitBackdropFilter: `blur(${12 * dragFade}px)`,
+        overscrollBehavior: 'none',
+        touchAction: 'none',
         transition:
           reducedMotion || isDragging
             ? 'none'
@@ -593,8 +761,9 @@ function IosSheetWrapper({
     >
       <div
         ref={sheetRef}
-        className="w-full max-w-[430px] bg-white rounded-t-[28px] shadow-[0_-16px_48px_rgba(15,23,42,0.22)] border-t border-black/[0.06] overflow-hidden max-h-[88dvh] flex flex-col"
+        className="w-full max-w-[430px] bg-white rounded-t-[28px] shadow-[0_-16px_48px_rgba(15,23,42,0.22)] border-t border-black/[0.06] overflow-hidden flex flex-col"
         style={{
+          height: contained ? '79%' : 'min(78dvh, 660px)',
           maxHeight: contained ? '86%' : '88dvh',
           transform: sheetTransform,
           transition: sheetTransition,
@@ -630,21 +799,18 @@ function IosSheetWrapper({
           </div>
         </div>
 
-        {/* Scrollable sheet body — also supports pull-down to dismiss when scrolled to top */}
+        {/* Scrollable sheet body — smooth Apple scrolling + pull-down from anywhere */}
         <div
           ref={scrollRef}
-          onPointerDown={(e) => {
-            const target = e.target as HTMLElement
-            if (target.closest('input, textarea, select')) return
-            startDrag(e, 'scroll')
-          }}
+          onPointerDown={(e) => startDrag(e, 'scroll')}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4 pb-7"
+          className="flex-1 min-h-0 overflow-y-auto px-5 pt-4 pb-7"
           style={{
             paddingBottom: 'calc(28px + env(safe-area-inset-bottom))',
-            touchAction: isDragging ? 'none' : 'pan-y',
+            overscrollBehaviorY: 'contain',
+            WebkitOverflowScrolling: 'touch',
           }}
         >
           {children}
@@ -687,6 +853,8 @@ function ZoomedPrivilegeCardModal({
   const def = PRIVILEGE_LEVELS[profile.level]
   const nextDef = profile.nextLevel ? PRIVILEGE_LEVELS[profile.nextLevel] : null
   const targetPct = nextDef ? profile.progressPercent : 100
+
+  useBodyScrollLock(mounted, contained)
 
   useLayoutEffect(() => {
     if (!open || !mounted) return
@@ -821,6 +989,8 @@ function ZoomedPrivilegeCardModal({
         backgroundColor: shown ? 'rgba(8, 12, 20, 0.56)' : 'rgba(8, 12, 20, 0)',
         backdropFilter: shown ? 'blur(18px)' : 'blur(0px)',
         WebkitBackdropFilter: shown ? 'blur(18px)' : 'blur(0px)',
+        touchAction: 'none',
+        overscrollBehavior: 'none',
         transition: reducedMotion
           ? 'none'
           : 'background-color 280ms cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 280ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -1386,6 +1556,7 @@ export function PrivilegeClientView({
   const [sheetProfile, setSheetProfile] = useState(false)
   const [profileSubView, setProfileSubView] = useState<'main' | 'username' | 'password'>('main')
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  useBodyScrollLock(showLogoutConfirm, isMockup)
 
   // Review flow state (compose empty -> 2s copy notice -> Google Maps -> confirm)
   const [selectedStar, setSelectedStar] = useState<number>(5)
@@ -2031,23 +2202,23 @@ export function PrivilegeClientView({
           </div>
         </section>
 
-        {/* Historique de locations (NO thumbnails, NO DA amounts) */}
-        <section
+        {/* Historique de locations — Whole card clickable */}
+        <button
+          type="button"
           aria-label="Historique de locations"
-          className="bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)]"
+          onClick={() => setSheetRentals(true)}
+          className="w-full text-left bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:bg-black/[0.015] active:scale-[0.985] transition-transform duration-150 ease-out cursor-pointer"
         >
           <div className="flex items-center justify-between gap-2 mb-3">
             <h2 className="text-[14.5px] font-bold text-[#111827] tracking-tight">
               Historique de locations
             </h2>
-            {activeProfile.rentals.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setSheetRentals(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EBF8FB] text-[#0B7584] text-[11.5px] font-semibold hover:bg-[#DCF1F6] active:scale-[0.97] transition-transform cursor-pointer shrink-0"
-              >
+            {activeProfile.rentals.length > 0 ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EBF8FB] text-[#0B7584] text-[11.5px] font-semibold shrink-0">
                 Voir tout ({activeProfile.rentals.length})
-              </button>
+              </span>
+            ) : (
+              <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
             )}
           </div>
 
@@ -2060,11 +2231,9 @@ export function PrivilegeClientView({
           ) : (
             <div className="space-y-2.5">
               {recentRentals.map((r) => (
-                <button
+                <div
                   key={r.id}
-                  type="button"
-                  onClick={() => setSheetRentals(true)}
-                  className="w-full text-left flex items-center gap-3 p-2.5 rounded-2xl bg-[#F9FAFB] hover:bg-[#F3F4F6] border border-black/[0.04] active:scale-[0.99] transition-transform cursor-pointer"
+                  className="w-full text-left flex items-center gap-3 p-2.5 rounded-2xl bg-[#F9FAFB] border border-black/[0.04]"
                 >
                   <div className="w-9 h-9 rounded-xl bg-white border border-black/[0.06] flex items-center justify-center text-[#0B7584] shrink-0">
                     <Car className="w-4 h-4" />
@@ -2083,11 +2252,11 @@ export function PrivilegeClientView({
                   <span className="px-2.5 py-1 rounded-full bg-[#E6F7F4] text-[#0B7584] text-[11.5px] font-bold shrink-0 tnum">
                     {r.pointsEarned !== null ? `+${r.pointsEarned} pts` : 'Validée'}
                   </span>
-                </button>
+                </div>
               ))}
             </div>
           )}
-        </section>
+        </button>
 
         {/* Google Reviews Card — Whole card clickable */}
         <button
@@ -2233,34 +2402,48 @@ export function PrivilegeClientView({
         contained={isMockup}
         reducedMotion={reducedMotion}
       >
-        <div className="space-y-2.5">
-          {activeProfile.rentals.map((r) => (
-            <div
-              key={r.id}
-              className="flex items-center gap-3 p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.05]"
-            >
-              <div className="w-9 h-9 rounded-xl bg-white border border-black/[0.06] flex items-center justify-center text-[#0B7584] shrink-0">
-                <Car className="w-4 h-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[13.5px] font-bold text-[#111827] truncate">
-                  {r.carName}
-                </p>
-                <p className="text-[11.5px] text-[#6B7280] mt-0.5">
-                  {formatRentalDateRangeFr(r.startDate, r.endDate)}
-                </p>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#E6F7F4] text-[#0B7584] text-[12px] font-bold shrink-0 tnum">
-                {r.pointsEarned !== null ? `+${r.pointsEarned} pts` : 'Validée'}
-              </span>
+        {activeProfile.rentals.length === 0 ? (
+          <div className="min-h-full flex flex-col items-center justify-center text-center py-8 px-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#F3F4F6] border border-black/[0.06] flex items-center justify-center text-[#0B7584] mb-3">
+              <Car className="w-5 h-5" />
             </div>
-          ))}
-          {activeProfile.rentalsCount > activeProfile.rentals.length && (
-            <p className="text-[11.5px] text-center text-[#6B7280] pt-1">
-              + {activeProfile.rentalsCount - activeProfile.rentals.length} location(s) antérieure(s) comptabilisée(s) sur votre dossier
+            <p className="text-[14.5px] font-bold text-[#111827]">
+              Aucune location enregistrée
             </p>
-          )}
-        </div>
+            <p className="text-[12.5px] text-[#6B7280] mt-1 max-w-[260px] leading-relaxed">
+              Vos prochaines locations et vos points gagnés s&apos;afficheront automatiquement ici.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {activeProfile.rentals.map((r) => (
+              <div
+                key={r.id}
+                className="flex items-center gap-3 p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.05]"
+              >
+                <div className="w-9 h-9 rounded-xl bg-white border border-black/[0.06] flex items-center justify-center text-[#0B7584] shrink-0">
+                  <Car className="w-4 h-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13.5px] font-bold text-[#111827] truncate">
+                    {r.carName}
+                  </p>
+                  <p className="text-[11.5px] text-[#6B7280] mt-0.5">
+                    {formatRentalDateRangeFr(r.startDate, r.endDate)}
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-[#E6F7F4] text-[#0B7584] text-[12px] font-bold shrink-0 tnum">
+                  {r.pointsEarned !== null ? `+${r.pointsEarned} pts` : 'Validée'}
+                </span>
+              </div>
+            ))}
+            {activeProfile.rentalsCount > activeProfile.rentals.length && (
+              <p className="text-[11.5px] text-center text-[#6B7280] pt-1">
+                + {activeProfile.rentalsCount - activeProfile.rentals.length} location(s) antérieure(s) comptabilisée(s) sur votre dossier
+              </p>
+            )}
+          </div>
+        )}
       </IosSheetWrapper>
 
       {/* SHEET 3: Google Review Sheet — Empty Compose -> 2s Paste Notice -> Google Maps -> Publish Confirmation */}
@@ -2520,112 +2703,114 @@ export function PrivilegeClientView({
         <style>{`@keyframes privSubViewIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }`}</style>
         {profileSubView === 'main' && (
           <div
-            className="space-y-4"
+            className="min-h-full flex flex-col justify-between gap-4"
             style={
               reducedMotion
                 ? undefined
                 : { animation: 'privSubViewIn 220ms cubic-bezier(0.32, 0.72, 0, 1) both' }
             }
           >
-            {/* Identity Summary Header (zero client number shown) */}
-            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.06]">
-              <div
-                className="w-12 h-12 rounded-full flex items-center justify-center text-[15px] font-extrabold text-white shrink-0 shadow-xs"
-                style={{
-                  background: 'linear-gradient(145deg, #0F172A 0%, #1E293B 100%)',
-                  boxShadow: `0 0 0 2px ${def.colors.badgeBorder}`,
-                }}
-              >
-                {activeProfile.initials}
+            <div className="space-y-4">
+              {/* Identity Summary Header (zero client number shown) */}
+              <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.06]">
+                <div
+                  className="w-12 h-12 rounded-full flex items-center justify-center text-[15px] font-extrabold text-white shrink-0 shadow-xs"
+                  style={{
+                    background: 'linear-gradient(145deg, #0F172A 0%, #1E293B 100%)',
+                    boxShadow: `0 0 0 2px ${def.colors.badgeBorder}`,
+                  }}
+                >
+                  {activeProfile.initials}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15.5px] font-bold text-[#111827] truncate">
+                    {activeProfile.fullName}
+                  </p>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10.5px] font-bold border"
+                      style={{
+                        backgroundColor: def.colors.badgeBg,
+                        color: def.colors.badgeText,
+                        borderColor: def.colors.badgeBorder,
+                      }}
+                    >
+                      Niveau {def.name}
+                    </span>
+                    <span className="text-[11.5px] text-[#6B7280] font-medium tnum">
+                      {activeProfile.pointsBalance} pts · {activeProfile.rentalsCount} location(s)
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[15.5px] font-bold text-[#111827] truncate">
-                  {activeProfile.fullName}
-                </p>
-                <div className="flex items-center gap-2 mt-1 flex-wrap">
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[10.5px] font-bold border"
-                    style={{
-                      backgroundColor: def.colors.badgeBg,
-                      color: def.colors.badgeText,
-                      borderColor: def.colors.badgeBorder,
-                    }}
-                  >
-                    Niveau {def.name}
+
+              {/* Client Personal Information */}
+              <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] divide-y divide-black/[0.05]">
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[12px] text-[#6B7280] font-medium">Nom complet</span>
+                  <span className="text-[13px] font-semibold text-[#111827]">
+                    {activeProfile.fullName}
                   </span>
-                  <span className="text-[11.5px] text-[#6B7280] font-medium tnum">
-                    {activeProfile.pointsBalance} pts · {activeProfile.rentalsCount} location(s)
+                </div>
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[12px] text-[#6B7280] font-medium">Téléphone</span>
+                  <span className="text-[13px] font-semibold text-[#111827] tnum">
+                    {activeProfile.phone || '—'}
+                  </span>
+                </div>
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[12px] text-[#6B7280] font-medium">Identifiant actuel</span>
+                  <span className="text-[12.5px] font-mono font-semibold text-[#0F172A]">
+                    @{activeProfile.username}
                   </span>
                 </div>
               </div>
-            </div>
 
-            {/* Client Personal Information */}
-            <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] divide-y divide-black/[0.05]">
-              <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <span className="text-[12px] text-[#6B7280] font-medium">Nom complet</span>
-                <span className="text-[13px] font-semibold text-[#111827]">
-                  {activeProfile.fullName}
-                </span>
-              </div>
-              <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <span className="text-[12px] text-[#6B7280] font-medium">Téléphone</span>
-                <span className="text-[13px] font-semibold text-[#111827] tnum">
-                  {activeProfile.phone || '—'}
-                </span>
-              </div>
-              <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <span className="text-[12px] text-[#6B7280] font-medium">Identifiant actuel</span>
-                <span className="text-[12.5px] font-mono font-semibold text-[#0F172A]">
-                  @{activeProfile.username}
-                </span>
-              </div>
-            </div>
-
-            {/* Compact 50/50 Sub-choice Row (Username | Password) */}
-            <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] grid grid-cols-2 divide-x divide-black/[0.06] overflow-hidden">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditUsername(activeProfile.username)
-                  setUsernameMsg(null)
-                  setProfileSubView('username')
-                }}
-                className="flex items-center justify-between gap-1.5 px-3 py-2.5 text-left hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors cursor-pointer"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <User className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
-                  <span className="text-[12.5px] font-semibold text-[#111827] truncate">
-                    Identifiant
+              {/* Compact 50/50 Sub-choice Row (Username | Password) */}
+              <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] grid grid-cols-2 divide-x divide-black/[0.06] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditUsername(activeProfile.username)
+                    setUsernameMsg(null)
+                    setProfileSubView('username')
+                  }}
+                  className="flex items-center justify-between gap-1.5 px-3 py-2.5 text-left hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <User className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
+                    <span className="text-[12.5px] font-semibold text-[#111827] truncate">
+                      Identifiant
+                    </span>
                   </span>
-                </span>
-                <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
-              </button>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+                </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentPassword('')
-                  setNewPassword('')
-                  setConfirmPassword('')
-                  setShowPassFields(false)
-                  setPasswordMsg(null)
-                  setProfileSubView('password')
-                }}
-                className="flex items-center justify-between gap-1.5 px-3 py-2.5 text-left hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors cursor-pointer"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <Lock className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
-                  <span className="text-[12.5px] font-semibold text-[#111827] truncate">
-                    Mot de passe
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentPassword('')
+                    setNewPassword('')
+                    setConfirmPassword('')
+                    setShowPassFields(false)
+                    setPasswordMsg(null)
+                    setProfileSubView('password')
+                  }}
+                  className="flex items-center justify-between gap-1.5 px-3 py-2.5 text-left hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Lock className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
+                    <span className="text-[12.5px] font-semibold text-[#111827] truncate">
+                      Mot de passe
+                    </span>
                   </span>
-                </span>
-                <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
-              </button>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+                </button>
+              </div>
             </div>
 
-            {/* Bottom-most Sign-out Row (asks Apple/iOS confirmation) */}
-            <div className="pt-1">
+            {/* Bottom-most Sign-out Row (calm white space above when sheet is uniform Apple height) */}
+            <div className="pt-2">
               <button
                 type="button"
                 onClick={() => setShowLogoutConfirm(true)}
@@ -2781,6 +2966,8 @@ export function PrivilegeClientView({
                 backgroundColor: 'rgba(15, 23, 42, 0.42)',
                 backdropFilter: 'blur(12px)',
                 WebkitBackdropFilter: 'blur(12px)',
+                touchAction: 'none',
+                overscrollBehavior: 'none',
               }}
               role="alertdialog"
               aria-modal="true"

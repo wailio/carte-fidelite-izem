@@ -55,11 +55,11 @@ export function PrivilegeHeroCardSurface({
         : 100
 
   return (
-    <div className="relative z-10 space-y-3.5">
+    <>
       {/* Ambient Blurred Tilted Card Layer */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-4 overflow-hidden"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
         style={{ filter: 'blur(3px)', opacity: ambientCardsOpacity }}
       >
         <div className="absolute -left-5 -top-5 w-[132px] -rotate-12">
@@ -73,24 +73,15 @@ export function PrivilegeHeroCardSurface({
       {/* Dark Ambient Veil for Crisp Foreground Contrast */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-4"
+        className="pointer-events-none absolute inset-0"
         style={{
           background:
             'radial-gradient(circle at 22% 18%, rgba(255,255,255,0.06), rgba(10,12,16,0.58) 72%)',
         }}
       />
 
-      {/* Top Crisp Specular Hairline */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-4 left-[8%] right-[8%] h-px"
-        style={{
-          background:
-            'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.48) 50%, transparent 100%)',
-        }}
-      />
-
-      {/* Emblem | Name + Tier Badge */}
+      <div className="relative z-10 space-y-3.5">
+        {/* Emblem | Name + Tier Badge */}
       <div className="relative z-10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
           <MetallicLionEmblem level={level} width={48} height={32} />
@@ -205,6 +196,7 @@ export function PrivilegeHeroCardSurface({
           <>Privilèges Platinum actifs — vos points continuent de s&apos;accumuler</>
         )}
       </p>
-    </div>
+      </div>
+    </>
   )
 }
