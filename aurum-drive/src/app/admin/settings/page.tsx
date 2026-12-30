@@ -1,24 +1,29 @@
 'use client'
 
-export const runtime = 'edge'
-
 import { useState, useEffect, useCallback } from 'react'
 import {
-  Shield,
-  Database,
-  Bell,
-  Palette,
   HardDrive,
   Trash2,
   RefreshCw,
-  CheckCircle2,
   AlertTriangle,
-  Layers,
-  ShoppingBag,
-  TrendingUp,
-  Package,
+  ChevronDown,
+  Plus,
+  RotateCcw,
+  Save,
+  X,
+  CheckCircle2,
 } from 'lucide-react'
 import { showIosToast, showIosConfirm } from '@/components/ui/ios-dialog'
+import { MetallicLionEmblem, PrivilegeCard } from '@/components/privilege/PrivilegeCard'
+import {
+  PRIVILEGE_LEVEL_ORDER,
+  PRIVILEGE_LEVELS,
+  PrivilegeLevel,
+  PrivilegeLevelsSnapshot,
+  PrivilegeProgramSettings,
+  getDefaultPrivilegeSnapshot,
+} from '@/lib/privilege-config'
+import { publishPrivilegeSettingsClient } from '@/hooks/usePrivilegeLevels'
 
 interface StorageAudit {
   totalFiles: number
@@ -31,22 +36,64 @@ interface StorageAudit {
   orphanFiles: { name: string; size: number; formattedSize: string; createdAt?: string }[]
 }
 
-interface DbCounts {
-  products: number | null
-  messages: number | null
-  orders: number | null
+function cloneSnapshot(s: PrivilegeLevelsSnapshot): PrivilegeLevelsSnapshot {
+  return {
+    silver: { threshold: s.silver.threshold, benefits: [...s.silver.benefits] },
+    gold: { threshold: s.gold.threshold, benefits: [...s.gold.benefits] },
+    platinum: { threshold: s.platinum.threshold, benefits: [...s.platinum.benefits] },
+  }
 }
 
 export default function AdminSettingsPage() {
+  // ── Left Column: Privilege Cards & Offer Settings ────────────────────────
+  const [settings, setSettings] = useState<PrivilegeProgramSettings>({
+    current: getDefaultPrivilegeSnapshot(),
+    previous: null,
+    updatedAt: null,
+    updatedBy: null,
+  })
+  const [draft, setDraft] = useState<PrivilegeLevelsSnapshot>(() =>
+    getDefaultPrivilegeSnapshot()
+  )
+  const [loadingSettings, setLoadingSettings] = useState(true)
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [restoredNotice, setRestoredNotice] = useState(false)
+  const [expandedLevel, setExpandedLevel] = useState<PrivilegeLevel | null>('silver')
+  const [newBenefitText, setNewBenefitText] = useState<Record<PrivilegeLevel, string>>({
+    silver: '',
+    gold: '',
+    platinum: '',
+  })
+
+  // ── Right Column: Compact Supabase Storage Audit ─────────────────────────
   const [audit, setAudit] = useState<StorageAudit | null>(null)
   const [loadingAudit, setLoadingAudit] = useState(true)
   const [cleaning, setCleaning] = useState(false)
-  const [dbCounts, setDbCounts] = useState<DbCounts>({ products: null, messages: null, orders: null })
+
+  const fetchSettings = useCallback(async () => {
+    setLoadingSettings(true)
+    try {
+      const res = await fetch('/api/admin/privilege/settings', { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        if (data?.settings?.current) {
+          const loaded = data.settings as PrivilegeProgramSettings
+          setSettings(loaded)
+          setDraft(cloneSnapshot(loaded.current))
+          setRestoredNotice(false)
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load privilege settings:', err)
+    } finally {
+      setLoadingSettings(false)
+    }
+  }, [])
 
   const fetchStorageAudit = useCallback(async () => {
     setLoadingAudit(true)
     try {
-      const res = await fetch('/api/admin/storage-cleanup')
+      const res = await fetch('/api/admin/storage-cleanup', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
         setAudit(data)
@@ -58,33 +105,144 @@ export default function AdminSettingsPage() {
     }
   }, [])
 
-  const fetchDbCounts = useCallback(async () => {
-    try {
-      const [prodsRes, ordersRes, salesRes] = await Promise.all([
-        fetch('/api/admin/products'),
-        fetch('/api/admin/orders'),
-        fetch('/api/admin/sales'),
-      ])
-
-      const prods = prodsRes.ok ? await prodsRes.json() : []
-      const orders = ordersRes.ok ? await ordersRes.json() : []
-      const sales = salesRes.ok ? await salesRes.json() : []
-
-      setDbCounts({
-        products: Array.isArray(prods) ? prods.length : 0,
-        messages: Array.isArray(orders) ? orders.length : 0,
-        orders: Array.isArray(sales) ? sales.length : 0,
-      })
-    } catch (err) {
-      console.error('Failed to fetch DB counts:', err)
-    }
-  }, [])
-
   useEffect(() => {
+    fetchSettings()
     fetchStorageAudit()
-    fetchDbCounts()
-  }, [fetchStorageAudit, fetchDbCounts])
+  }, [fetchSettings, fetchStorageAudit])
 
+  const isDirty = JSON.stringify(draft) !== JSON.stringify(settings.current)
+  const canRestoreLastOffer = Boolean(settings.previous) || isDirty
+
+  const handleRestoreLastOffer = () => {
+    // If there is a saved previous offer in DB (and we aren't already viewing it), restore it into draft.
+    // Otherwise restore the currently published offer into draft (discarding unsaved changes).
+    const prevDifferent =
+      settings.previous &&
+      JSON.stringify(settings.previous) !== JSON.stringify(draft)
+
+    if (prevDifferent && settings.previous) {
+      setDraft(cloneSnapshot(settings.previous))
+      setRestoredNotice(true)
+      showIosToast('Dernière offre chargée — cliquez sur Enregistrer pour la publier', 'info')
+    } else if (isDirty) {
+      setDraft(cloneSnapshot(settings.current))
+      setRestoredNotice(false)
+      showIosToast('Offre publiée actuelle restaurée dans l’éditeur', 'info')
+    }
+  }
+
+  const handleDiscardChanges = () => {
+    setDraft(cloneSnapshot(settings.current))
+    setRestoredNotice(false)
+  }
+
+  const handleSaveSettings = async () => {
+    const sPts = Math.trunc(Number(draft.silver.threshold) || 0)
+    const gPts = Math.trunc(Number(draft.gold.threshold) || 0)
+    const pPts = Math.trunc(Number(draft.platinum.threshold) || 0)
+
+    if (sPts < 0) {
+      showIosToast('Le seuil Silver doit être ≥ 0 points.', 'error')
+      return
+    }
+    if (gPts <= sPts) {
+      showIosToast('Le seuil Gold doit être supérieur au seuil Silver.', 'error')
+      return
+    }
+    if (pPts <= gPts) {
+      showIosToast('Le seuil Platinum doit être supérieur au seuil Gold.', 'error')
+      return
+    }
+
+    for (const lvl of PRIVILEGE_LEVEL_ORDER) {
+      const cleaned = draft[lvl].benefits.map((b) => b.trim()).filter(Boolean)
+      if (cleaned.length === 0) {
+        showIosToast(
+          `Ajoutez au moins un avantage pour la carte ${PRIVILEGE_LEVELS[lvl].name}.`,
+          'error'
+        )
+        return
+      }
+    }
+
+    setSavingSettings(true)
+    try {
+      const payload: PrivilegeLevelsSnapshot = {
+        silver: {
+          threshold: sPts,
+          benefits: draft.silver.benefits.map((b) => b.trim()).filter(Boolean),
+        },
+        gold: {
+          threshold: gPts,
+          benefits: draft.gold.benefits.map((b) => b.trim()).filter(Boolean),
+        },
+        platinum: {
+          threshold: pPts,
+          benefits: draft.platinum.benefits.map((b) => b.trim()).filter(Boolean),
+        },
+      }
+
+      const res = await fetch('/api/admin/privilege/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ levels: payload }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data?.error || 'Erreur lors de la sauvegarde')
+      }
+
+      const updated = data.settings as PrivilegeProgramSettings
+      setSettings(updated)
+      setDraft(cloneSnapshot(updated.current))
+      setRestoredNotice(false)
+      publishPrivilegeSettingsClient(updated.current)
+      showIosToast('Cartes et avantages enregistrés et publiés ✓', 'success')
+    } catch (err: any) {
+      showIosToast(err?.message || 'Erreur lors de la sauvegarde', 'error')
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
+  const updateThreshold = (lvl: PrivilegeLevel, rawVal: string) => {
+    const num = Math.max(0, Math.trunc(Number(rawVal) || 0))
+    setDraft((prev) => ({
+      ...prev,
+      [lvl]: { ...prev[lvl], threshold: num },
+    }))
+  }
+
+  const updateBenefitAt = (lvl: PrivilegeLevel, idx: number, value: string) => {
+    setDraft((prev) => {
+      const nextList = [...prev[lvl].benefits]
+      nextList[idx] = value
+      return { ...prev, [lvl]: { ...prev[lvl], benefits: nextList } }
+    })
+  }
+
+  const removeBenefitAt = (lvl: PrivilegeLevel, idx: number) => {
+    setDraft((prev) => {
+      if (prev[lvl].benefits.length <= 1) {
+        showIosToast('Chaque carte doit conserver au moins 1 avantage.', 'info')
+        return prev
+      }
+      const nextList = prev[lvl].benefits.filter((_, i) => i !== idx)
+      return { ...prev, [lvl]: { ...prev[lvl], benefits: nextList } }
+    })
+  }
+
+  const addBenefit = (lvl: PrivilegeLevel) => {
+    const clean = newBenefitText[lvl].trim()
+    if (!clean) return
+    setDraft((prev) => ({
+      ...prev,
+      [lvl]: { ...prev[lvl], benefits: [...prev[lvl].benefits, clean] },
+    }))
+    setNewBenefitText((prev) => ({ ...prev, [lvl]: '' }))
+  }
+
+  // ── Storage Actions ──────────────────────────────────────────────────────
   const handleCleanOrphans = async () => {
     if (!audit || audit.orphanCount === 0) {
       showIosToast('Aucun fichier orphelin à nettoyer ✓', 'info')
@@ -92,7 +250,7 @@ export default function AdminSettingsPage() {
     }
 
     const confirmed = await showIosConfirm({
-      title: 'Libérer l\'espace Supabase',
+      title: "Libérer l'espace Supabase",
       message: `Voulez-vous supprimer définitivement les ${audit.orphanCount} fichiers orphelins (${audit.orphanSizeFormatted}) du stockage Supabase ?`,
       confirmText: 'Nettoyer et libérer',
       isDestructive: true,
@@ -113,7 +271,7 @@ export default function AdminSettingsPage() {
       }
 
       const data = await res.json()
-      showIosToast(`${data.freedFormatted || ''} libérés avec succès dans Supabase ✓`, 'success')
+      showIosToast(`${data.freedFormatted || ''} libérés avec succès ✓`, 'success')
       await fetchStorageAudit()
     } catch (err: any) {
       showIosToast(err.message || 'Erreur lors du nettoyage', 'error')
@@ -146,19 +304,18 @@ export default function AdminSettingsPage() {
   }
 
   const totalSizeBytes = audit?.totalSizeBytes || 0
-  const FREE_TIER_BYTES = 1024 * 1024 * 1024 // 1 Go (Supabase free tier quota)
+  const FREE_TIER_BYTES = 1024 * 1024 * 1024 // 1 Go
   const usedPercentage = Math.min(100, (totalSizeBytes / FREE_TIER_BYTES) * 100)
+  const formattedPercent =
+    usedPercentage > 0 && usedPercentage < 0.1
+      ? '<0.1%'
+      : usedPercentage >= 0.1
+        ? `${usedPercentage.toFixed(1)}%`
+        : '0%'
 
-  let formattedPercent = '0%'
-  if (usedPercentage > 0 && usedPercentage < 0.1) {
-    formattedPercent = '<0.1%'
-  } else if (usedPercentage >= 0.1) {
-    formattedPercent = `${usedPercentage.toFixed(1)}%`
-  }
-
-  const ringRadius = 30
-  const ringCircumference = 2 * Math.PI * ringRadius // ~188.5
-  const visualProgress = totalSizeBytes > 0 ? Math.max(3, usedPercentage) : 0
+  const ringRadius = 22
+  const ringCircumference = 2 * Math.PI * ringRadius
+  const visualProgress = totalSizeBytes > 0 ? Math.max(4, usedPercentage) : 0
   const strokeDashoffset = ringCircumference - (visualProgress / 100) * ringCircumference
   const ringColor =
     usedPercentage > 85 ? '#EF4444' : usedPercentage > 65 ? '#F59E0B' : '#10B981'
@@ -172,364 +329,473 @@ export default function AdminSettingsPage() {
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
           borderBottom: '1px solid rgba(0, 0, 0, 0.05)',
-          padding: '24px 36px',
+          padding: '20px 32px',
           position: 'sticky',
           top: 0,
           zIndex: 40,
         }}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1
               style={{
                 fontFamily: 'var(--font-heading)',
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: 300,
                 color: '#0F172A',
                 letterSpacing: '-0.02em',
               }}
             >
-              Paramètres &amp; Infrastructure <span className="font-extrabold text-[#0F172A]">• Cloud &amp; Stockage</span>
+              Paramètres{' '}
+              <span className="font-extrabold text-[#0F172A]">• Cartes &amp; Stockage</span>
             </h1>
-            <p style={{ fontSize: 13, color: '#64748B', marginTop: 4 }}>
-              Gestion du stockage Supabase, base de données et déploiement Cloudflare
+            <p style={{ fontSize: 12.5, color: '#64748B', marginTop: 2 }}>
+              Configurez les seuils de points et les avantages de chaque carte Privilège
             </p>
           </div>
 
           <button
+            type="button"
             onClick={() => {
+              fetchSettings()
               fetchStorageAudit()
-              fetchDbCounts()
             }}
-            disabled={loadingAudit}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-[#0F172A] bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
+            disabled={loadingAudit || loadingSettings}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#0F172A] bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] shadow-2xs transition-colors cursor-pointer self-start sm:self-auto"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingAudit ? 'animate-spin text-[#0F172A]' : 'text-[#64748B]'}`} />
-            <span>Actualiser l&apos;état</span>
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${loadingAudit || loadingSettings ? 'animate-spin text-[#0F172A]' : 'text-[#64748B]'}`}
+            />
+            <span>Actualiser</span>
           </button>
         </div>
       </div>
 
-      <div style={{ padding: '36px', maxWidth: 880 }} className="space-y-6">
-        {/* ── Supabase Storage & Space Cleaner Card ── */}
-        <div
-          style={{
-            background: '#FFFFFF',
-            borderRadius: 24,
-            padding: '26px 28px',
-            border: '1px solid rgba(0, 0, 0, 0.06)',
-            boxShadow: '0 1px 2px rgba(15, 23, 42, 0.02), 0 4px 16px -2px rgba(15, 23, 42, 0.04), 0 12px 32px -4px rgba(15, 23, 42, 0.025)',
-          }}
-        >
-          <div className="flex items-start justify-between gap-4 mb-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
-                <HardDrive className="w-5 h-5" />
+      {/* Main Two-Column Grid: Left = Stacked Cards Editor, Right = Compact Storage Card */}
+      <div className="p-6 lg:p-8 max-w-[1220px]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* ── LEFT SIDE: Stacked Privilege Cards (1 per line, client hero design) ── */}
+          <div className="lg:col-span-8 space-y-4">
+            {/* Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl px-4 py-3 border border-black/[0.06] shadow-2xs">
+              <div className="min-w-0">
+                <p className="text-[13px] font-bold text-[#0F172A]">
+                  Offres &amp; Paliers des Cartes Privilège
+                </p>
+                <p className="text-[11.5px] text-[#64748B]">
+                  {restoredNotice
+                    ? 'Dernière offre restaurée — cliquez sur Enregistrer pour publier.'
+                    : isDirty
+                      ? 'Modifications non publiées.'
+                      : settings.updatedAt
+                        ? `Publiée le ${new Date(settings.updatedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+                        : 'Cliquez sur une carte pour modifier ses points et avantages.'}
+                </p>
               </div>
-              <div>
-                <h2 className="text-base font-bold text-[#0F172A]">Stockage Supabase (Photos &amp; Médias)</h2>
-                <p className="text-xs text-[#64748B] mt-0.5">Bucket &laquo; products &raquo; connecté à Cloudflare Pages</p>
+
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleRestoreLastOffer}
+                  disabled={!canRestoreLastOffer || savingSettings}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restaurer la dernière offre</span>
+                </button>
+
+                {isDirty && (
+                  <button
+                    type="button"
+                    onClick={handleDiscardChanges}
+                    disabled={savingSettings}
+                    className="px-2.5 py-2 rounded-xl text-xs font-semibold text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleSaveSettings}
+                  disabled={!isDirty || savingSettings}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#0F172A] hover:bg-[#1E293B] text-white shadow-xs transition-all cursor-pointer active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingSettings ? 'Publication…' : 'Enregistrer et publier'}</span>
+                </button>
               </div>
             </div>
 
-            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-              Synchronisé en direct
-            </span>
+            {/* 3 Stacked Cards (Silver, Gold, Platinum — 1 per line) */}
+            <div className="space-y-3.5">
+              {PRIVILEGE_LEVEL_ORDER.map((lvl, idx) => {
+                const def = PRIVILEGE_LEVELS[lvl]
+                const tierDraft = draft[lvl]
+                const isOpen = expandedLevel === lvl
+                const nextLvl = def.nextLevel
+                const nextThreshold = nextLvl ? draft[nextLvl].threshold : null
+
+                return (
+                  <div key={lvl} className="space-y-2">
+                    {/* Main Card Shape — Identical design to Client Hero Card */}
+                    <button
+                      type="button"
+                      onClick={() => setExpandedLevel((cur) => (cur === lvl ? null : lvl))}
+                      className="w-full text-left relative rounded-[24px] overflow-hidden p-4 shadow-[0_12px_30px_-12px_rgba(15,23,42,0.34)] cursor-pointer active:scale-[0.992] transition-transform duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584]"
+                      style={{
+                        backgroundImage: def.colors.clientFrameBg,
+                        border: `1px solid ${def.colors.clientFrameBorder}`,
+                      }}
+                    >
+                      {/* Ambient Blurred Tilted Card Layer */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 overflow-hidden opacity-40"
+                        style={{ filter: 'blur(3px)' }}
+                      >
+                        <div className="absolute -left-5 -top-5 w-[132px] -rotate-12">
+                          <PrivilegeCard level={lvl} variant="medium" />
+                        </div>
+                        <div className="absolute -right-4 top-2 w-[142px] rotate-[16deg] opacity-75">
+                          <PrivilegeCard level={lvl} variant="medium" />
+                        </div>
+                      </div>
+
+                      {/* Dark Ambient Veil */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            'radial-gradient(circle at 22% 18%, rgba(255,255,255,0.06), rgba(10,12,16,0.58) 72%)',
+                        }}
+                      />
+
+                      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        {/* Left: Emblem + Tier Badge + Title */}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <MetallicLionEmblem level={lvl} width={48} height={32} />
+                          <span aria-hidden="true" className="w-px h-8 bg-white/20 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider"
+                                style={{
+                                  backgroundImage: def.colors.metallicGradient,
+                                  color: '#111827',
+                                }}
+                              >
+                                {def.upperName}
+                              </span>
+                              <span className="text-[11px] font-medium text-white/65">
+                                Palier {idx + 1}
+                              </span>
+                            </div>
+                            <p className="text-[15.5px] font-bold text-white leading-tight mt-1">
+                              Carte {def.name}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Right: Frosted Mini Stats Pill + Expand Chevron */}
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <div className="rounded-[14px] px-3.5 py-2 bg-white/[0.08] border border-white/[0.12] backdrop-blur-md flex items-center gap-3">
+                            <div className="pr-3 border-r border-white/15">
+                              <p
+                                className="text-[18px] font-extrabold leading-none tnum"
+                                style={{ color: def.colors.cardBackAccent }}
+                              >
+                                {tierDraft.threshold}
+                              </p>
+                              <p className="text-[10px] font-medium text-white/70 mt-0.5">
+                                pts requis
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[13px] font-bold text-white leading-none tnum">
+                                {tierDraft.benefits.length}
+                              </p>
+                              <p className="text-[10px] font-medium text-white/70 mt-0.5">
+                                avantages
+                              </p>
+                            </div>
+                          </div>
+
+                          <div
+                            className={`w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white/85 transition-transform duration-200 ${
+                              isOpen ? 'rotate-180' : ''
+                            }`}
+                          >
+                            <ChevronDown className="w-4 h-4" />
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* Smooth Collapsible Editor for Threshold & Features */}
+                    <div
+                      className="grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      style={{
+                        gridTemplateRows: isOpen ? '1fr' : '0fr',
+                        opacity: isOpen ? 1 : 0,
+                      }}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="bg-white rounded-[20px] border border-black/[0.07] p-4 sm:p-5 shadow-xs space-y-4">
+                          {/* Points to Reach This Level */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <div>
+                              <label
+                                htmlFor={`threshold-${lvl}`}
+                                className="block text-[12.5px] font-bold text-[#0F172A]"
+                              >
+                                Points pour atteindre {def.name}
+                              </label>
+                              <p className="text-[11px] text-[#64748B] mt-0.5">
+                                {lvl === 'silver'
+                                  ? 'Seuil de départ (généralement 0 pt).'
+                                  : nextThreshold !== null
+                                    ? `Doit être compris entre ${draft.silver.threshold + 1} et ${nextThreshold - 1} pts.`
+                                    : `Doit être supérieur à ${draft.gold.threshold} pts (seuil Gold).`}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <input
+                                id={`threshold-${lvl}`}
+                                type="number"
+                                min={lvl === 'silver' ? 0 : draft.silver.threshold + 1}
+                                value={tierDraft.threshold}
+                                onChange={(e) => updateThreshold(lvl, e.target.value)}
+                                className="w-24 h-10 px-3 rounded-xl bg-white border border-[#CBD5E1] focus:border-[#0B7584] text-sm font-bold text-[#0F172A] text-right outline-none tnum"
+                              />
+                              <span className="text-xs font-semibold text-[#64748B]">pts</span>
+                            </div>
+                          </div>
+
+                          {/* Features List */}
+                          <div className="space-y-2">
+                            <p className="text-[12px] font-bold text-[#0F172A]">
+                              Avantages de la carte {def.name} ({tierDraft.benefits.length})
+                            </p>
+
+                            <div className="space-y-2">
+                              {tierDraft.benefits.map((benefit, bIdx) => (
+                                <div key={`${lvl}-b-${bIdx}`} className="flex items-center gap-2">
+                                  <span
+                                    className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold"
+                                    style={{
+                                      backgroundColor: def.colors.badgeBg,
+                                      color: def.colors.badgeText,
+                                      border: `1px solid ${def.colors.badgeBorder}`,
+                                    }}
+                                  >
+                                    {bIdx + 1}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={benefit}
+                                    onChange={(e) => updateBenefitAt(lvl, bIdx, e.target.value)}
+                                    placeholder="Libellé de l'avantage"
+                                    className="flex-1 h-9 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#0B7584] focus:bg-white text-[13px] text-[#0F172A] outline-none transition-colors"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => removeBenefitAt(lvl, bIdx)}
+                                    aria-label={`Supprimer l'avantage ${bIdx + 1}`}
+                                    className="w-8 h-8 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+
+                            {/* Add New Benefit */}
+                            <div className="flex items-center gap-2 pt-1.5">
+                              <input
+                                type="text"
+                                value={newBenefitText[lvl]}
+                                onChange={(e) =>
+                                  setNewBenefitText((prev) => ({
+                                    ...prev,
+                                    [lvl]: e.target.value,
+                                  }))
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault()
+                                    addBenefit(lvl)
+                                  }
+                                }}
+                                placeholder={`Ajouter un avantage ${def.name}…`}
+                                className="flex-1 h-9 px-3 rounded-xl bg-white border border-dashed border-[#CBD5E1] focus:border-[#0B7584] text-[12.5px] text-[#0F172A] outline-none transition-colors"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => addBenefit(lvl)}
+                                className="inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0F172A] text-xs font-semibold cursor-pointer transition-colors shrink-0"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Ajouter</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           </div>
 
-          {/* Metrics Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-            {/* Box 1: Espace total utilisé with thick empty from inside circular shape */}
-            <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] text-[#64748B] uppercase tracking-wider font-semibold">Espace total utilisé</p>
-                <p className="text-xl font-black text-[#0F172A] mt-1">
-                  {loadingAudit ? '...' : audit?.totalSizeFormatted || '0 Mo'}
-                </p>
-                <p className="text-[10px] text-[#94A3B8] mt-1 font-medium">
-                  {audit?.totalFiles || 0} fichiers &bull; Quota 1 Go
-                </p>
+          {/* ── RIGHT SIDE: Compact & Thinner Supabase Storage Card ── */}
+          <div className="lg:col-span-4 lg:sticky lg:top-24">
+            <div className="bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-xs space-y-3.5">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
+                    <HardDrive className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-[13px] font-bold text-[#0F172A] leading-tight truncate">
+                      Stockage Supabase (Photos &amp; Médias)
+                    </h2>
+                    <p className="text-[10.5px] text-[#64748B] truncate">
+                      Bucket « products » · Quota 1 Go
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              {/* Thick Empty From Inside Circular Shape */}
-              <div
-                className="relative flex items-center justify-center shrink-0 w-[72px] h-[72px]"
-                title={`Utilisation du stockage : ${formattedPercent} de 1 Go`}
-              >
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 76 76">
-                  {/* Thick Background Track (hollow / empty inside) */}
-                  <circle
-                    cx="38"
-                    cy="38"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="#E2E8F0"
-                    strokeWidth="8"
-                  />
-                  {/* Thick Foreground Progress Arc */}
-                  <circle
-                    cx="38"
-                    cy="38"
-                    r={ringRadius}
-                    fill="none"
-                    stroke={ringColor}
-                    strokeWidth="8"
-                    strokeLinecap="round"
-                    strokeDasharray={ringCircumference}
-                    strokeDashoffset={strokeDashoffset}
-                    className="transition-all duration-700 ease-out"
-                  />
-                </svg>
+              {/* Compact Usage + Mini Ring */}
+              <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] text-[#64748B] uppercase tracking-wider font-semibold">
+                    Espace utilisé
+                  </p>
+                  <p className="text-base font-extrabold text-[#0F172A] mt-0.5 tnum">
+                    {loadingAudit ? '…' : audit?.totalSizeFormatted || '0 Mo'}
+                  </p>
+                  <p className="text-[10px] text-[#94A3B8] mt-0.5">
+                    {audit?.totalFiles || 0} fichiers
+                  </p>
+                </div>
 
-                {/* Hollow Center Text */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none">
-                  <span className="text-[11px] font-bold text-[#0F172A] font-mono leading-none tracking-tight">
-                    {loadingAudit ? '...' : formattedPercent}
-                  </span>
-                  <span className="text-[8px] text-[#94A3B8] uppercase tracking-wider font-semibold mt-0.5">
-                    1 Go
+                <div
+                  className="relative flex items-center justify-center shrink-0 w-[54px] h-[54px]"
+                  title={`Utilisation : ${formattedPercent} de 1 Go`}
+                >
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 56 56">
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="#E2E8F0"
+                      strokeWidth="6"
+                    />
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r={ringRadius}
+                      fill="none"
+                      stroke={ringColor}
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={strokeDashoffset}
+                      className="transition-all duration-700 ease-out"
+                    />
+                  </svg>
+                  <span className="absolute text-[9.5px] font-bold text-[#0F172A] font-mono">
+                    {loadingAudit ? '…' : formattedPercent}
                   </span>
                 </div>
               </div>
-            </div>
 
-            <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
-              <div>
-                <p className="text-[11px] text-[#64748B] uppercase tracking-wider font-semibold">Fichiers actifs / En ligne</p>
-                <p className="text-xl font-black text-emerald-600 mt-1">
-                  {loadingAudit ? '...' : audit?.activeCount || 0}
-                </p>
-              </div>
-              <p className="text-[10px] text-[#94A3B8] mt-2 font-medium">Attachés au catalogue &amp; config</p>
-            </div>
-
-            <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex flex-col justify-between">
-              <div>
-                <p className="text-[11px] text-[#64748B] uppercase tracking-wider font-semibold">Fichiers orphelins</p>
-                <p className={`text-xl font-black mt-1 ${audit && audit.orphanCount > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
-                  {loadingAudit ? '...' : audit?.orphanCount || 0}
-                </p>
-              </div>
-              <p className="text-[10px] text-[#94A3B8] mt-2 font-medium">
-                {audit && audit.orphanCount > 0 ? `${audit.orphanSizeFormatted} récupérables` : 'Aucun espace gaspillé'}
-              </p>
-            </div>
-          </div>
-
-          {/* Action & Explanation */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-            <div className="space-y-1">
-              <p className="text-xs text-[#0F172A] font-bold flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Suppression automatique garantie à 100%</span>
-              </p>
-              <p className="text-[11px] text-[#64748B] max-w-lg leading-relaxed">
-                Toute suppression effectuée dans le panneau Produits efface immédiatement la ligne dans la base de données ET détruit physiquement les fichiers photos du stockage Supabase.
-              </p>
-            </div>
-
-            <button
-              onClick={handleCleanOrphans}
-              disabled={cleaning || loadingAudit || (audit?.orphanCount || 0) === 0}
-              className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 ${
-                audit && audit.orphanCount > 0
-                  ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-xs'
-                  : 'bg-[#F1F5F9] text-[#94A3B8] border border-[#E2E8F0] cursor-not-allowed'
-              }`}
-            >
-              {cleaning ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Nettoyage en cours...</span>
-                </>
-              ) : (
-                <>
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Libérer l&apos;espace ({audit?.orphanSizeFormatted || '0 Mo'})</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Detailed Orphan Files List (if any) */}
-          {audit && audit.orphanFiles && audit.orphanFiles.length > 0 && (
-            <div className="mt-4 pt-4 border-t border-[#E2E8F0]">
-              <p className="text-xs font-semibold text-amber-700 mb-2 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span>{audit.orphanFiles.length} fichier(s) orphelin(s) détecté(s) (non rattachés) :</span>
-              </p>
-              <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                {audit.orphanFiles.map((file) => (
-                  <div
-                    key={file.name}
-                    className="flex items-center justify-between text-xs px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg"
+              {/* Compact 2-cell counters */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
+                  <p className="text-[10px] text-[#64748B] font-semibold uppercase tracking-wide">
+                    Actifs
+                  </p>
+                  <p className="text-sm font-extrabold text-emerald-600 mt-0.5 tnum">
+                    {loadingAudit ? '…' : audit?.activeCount || 0}
+                  </p>
+                </div>
+                <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
+                  <p className="text-[10px] text-[#64748B] font-semibold uppercase tracking-wide">
+                    Orphelins
+                  </p>
+                  <p
+                    className={`text-sm font-extrabold mt-0.5 tnum ${
+                      audit && audit.orphanCount > 0 ? 'text-amber-600' : 'text-emerald-600'
+                    }`}
                   >
-                    <span className="font-mono text-[#334155] truncate max-w-md text-[11px]">{file.name}</span>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-[#94A3B8] text-[10px] font-medium">{file.formattedSize}</span>
-                      <button
-                        onClick={() => handleDeleteSingleFile(file.name)}
-                        className="text-red-600 hover:text-red-700 p-1 hover:bg-red-50 rounded transition-colors"
-                        title="Supprimer ce fichier"
+                    {loadingAudit ? '…' : audit?.orphanCount || 0}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 text-[10.5px] text-[#64748B]">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Nettoyage automatique lors des suppressions.</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCleanOrphans}
+                disabled={cleaning || loadingAudit || (audit?.orphanCount || 0) === 0}
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  audit && audit.orphanCount > 0
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-2xs'
+                    : 'bg-[#F1F5F9] text-[#94A3B8] border border-[#E2E8F0] cursor-not-allowed'
+                }`}
+              >
+                {cleaning ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Nettoyage…</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Libérer ({audit?.orphanSizeFormatted || '0 Mo'})</span>
+                  </>
+                )}
+              </button>
+
+              {audit && audit.orphanFiles && audit.orphanFiles.length > 0 && (
+                <div className="pt-2.5 border-t border-[#E2E8F0] space-y-1.5">
+                  <p className="text-[10.5px] font-semibold text-amber-700 flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" />
+                    <span>{audit.orphanFiles.length} fichier(s) orphelin(s)</span>
+                  </p>
+                  <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+                    {audit.orphanFiles.map((file) => (
+                      <div
+                        key={file.name}
+                        className="flex items-center justify-between text-[10.5px] px-2 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg gap-2"
                       >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
+                        <span className="font-mono text-[#334155] truncate">{file.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSingleFile(file.name)}
+                          className="text-red-600 hover:text-red-700 p-0.5 rounded shrink-0 cursor-pointer"
+                          title="Supprimer ce fichier"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* ── Supabase PostgreSQL Database Records Card ── */}
-        <div
-          style={{
-            background: '#FFFFFF',
-            borderRadius: 24,
-            padding: '26px 28px',
-            border: '1px solid #DFE3E8',
-            boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 16px -2px rgba(15, 23, 42, 0.05), 0 12px 32px -4px rgba(15, 23, 42, 0.03)',
-          }}
-        >
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
-              <Database className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-[#0F172A]">Base de Données PostgreSQL Supabase</h2>
-              <p className="text-xs text-[#64748B] mt-0.5">Tables synchronisées en temps réel</p>
+                </div>
+              )}
             </div>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-4 bg-[#F4F6F9] border border-[#E5E9EE] rounded-2xl flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-white border border-[#E2E8F0] text-[#0F172A] shadow-xs">
-                <Package className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-[11px] text-[#64748B] font-medium">Table &laquo; products &raquo;</p>
-                <p className="text-lg font-black text-[#0F172A]">
-                  {dbCounts.products === null ? '...' : `${dbCounts.products} modèles`}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 bg-[#F4F6F9] border border-[#E5E9EE] rounded-2xl flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-white border border-[#E2E8F0] text-[#0F172A] shadow-xs">
-                <ShoppingBag className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-[11px] text-[#64748B] font-medium">Table &laquo; messages &raquo;</p>
-                <p className="text-lg font-black text-[#0F172A]">
-                  {dbCounts.messages === null ? '...' : `${dbCounts.messages} commandes`}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 bg-[#F4F6F9] border border-[#E5E9EE] rounded-2xl flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-white border border-[#E2E8F0] text-[#0F172A] shadow-xs">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-[11px] text-[#64748B] font-medium">Table &laquo; orders &raquo;</p>
-                <p className="text-lg font-black text-[#0F172A]">
-                  {dbCounts.orders === null ? '...' : `${dbCounts.orders} ventes/leads`}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ── System Status Items ── */}
-        <div className="space-y-3">
-          {[
-            {
-              icon: Layers,
-              title: 'Déploiement Cloudflare & GitHub',
-              desc: 'Intégration continue via GitHub & runtime Edge Cloudflare Pages',
-              status: 'Connecté (Live)',
-              statusColor: '#047857',
-              statusBg: '#ECFDF5',
-              statusBorder: '#A7F3D0',
-            },
-            {
-              icon: Shield,
-              title: 'Sécurité & Accès',
-              desc: 'Sessions sécurisées et protection du panneau d\'administration',
-              status: 'Actif',
-              statusColor: '#047857',
-              statusBg: '#ECFDF5',
-              statusBorder: '#A7F3D0',
-            },
-            {
-              icon: Bell,
-              title: 'Notifications & Alertes',
-              desc: 'Alertes en direct lors de la réception de nouvelles commandes clients',
-              status: 'Actif',
-              statusColor: '#1D4ED8',
-              statusBg: '#EFF6FF',
-              statusBorder: '#BFDBFE',
-            },
-            {
-              icon: Palette,
-              title: 'Thème SaaS White Studio',
-              desc: 'Interface exclusive épurée blanche & marine haute performance',
-              status: 'Actif',
-              statusColor: '#1D4ED8',
-              statusBg: '#EFF6FF',
-              statusBorder: '#BFDBFE',
-            },
-          ].map((item, i) => (
-            <div
-              key={i}
-              style={{
-                background: '#FFFFFF',
-                borderRadius: 20,
-                padding: '16px 22px',
-                border: '1px solid #DFE3E8',
-                boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 14px -2px rgba(15, 23, 42, 0.05)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 16,
-              }}
-            >
-              <div
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 12,
-                  background: '#F8FAFC',
-                  border: '1px solid #E2E8F0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  color: '#0F172A',
-                }}
-              >
-                <item.icon className="w-5 h-5 text-[#0F172A]" />
-              </div>
-              <div style={{ flex: 1 }}>
-                <p style={{ fontSize: 14.5, fontWeight: 700, color: '#0F172A' }}>{item.title}</p>
-                <p style={{ fontSize: 12.5, color: '#64748B', marginTop: 2 }}>{item.desc}</p>
-              </div>
-              <span
-                style={{
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  color: item.statusColor,
-                  background: item.statusBg,
-                  border: `1px solid ${item.statusBorder}`,
-                  padding: '3px 10px',
-                  borderRadius: 99,
-                  flexShrink: 0,
-                }}
-              >
-                {item.status}
-              </span>
-            </div>
-          ))}
         </div>
       </div>
     </div>

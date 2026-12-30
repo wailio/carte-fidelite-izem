@@ -32,6 +32,7 @@ import {
   getLevelProgress,
   resolveLevelAfterPointsChange,
 } from '@/lib/privilege-config'
+import { usePrivilegeLevels } from '@/hooks/usePrivilegeLevels'
 import type { AdminClientDetail, PrivilegePointsEntryRecord } from '@/lib/privilege-repo'
 import { fleet } from '@/content/fleet'
 import { showIosConfirm, showIosToast } from '@/components/ui/ios-dialog'
@@ -451,6 +452,8 @@ export function ClientDetailDrawer({
   }
 
   // Live previews BEFORE saving points
+  const { snapshot: liveSnapshot } = usePrivilegeLevels()
+
   const rentalPtsParsed =
     rentalPoints.trim() !== '' ? Math.trunc(Number(rentalPoints)) : null
   const rentalNewBalance =
@@ -463,6 +466,7 @@ export function ClientDetailDrawer({
           currentLevel: detail.level,
           newBalance: rentalNewBalance,
           manualLevel: detail.manualLevel,
+          snapshot: liveSnapshot,
         })
       : null
 
@@ -480,10 +484,11 @@ export function ClientDetailDrawer({
           currentLevel: detail.level,
           newBalance: adjustNewBalance,
           manualLevel: detail.manualLevel,
+          snapshot: liveSnapshot,
         })
       : null
 
-  const progress = detail ? getLevelProgress(detail.level, detail.pointsBalance) : null
+  const progress = detail ? getLevelProgress(detail.level, detail.pointsBalance, liveSnapshot) : null
 
   return createPortal(
     <div

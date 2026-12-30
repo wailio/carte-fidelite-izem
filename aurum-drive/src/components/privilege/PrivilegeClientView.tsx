@@ -49,6 +49,7 @@ import {
 } from '@/components/privilege/PrivilegeUpgradeCeremony'
 import { unlockPrivilegeAudio } from '@/lib/privilege-sound'
 import { useBodyScrollLock } from '@/lib/privilege-scroll-lock'
+import { usePrivilegeLevels } from '@/hooks/usePrivilegeLevels'
 
 const PrivilegeCardIntro = dynamic(
   () => import('@/components/privilege/PrivilegeCardIntro').then((m) => m.PrivilegeCardIntro),
@@ -1699,6 +1700,8 @@ export function PrivilegeClientView({
       ? externalProfile
       : liveProfile
 
+  const { levels: liveLevels } = usePrivilegeLevels(activeProfile?.programLevels ?? null)
+
   // Launch Luxury Level-Up Ceremony automatically whenever unacknowledged promotion is pending.
   // Never auto-dismissed or skipped; stays open until the user taps "Continuer".
   useEffect(() => {
@@ -1997,8 +2000,8 @@ export function PrivilegeClientView({
     )
   }
 
-  const def = PRIVILEGE_LEVELS[activeProfile.level]
-  const nextDef = activeProfile.nextLevel ? PRIVILEGE_LEVELS[activeProfile.nextLevel] : null
+  const def = liveLevels[activeProfile.level]
+  const nextDef = activeProfile.nextLevel ? liveLevels[activeProfile.nextLevel] : null
   const recentRentals = activeProfile.rentals.slice(0, 3)
   const shellStyle = TIER_SHELL_STYLES[activeProfile.level]
 

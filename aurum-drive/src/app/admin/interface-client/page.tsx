@@ -23,6 +23,7 @@ import {
 import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import { PrivilegeClientView } from '@/components/privilege/PrivilegeClientView'
 import { showIosToast } from '@/components/ui/ios-dialog'
+import { usePrivilegeLevels } from '@/hooks/usePrivilegeLevels'
 
 const DEMO_CARD_HOLDERS: Record<
   PrivilegeLevel,
@@ -92,8 +93,15 @@ function InterfaceClientContent() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const def = PRIVILEGE_LEVELS[selectedLevel]
-  const holder = DEMO_CARD_HOLDERS[selectedLevel]
+  const { levels: liveLevels, snapshot: liveSnapshot } = usePrivilegeLevels()
+  const def = liveLevels[selectedLevel]
+  const holder = {
+    ...DEMO_CARD_HOLDERS[selectedLevel],
+    thresholdLabel:
+      selectedLevel === 'silver'
+        ? `${def.threshold} pts · Entrée`
+        : `${def.threshold} pts requis`,
+  }
   const levelIndex = PRIVILEGE_LEVEL_ORDER.indexOf(selectedLevel) + 1
 
   // Unified permanent URL shared across all Privilège cards (client is remembered automatically)
@@ -275,8 +283,14 @@ function InterfaceClientContent() {
                       </div>
                       <div className="space-y-1">
                         {PRIVILEGE_LEVEL_ORDER.map((lvl) => {
-                          const lvlDef = PRIVILEGE_LEVELS[lvl]
-                          const lvlHolder = DEMO_CARD_HOLDERS[lvl]
+                          const lvlDef = liveLevels[lvl]
+                          const lvlHolder = {
+                            ...DEMO_CARD_HOLDERS[lvl],
+                            thresholdLabel:
+                              lvl === 'silver'
+                                ? `${lvlDef.threshold} pts · Entrée`
+                                : `${lvlDef.threshold} pts requis`,
+                          }
                           const isSelected = lvl === selectedLevel
 
                           return (

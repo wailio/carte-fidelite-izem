@@ -17,12 +17,11 @@ import {
 import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import {
   PRIVILEGE_LEVEL_ORDER,
-  PRIVILEGE_LEVELS,
-  PRIVILEGE_THRESHOLDS,
   PrivilegeLevel,
   thresholdLevelForPoints,
   PRIVILEGE_LEVEL_RANK,
 } from '@/lib/privilege-config'
+import { usePrivilegeLevels } from '@/hooks/usePrivilegeLevels'
 import type { AdminClientDetail } from '@/lib/privilege-repo'
 import { showIosToast } from '@/components/ui/ios-dialog'
 
@@ -116,19 +115,21 @@ export function ClientCreateModal({
     }
   }, [firstName, lastName, usernameTouched])
 
+  const { levels, snapshot } = usePrivilegeLevels()
+
   if (!isMounted) return null
 
   const numericPts = Math.trunc(Number(initialPoints) || 0)
-  const minPtsForLevel = PRIVILEGE_THRESHOLDS[level]
-  const autoLevelByPts = thresholdLevelForPoints(numericPts)
+  const minPtsForLevel = levels[level].threshold
+  const autoLevelByPts = thresholdLevelForPoints(numericPts, snapshot)
   const effectiveLevel: PrivilegeLevel =
     PRIVILEGE_LEVEL_RANK[autoLevelByPts] > PRIVILEGE_LEVEL_RANK[level]
       ? autoLevelByPts
       : level
 
   function handleSelectLevel(lvl: PrivilegeLevel) {
-    const prevThreshold = PRIVILEGE_THRESHOLDS[level]
-    const nextThreshold = PRIVILEGE_THRESHOLDS[lvl]
+    const prevThreshold = levels[level].threshold
+    const nextThreshold = levels[lvl].threshold
     setLevel(lvl)
     const cur = initialPoints.trim() === '' ? null : Math.trunc(Number(initialPoints) || 0)
     if (cur === null || cur < nextThreshold || cur === prevThreshold) {
@@ -169,7 +170,7 @@ export function ClientCreateModal({
     setError('')
     if (numericPts < minPtsForLevel) {
       setError(
-        `Le minimum pour la carte ${PRIVILEGE_LEVELS[level].name} est de ${minPtsForLevel} points.`
+        `Le minimum pour la carte ${levels[level].name} est de ${minPtsForLevel} points.`
       )
       return
     }
@@ -200,7 +201,7 @@ export function ClientCreateModal({
 
       onCreated(data.client)
       setCreatedInfo({ client: data.client, plainPassword: password })
-      showIosToast(`Carte ${PRIVILEGE_LEVELS[data.client.level as PrivilegeLevel].name} créée pour ${data.client.fullName}`)
+      showIosToast(`Carte ${levels[data.client.level as PrivilegeLevel].name} créée pour ${data.client.fullName}`)
     } catch {
       setError('Erreur réseau lors de la création')
     } finally {
@@ -301,12 +302,12 @@ export function ClientCreateModal({
                   <span
                     className="px-2.5 py-0.5 rounded-full text-xs font-bold"
                     style={{
-                      background: PRIVILEGE_LEVELS[createdInfo.client.level].colors.badgeBg,
-                      color: PRIVILEGE_LEVELS[createdInfo.client.level].colors.badgeText,
-                      border: `1px solid ${PRIVILEGE_LEVELS[createdInfo.client.level].colors.badgeBorder}`,
+                      background: levels[createdInfo.client.level].colors.badgeBg,
+                      color: levels[createdInfo.client.level].colors.badgeText,
+                      border: `1px solid ${levels[createdInfo.client.level].colors.badgeBorder}`,
                     }}
                   >
-                    {PRIVILEGE_LEVELS[createdInfo.client.level].name} ·{' '}
+                    {levels[createdInfo.client.level].name} ·{' '}
                     {createdInfo.client.pointsBalance} pts
                   </span>
                 </div>
@@ -521,7 +522,7 @@ export function ClientCreateModal({
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {PRIVILEGE_LEVEL_ORDER.map((lvl) => {
-                      const def = PRIVILEGE_LEVELS[lvl]
+                      const def = levels[lvl]
                       const selected = effectiveLevel === lvl
                       return (
                         <button
@@ -549,7 +550,7 @@ export function ClientCreateModal({
                       <p className="text-[11px] text-emerald-700 font-medium mt-1.5 m-0 flex items-center gap-1">
                         <Sparkles className="w-3.5 h-3.5" />
                         Avec {numericPts} pts, la carte démarre automatiquement en{' '}
-                        <strong>{PRIVILEGE_LEVELS[autoLevelByPts].name}</strong>.
+                        <strong>{levels[autoLevelByPts].name}</strong>.
                       </p>
                     )}
                 </div>
@@ -588,13 +589,13 @@ export function ClientCreateModal({
                   </p>
                   <p className="text-xs text-slate-500 m-0">
                     Niveau{' '}
-                    <strong style={{ color: PRIVILEGE_LEVELS[effectiveLevel].colors.accentText }}>
-                      {PRIVILEGE_LEVELS[effectiveLevel].name}
+                    <strong style={{ color: levels[effectiveLevel].colors.accentText }}>
+                      {levels[effectiveLevel].name}
                     </strong>{' '}
                     · <span className="tnum">{numericPts} pts</span>
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-                    {PRIVILEGE_LEVELS[effectiveLevel].highlights.map((h) => (
+                    {levels[effectiveLevel].highlights.map((h) => (
                       <span
                         key={h.id}
                         className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10.5px] font-medium text-slate-700"

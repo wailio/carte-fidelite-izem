@@ -57,6 +57,20 @@ export const PRIVILEGE_THRESHOLDS: Record<PrivilegeLevel, number> = {
   platinum: 500,
 }
 
+export interface PrivilegeLevelOverride {
+  threshold: number
+  benefits: string[]
+}
+
+export type PrivilegeLevelsSnapshot = Record<PrivilegeLevel, PrivilegeLevelOverride>
+
+export interface PrivilegeProgramSettings {
+  current: PrivilegeLevelsSnapshot
+  previous: PrivilegeLevelsSnapshot | null
+  updatedAt: string | null
+  updatedBy: string | null
+}
+
 export const PRIVILEGE_COMMON_BENEFITS: string[] = [
   'Boisson offerte',
   'Parking aéroport offert',
@@ -232,13 +246,104 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
   },
 }
 
+export function getDefaultPrivilegeSnapshot(): PrivilegeLevelsSnapshot {
+  return {
+    silver: {
+      threshold: PRIVILEGE_LEVELS.silver.threshold,
+      benefits: [...PRIVILEGE_LEVELS.silver.benefits],
+    },
+    gold: {
+      threshold: PRIVILEGE_LEVELS.gold.threshold,
+      benefits: [...PRIVILEGE_LEVELS.gold.benefits],
+    },
+    platinum: {
+      threshold: PRIVILEGE_LEVELS.platinum.threshold,
+      benefits: [...PRIVILEGE_LEVELS.platinum.benefits],
+    },
+  }
+}
+
+export function normalizePrivilegeSnapshot(
+  raw?: Partial<Record<PrivilegeLevel, Partial<PrivilegeLevelOverride>>> | null
+): PrivilegeLevelsSnapshot {
+  const defaults = getDefaultPrivilegeSnapshot()
+  if (!raw) return defaults
+
+  const parseBenefits = (list: unknown, fallback: string[]): string[] => {
+    if (!Array.isArray(list)) return fallback
+    const cleaned = list
+      .map((item) => String(item ?? '').trim())
+      .filter((item) => item.length > 0)
+    return cleaned.length > 0 ? cleaned : fallback
+  }
+
+  const silverThreshold = Math.max(
+    0,
+    Math.round(Number(raw.silver?.threshold ?? defaults.silver.threshold) || 0)
+  )
+  const goldThreshold = Math.max(
+    silverThreshold + 1,
+    Math.round(Number(raw.gold?.threshold ?? defaults.gold.threshold) || defaults.gold.threshold)
+  )
+  const platinumThreshold = Math.max(
+    goldThreshold + 1,
+    Math.round(Number(raw.platinum?.threshold ?? defaults.platinum.threshold) || defaults.platinum.threshold)
+  )
+
+  return {
+    silver: {
+      threshold: silverThreshold,
+      benefits: parseBenefits(raw.silver?.benefits, defaults.silver.benefits),
+    },
+    gold: {
+      threshold: goldThreshold,
+      benefits: parseBenefits(raw.gold?.benefits, defaults.gold.benefits),
+    },
+    platinum: {
+      threshold: platinumThreshold,
+      benefits: parseBenefits(raw.platinum?.benefits, defaults.platinum.benefits),
+    },
+  }
+}
+
+export function resolvePrivilegeLevels(
+  snapshot?: PrivilegeLevelsSnapshot | null
+): Record<PrivilegeLevel, LevelDefinition> {
+  if (!snapshot) return PRIVILEGE_LEVELS
+  const norm = normalizePrivilegeSnapshot(snapshot)
+  return {
+    silver: {
+      ...PRIVILEGE_LEVELS.silver,
+      threshold: norm.silver.threshold,
+      nextThreshold: norm.gold.threshold,
+      benefits: norm.silver.benefits,
+    },
+    gold: {
+      ...PRIVILEGE_LEVELS.gold,
+      threshold: norm.gold.threshold,
+      nextThreshold: norm.platinum.threshold,
+      benefits: norm.gold.benefits,
+    },
+    platinum: {
+      ...PRIVILEGE_LEVELS.platinum,
+      threshold: norm.platinum.threshold,
+      nextThreshold: null,
+      benefits: norm.platinum.benefits,
+    },
+  }
+}
+
 export function isPrivilegeLevel(value: unknown): value is PrivilegeLevel {
   return value === 'silver' || value === 'gold' || value === 'platinum'
 }
 
-export function thresholdLevelForPoints(pointsBalance: number): PrivilegeLevel {
-  if (pointsBalance >= PRIVILEGE_THRESHOLDS.platinum) return 'platinum'
-  if (pointsBalance >= PRIVILEGE_THRESHOLDS.gold) return 'gold'
+export function thresholdLevelForPoints(
+  pointsBalance: number,
+  snapshot?: PrivilegeLevelsSnapshot | null
+): PrivilegeLevel {
+  const levels = resolvePrivilegeLevels(snapshot)
+  if (pointsBalance >= levels.platinum.threshold) return 'platinum'
+  if (pointsBalance >= levels.gold.threshold) return 'gold'
   return 'silver'
 }
 
@@ -246,13 +351,14 @@ export function resolveLevelAfterPointsChange(params: {
   currentLevel: PrivilegeLevel
   newBalance: number
   manualLevel?: boolean
+  snapshot?: PrivilegeLevelsSnapshot | null
 }): { nextLevel: PrivilegeLevel; autoChanged: boolean; direction: 'up' | 'down' | 'none' } {
-  const { currentLevel, newBalance, manualLevel = false } = params
-  const earned = thresholdLevelForPoints(newBalance)
+  const { currentLevel, newBalance, manualLevel = false, snapshot } = params
+  const earned = thresholdLevelForPoints(newBalance, snapshot)
   const currentRank = PRIVILEGE_LEVEL_RANK[currentLevel]
   const earnedRank = PRIVILEGE_LEVEL_RANK[earned]
 
-  // Automatic upgrade whenever threshold (300 or 500) is reached
+  // Automatic upgrade whenever threshold is reached
   if (earnedRank > currentRank) {
     return { nextLevel: earned, autoChanged: true, direction: 'up' }
   }
@@ -265,7 +371,11 @@ export function resolveLevelAfterPointsChange(params: {
   return { nextLevel: currentLevel, autoChanged: false, direction: 'none' }
 }
 
-export function getLevelProgress(level: PrivilegeLevel, pointsBalance: number): {
+export function getLevelProgress(
+  level: PrivilegeLevel,
+  pointsBalance: number,
+  snapshot?: PrivilegeLevelsSnapshot | null
+): {
   nextLevel: PrivilegeLevel | null
   nextThreshold: number | null
   pointsToNext: number
@@ -275,6 +385,7 @@ export function getLevelProgress(level: PrivilegeLevel, pointsBalance: number): 
   headlineStatus: string
 } {
   const safePts = Math.max(0, pointsBalance)
+  const levels = resolvePrivilegeLevels(snapshot)
   if (level === 'platinum') {
     return {
       nextLevel: null,
@@ -288,7 +399,7 @@ export function getLevelProgress(level: PrivilegeLevel, pointsBalance: number): 
   }
 
   const nextLevel = level === 'silver' ? 'gold' : 'platinum'
-  const nextThreshold = level === 'silver' ? PRIVILEGE_THRESHOLDS.gold : PRIVILEGE_THRESHOLDS.platinum
+  const nextThreshold = level === 'silver' ? levels.gold.threshold : levels.platinum.threshold
   const remaining = Math.max(0, nextThreshold - safePts)
   const pct = Math.max(0, Math.min(100, Math.round((safePts / nextThreshold) * 100)))
   const readyForNext = safePts >= nextThreshold
@@ -303,7 +414,7 @@ export function getLevelProgress(level: PrivilegeLevel, pointsBalance: number): 
     readyForNext,
     headlineStatus: readyForNext
       ? `${safePts} points atteints`
-      : `Plus que ${remaining} points avant ${PRIVILEGE_LEVELS[nextLevel].name}`,
+      : `Plus que ${remaining} points avant ${levels[nextLevel].name}`,
   }
 }
 

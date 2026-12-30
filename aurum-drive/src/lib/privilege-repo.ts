@@ -2,9 +2,14 @@ import {
   PRIVILEGE_LEVEL_RANK,
   PRIVILEGE_LEVELS,
   PrivilegeLevel,
+  PrivilegeLevelsSnapshot,
+  PrivilegeProgramSettings,
+  getDefaultPrivilegeSnapshot,
   getLevelProgress,
   isPrivilegeLevel,
+  normalizePrivilegeSnapshot,
   resolveLevelAfterPointsChange,
+  resolvePrivilegeLevels,
   thresholdLevelForPoints,
 } from './privilege-config'
 import {
@@ -98,6 +103,7 @@ export interface PrivilegeDatabase {
   rentals: PrivilegeRentalRecord[]
   pointsEntries: PrivilegePointsEntryRecord[]
   activityLog: PrivilegeActivityRecord[]
+  settings?: PrivilegeProgramSettings
 }
 
 export interface AdminRentalView extends PrivilegeRentalRecord {
@@ -172,6 +178,7 @@ export interface ClientSafeProfile {
   googleReviewComment: string | null
   googleReviewUpdatedAt: string | null
   rentals: ClientSafeRentalView[]
+  programLevels?: PrivilegeLevelsSnapshot
 }
 
 export interface DashboardSummary {
@@ -980,7 +987,8 @@ async function loadAllData(): Promise<PrivilegeDatabase> {
 function computeClientSummary(
   client: PrivilegeClientRecord,
   rentals: PrivilegeRentalRecord[],
-  pointsEntries: PrivilegePointsEntryRecord[]
+  pointsEntries: PrivilegePointsEntryRecord[],
+  snapshot?: PrivilegeLevelsSnapshot | null
 ): AdminClientSummary {
   const clientRentals = rentals.filter((r) => r.clientId === client.id)
   const clientPoints = pointsEntries.filter((e) => e.clientId === client.id)
@@ -990,7 +998,7 @@ function computeClientSummary(
   const totalSpent =
     client.pastSpending + clientRentals.reduce((acc, r) => acc + (Number(r.amount) || 0), 0)
 
-  const progress = getLevelProgress(client.level, pointsBalance)
+  const progress = getLevelProgress(client.level, pointsBalance, snapshot)
 
   return {
     id: client.id,
@@ -1047,7 +1055,7 @@ function isSameMonth(isoStr: string, ref: Date): boolean {
 export async function listAdminClients(): Promise<AdminClientSummary[]> {
   const db = await loadAllData()
   return db.clients
-    .map((c) => computeClientSummary(c, db.rentals, db.pointsEntries))
+    .map((c) => computeClientSummary(c, db.rentals, db.pointsEntries, db.settings?.current))
     .sort((a, b) => a.memberNumber.localeCompare(b.memberNumber))
 }
 
@@ -1056,7 +1064,7 @@ export async function getAdminClientDetail(clientId: string): Promise<AdminClien
   const client = db.clients.find((c) => c.id === clientId)
   if (!client) return null
 
-  const summary = computeClientSummary(client, db.rentals, db.pointsEntries)
+  const summary = computeClientSummary(client, db.rentals, db.pointsEntries, db.settings?.current)
   const pointsByRental = new Map<string, number>()
   for (const entry of db.pointsEntries) {
     if (entry.clientId === client.id && entry.rentalId) {
@@ -1096,7 +1104,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   const now = new Date()
 
   const summaries = db.clients.map((c) =>
-    computeClientSummary(c, db.rentals, db.pointsEntries)
+    computeClientSummary(c, db.rentals, db.pointsEntries, db.settings?.current)
   )
 
   const totalMembers = summaries.length
@@ -1297,11 +1305,15 @@ export async function createPrivilegeClient(
     const passwordHash = await hashPrivilegePassword(input.password)
     const nowIso = new Date().toISOString()
 
+    const dbSnapshot = await readLocalDatabase().catch(() => null)
+    const activeSnapshot = dbSnapshot?.settings?.current
+    const activeLevels = resolvePrivilegeLevels(activeSnapshot)
+
     // Ensure starting points never fall below the chosen level's threshold,
     // and starting level reflects points if they exceed the chosen threshold
-    const minPtsForChosen = PRIVILEGE_LEVELS[input.level].threshold
+    const minPtsForChosen = activeLevels[input.level].threshold
     const initialPts = Math.max(minPtsForChosen, Math.trunc(Number(input.initialPoints) || 0))
-    const earnedByPts = thresholdLevelForPoints(initialPts)
+    const earnedByPts = thresholdLevelForPoints(initialPts, activeSnapshot)
     const chosenRank = PRIVILEGE_LEVEL_RANK[input.level]
     const earnedRank = PRIVILEGE_LEVEL_RANK[earnedByPts]
     const finalLevel = earnedRank > chosenRank ? earnedByPts : input.level
@@ -1578,6 +1590,7 @@ export async function addClientRental(params: {
       currentLevel: client.level,
       newBalance,
       manualLevel: client.manualLevel,
+      snapshot: db.settings?.current,
     })
 
     const nextLastSeenLevel =
@@ -1749,6 +1762,7 @@ export async function adjustClientPoints(params: {
       currentLevel: client.level,
       newBalance,
       manualLevel: client.manualLevel,
+      snapshot: db.settings?.current,
     })
 
     const nextLastSeenLevel =
@@ -1882,6 +1896,7 @@ export async function updatePointsEntry(params: {
       currentLevel: client.level,
       newBalance,
       manualLevel: client.manualLevel,
+      snapshot: db.settings?.current,
     })
 
     const nextLastSeenLevel =
@@ -1987,6 +2002,7 @@ export async function deletePointsEntry(params: {
       currentLevel: client.level,
       newBalance,
       manualLevel: client.manualLevel,
+      snapshot: db.settings?.current,
     })
 
     const nextLastSeenLevel =
@@ -2090,6 +2106,7 @@ export async function deleteClientRental(params: {
       currentLevel: client.level,
       newBalance,
       manualLevel: client.manualLevel,
+      snapshot: db.settings?.current,
     })
 
     const nextLastSeenLevel =
@@ -2182,7 +2199,7 @@ export async function changeClientLevel(params: {
     const balance = db.pointsEntries
       .filter((e) => e.clientId === clientId)
       .reduce((acc, e) => acc + e.delta, 0)
-    const earned = thresholdLevelForPoints(balance)
+    const earned = thresholdLevelForPoints(balance, db.settings?.current)
     const manualLevel = PRIVILEGE_LEVEL_RANK[level] > PRIVILEGE_LEVEL_RANK[earned]
     const nextLastSeenLevel =
       PRIVILEGE_LEVEL_RANK[client.lastSeenLevel] > PRIVILEGE_LEVEL_RANK[level]
@@ -2396,7 +2413,8 @@ export async function getClientSafeProfile(clientId: string): Promise<ClientSafe
 
   const pointsEntries = db.pointsEntries.filter((e) => e.clientId === client.id)
   const pointsBalance = pointsEntries.reduce((acc, e) => acc + e.delta, 0)
-  const progress = getLevelProgress(client.level, pointsBalance)
+  const activeSnapshot = normalizePrivilegeSnapshot(db.settings?.current)
+  const progress = getLevelProgress(client.level, pointsBalance, activeSnapshot)
 
   const pointsByRental = new Map<string, number>()
   for (const e of pointsEntries) {
@@ -2448,6 +2466,7 @@ export async function getClientSafeProfile(clientId: string): Promise<ClientSafe
     googleReviewComment: client.googleReviewComment ?? null,
     googleReviewUpdatedAt: client.googleReviewUpdatedAt ?? null,
     rentals: safeRentals,
+    programLevels: activeSnapshot,
   }
 }
 
@@ -2683,5 +2702,50 @@ export async function recordClientGoogleReview(
     const profile = await getClientSafeProfile(clientId)
     if (!profile) throw new Error('Profil introuvable.')
     return profile
+  })
+}
+
+export async function getPrivilegeProgramSettings(): Promise<PrivilegeProgramSettings> {
+  const db = await readLocalDatabase()
+  const existing = db.settings
+  if (existing && existing.current) {
+    return {
+      current: normalizePrivilegeSnapshot(existing.current),
+      previous: existing.previous ? normalizePrivilegeSnapshot(existing.previous) : null,
+      updatedAt: existing.updatedAt ?? null,
+      updatedBy: existing.updatedBy ?? null,
+    }
+  }
+  return {
+    current: getDefaultPrivilegeSnapshot(),
+    previous: null,
+    updatedAt: null,
+    updatedBy: null,
+  }
+}
+
+export async function savePrivilegeProgramSettings(params: {
+  nextSnapshot: PrivilegeLevelsSnapshot
+  adminUsername: string
+}): Promise<PrivilegeProgramSettings> {
+  return runExclusive(async () => {
+    const db = await readLocalDatabase()
+    const prevCurrent = db.settings?.current
+      ? normalizePrivilegeSnapshot(db.settings.current)
+      : getDefaultPrivilegeSnapshot()
+    const nextCurrent = normalizePrivilegeSnapshot(params.nextSnapshot)
+    const nowIso = new Date().toISOString()
+
+    const changed = JSON.stringify(prevCurrent) !== JSON.stringify(nextCurrent)
+    const updated: PrivilegeProgramSettings = {
+      current: nextCurrent,
+      previous: changed ? prevCurrent : (db.settings?.previous ?? null),
+      updatedAt: nowIso,
+      updatedBy: params.adminUsername,
+    }
+
+    db.settings = updated
+    await writeLocalDatabase(db)
+    return updated
   })
 }
