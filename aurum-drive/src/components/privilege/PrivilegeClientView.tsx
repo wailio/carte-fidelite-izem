@@ -42,6 +42,7 @@ import {
 import type { ClientSafeProfile } from '@/lib/privilege-repo'
 import { MetallicLionEmblem, PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import { PrivilegeHeroCardSurface } from '@/components/privilege/PrivilegeHeroCardSurface'
+import { PrivilegeGoogleReviewsMarquee } from '@/components/privilege/PrivilegeGoogleReviewsMarquee'
 import {
   AnchoredBoxMetrics,
   computeAnchoredMetrics,
@@ -2323,6 +2324,9 @@ export function PrivilegeClientView({
             )}
           </span>
         </button>
+
+        {/* Horizontal Google Reviews Strip (slowly drifting left, swipeable, randomized start, >= 2.5 visible) */}
+        <PrivilegeGoogleReviewsMarquee reducedMotion={reducedMotion} />
 
         {/* Assistance 24/7 — Minimal understated text link bar (no card shape, no square icon box) */}
         <section
