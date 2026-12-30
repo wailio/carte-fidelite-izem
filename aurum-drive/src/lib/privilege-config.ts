@@ -19,8 +19,10 @@ export interface LevelDefinition {
   threshold: number
   nextLevel: PrivilegeLevel | null
   nextThreshold: number | null
-  highlights: [LevelHighlight, LevelHighlight, LevelHighlight]
+  highlights: LevelHighlight[]
   benefits: string[]
+  /** Full configured list (including hidden items) for admin settings UI */
+  benefitItems?: PrivilegeBenefitItem[]
   /** Exclusively newly unlocked privileges when entering this level (excludes lower-tier basics) */
   exclusiveNewBenefits: ExclusiveNewBenefit[]
   // Visual palette derived from reference mockups
@@ -57,9 +59,17 @@ export const PRIVILEGE_THRESHOLDS: Record<PrivilegeLevel, number> = {
   platinum: 500,
 }
 
+export interface PrivilegeBenefitItem {
+  label: string
+  visible: boolean
+}
+
 export interface PrivilegeLevelOverride {
   threshold: number
+  /** Client-facing list of visible benefits (auto-derived from benefitItems where visible === true) */
   benefits: string[]
+  /** Canonical admin list including visibility toggle state for each benefit */
+  benefitItems?: PrivilegeBenefitItem[]
 }
 
 export type PrivilegeLevelsSnapshot = Record<PrivilegeLevel, PrivilegeLevelOverride>
@@ -246,20 +256,120 @@ export const PRIVILEGE_LEVELS: Record<PrivilegeLevel, LevelDefinition> = {
   },
 }
 
+export function getLevelBenefitItems(override?: Partial<PrivilegeLevelOverride> | null): PrivilegeBenefitItem[] {
+  if (override?.benefitItems && Array.isArray(override.benefitItems)) {
+    return override.benefitItems
+      .map((item) => ({
+        label: String(item?.label ?? '').trim(),
+        visible: item?.visible !== false,
+      }))
+      .filter((item) => item.label.length > 0)
+  }
+  if (override?.benefits && Array.isArray(override.benefits)) {
+    return override.benefits
+      .map((label) => ({
+        label: String(label ?? '').trim(),
+        visible: true,
+      }))
+      .filter((item) => item.label.length > 0)
+  }
+  return []
+}
+
+function inferHighlightIcon(label: string): LevelHighlight['icon'] {
+  const lower = label.toLowerCase()
+  if (lower.includes('%') || lower.includes('remise') || lower.includes('réduction') || lower.includes('reduction')) return 'percent'
+  if (lower.includes('km')) return 'gauge'
+  if (lower.includes('lavage') || lower.includes('nettoyage') || lower.includes('vip')) return 'sparkles'
+  if (lower.includes('plein') || lower.includes('carburant') || lower.includes('essence')) return 'fuel'
+  if (lower.includes('parking')) return 'parking'
+  if (lower.includes('aéroport') || lower.includes('aeroport') || lower.includes('livraison')) return 'plane'
+  if (lower.includes('boisson') || lower.includes('café') || lower.includes('cafe')) return 'coffee'
+  return 'sparkles'
+}
+
+function toCompactHighlightLabel(label: string): string {
+  const lower = label.toLowerCase()
+  const pctMatch = label.match(/[-−]?\s*\d+\s*%/)
+  if (pctMatch) return pctMatch[0].replace('-', '−').replace(/\s+/g, ' ').trim()
+  const kmMatch = label.match(/\d+\s*km\s*\/\s*jour/i)
+  if (kmMatch) return kmMatch[0].replace(/\s*\/\s*/, '/').trim()
+  if (lower.includes('lavage offert')) return 'Lavage offert'
+  if (lower.includes('plein offert')) return 'Plein offert'
+  if (lower.includes('parking aéroport') || lower.includes('parking aeroport')) return 'Parking aéroport'
+  if (lower.includes('livraison') && (lower.includes('aéroport') || lower.includes('aeroport'))) return 'Livraison aéroport'
+  if (lower.includes('boisson offerte')) return 'Boisson offerte'
+  if (lower.includes('siège bébé') || lower.includes('siege bebe')) return 'Siège bébé gratuit'
+  if (label.length <= 22) return label
+  return label.slice(0, 20).trimEnd() + '…'
+}
+
+function matchesDefaultHighlight(highlight: LevelHighlight, benefitLabel: string): boolean {
+  const lower = benefitLabel.toLowerCase()
+  if (highlight.id === 'mileage') return lower.includes('km')
+  if (highlight.id === 'parking') return lower.includes('parking')
+  if (highlight.id === 'delivery') return lower.includes('livraison') && (lower.includes('aéroport') || lower.includes('aeroport'))
+  if (highlight.id === 'discount') return lower.includes('%') || lower.includes('remise') || lower.includes('réduction')
+  if (highlight.id === 'wash') return lower.includes('lavage')
+  if (highlight.id === 'fuel') return lower.includes('plein') || lower.includes('carburant')
+  return false
+}
+
+export function deriveLevelHighlights(
+  level: PrivilegeLevel,
+  visibleBenefits: string[]
+): LevelHighlight[] {
+  if (visibleBenefits.length === 0) return []
+  const defaults = PRIVILEGE_LEVELS[level].highlights
+  const usedBenefitIndexes = new Set<number>()
+  const result: LevelHighlight[] = []
+
+  // First pass: keep preferred default tile order whenever a matching visible benefit exists
+  for (const h of defaults) {
+    const matchIdx = visibleBenefits.findIndex(
+      (b, idx) => !usedBenefitIndexes.has(idx) && matchesDefaultHighlight(h, b)
+    )
+    if (matchIdx !== -1) {
+      usedBenefitIndexes.add(matchIdx)
+      const matched = visibleBenefits[matchIdx]
+      result.push({
+        id: h.id,
+        label: toCompactHighlightLabel(matched),
+        icon: h.icon,
+      })
+    }
+  }
+
+  // Second pass: if fewer than 3 tiles matched (e.g. a default was turned OFF), fill from remaining visible benefits
+  if (result.length < 3) {
+    for (let i = 0; i < visibleBenefits.length && result.length < 3; i++) {
+      if (usedBenefitIndexes.has(i)) continue
+      const label = visibleBenefits[i]
+      usedBenefitIndexes.add(i)
+      result.push({
+        id: `custom-${i}-${label.slice(0, 12).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        label: toCompactHighlightLabel(label),
+        icon: inferHighlightIcon(label),
+      })
+    }
+  }
+
+  return result.slice(0, 3)
+}
+
 export function getDefaultPrivilegeSnapshot(): PrivilegeLevelsSnapshot {
+  const build = (lvl: PrivilegeLevel): PrivilegeLevelOverride => {
+    const benefits = [...PRIVILEGE_LEVELS[lvl].benefits]
+    return {
+      threshold: PRIVILEGE_LEVELS[lvl].threshold,
+      benefits,
+      benefitItems: benefits.map((label) => ({ label, visible: true })),
+    }
+  }
   return {
-    silver: {
-      threshold: PRIVILEGE_LEVELS.silver.threshold,
-      benefits: [...PRIVILEGE_LEVELS.silver.benefits],
-    },
-    gold: {
-      threshold: PRIVILEGE_LEVELS.gold.threshold,
-      benefits: [...PRIVILEGE_LEVELS.gold.benefits],
-    },
-    platinum: {
-      threshold: PRIVILEGE_LEVELS.platinum.threshold,
-      benefits: [...PRIVILEGE_LEVELS.platinum.benefits],
-    },
+    silver: build('silver'),
+    gold: build('gold'),
+    platinum: build('platinum'),
   }
 }
 
@@ -269,12 +379,39 @@ export function normalizePrivilegeSnapshot(
   const defaults = getDefaultPrivilegeSnapshot()
   if (!raw) return defaults
 
-  const parseBenefits = (list: unknown, fallback: string[]): string[] => {
-    if (!Array.isArray(list)) return fallback
-    const cleaned = list
-      .map((item) => String(item ?? '').trim())
-      .filter((item) => item.length > 0)
-    return cleaned.length > 0 ? cleaned : fallback
+  const parseOverride = (
+    rawTier: Partial<PrivilegeLevelOverride> | undefined,
+    fallback: PrivilegeLevelOverride,
+    threshold: number
+  ): PrivilegeLevelOverride => {
+    let benefitItems: PrivilegeBenefitItem[]
+
+    if (rawTier?.benefitItems && Array.isArray(rawTier.benefitItems)) {
+      const cleaned = rawTier.benefitItems
+        .map((item) => ({
+          label: String(item?.label ?? '').trim(),
+          visible: item?.visible !== false,
+        }))
+        .filter((item) => item.label.length > 0)
+      benefitItems = cleaned.length > 0 ? cleaned : fallback.benefitItems ?? fallback.benefits.map((label) => ({ label, visible: true }))
+    } else if (rawTier?.benefits && Array.isArray(rawTier.benefits)) {
+      const cleaned = rawTier.benefits
+        .map((item) => String(item ?? '').trim())
+        .filter((item) => item.length > 0)
+      const list = cleaned.length > 0 ? cleaned : fallback.benefits
+      benefitItems = list.map((label) => ({ label, visible: true }))
+    } else {
+      benefitItems = (fallback.benefitItems ?? fallback.benefits.map((label) => ({ label, visible: true }))).map(
+        (item) => ({ ...item })
+      )
+    }
+
+    const visibleBenefits = benefitItems.filter((i) => i.visible).map((i) => i.label)
+    return {
+      threshold,
+      benefits: visibleBenefits,
+      benefitItems,
+    }
   }
 
   const silverThreshold = Math.max(
@@ -291,18 +428,9 @@ export function normalizePrivilegeSnapshot(
   )
 
   return {
-    silver: {
-      threshold: silverThreshold,
-      benefits: parseBenefits(raw.silver?.benefits, defaults.silver.benefits),
-    },
-    gold: {
-      threshold: goldThreshold,
-      benefits: parseBenefits(raw.gold?.benefits, defaults.gold.benefits),
-    },
-    platinum: {
-      threshold: platinumThreshold,
-      benefits: parseBenefits(raw.platinum?.benefits, defaults.platinum.benefits),
-    },
+    silver: parseOverride(raw.silver, defaults.silver, silverThreshold),
+    gold: parseOverride(raw.gold, defaults.gold, goldThreshold),
+    platinum: parseOverride(raw.platinum, defaults.platinum, platinumThreshold),
   }
 }
 
@@ -317,18 +445,24 @@ export function resolvePrivilegeLevels(
       threshold: norm.silver.threshold,
       nextThreshold: norm.gold.threshold,
       benefits: norm.silver.benefits,
+      benefitItems: norm.silver.benefitItems,
+      highlights: deriveLevelHighlights('silver', norm.silver.benefits),
     },
     gold: {
       ...PRIVILEGE_LEVELS.gold,
       threshold: norm.gold.threshold,
       nextThreshold: norm.platinum.threshold,
       benefits: norm.gold.benefits,
+      benefitItems: norm.gold.benefitItems,
+      highlights: deriveLevelHighlights('gold', norm.gold.benefits),
     },
     platinum: {
       ...PRIVILEGE_LEVELS.platinum,
       threshold: norm.platinum.threshold,
       nextThreshold: null,
       benefits: norm.platinum.benefits,
+      benefitItems: norm.platinum.benefitItems,
+      highlights: deriveLevelHighlights('platinum', norm.platinum.benefits),
     },
   }
 }

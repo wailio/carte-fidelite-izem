@@ -18,10 +18,12 @@ import { MetallicLionEmblem, PrivilegeCard } from '@/components/privilege/Privil
 import {
   PRIVILEGE_LEVEL_ORDER,
   PRIVILEGE_LEVELS,
+  PrivilegeBenefitItem,
   PrivilegeLevel,
   PrivilegeLevelsSnapshot,
   PrivilegeProgramSettings,
   getDefaultPrivilegeSnapshot,
+  getLevelBenefitItems,
 } from '@/lib/privilege-config'
 import { publishPrivilegeSettingsClient } from '@/hooks/usePrivilegeLevels'
 
@@ -37,10 +39,21 @@ interface StorageAudit {
 }
 
 function cloneSnapshot(s: PrivilegeLevelsSnapshot): PrivilegeLevelsSnapshot {
+  const cloneTier = (lvl: PrivilegeLevel) => {
+    const items = getLevelBenefitItems(s[lvl]).map((item) => ({
+      label: item.label,
+      visible: item.visible !== false,
+    }))
+    return {
+      threshold: s[lvl].threshold,
+      benefitItems: items,
+      benefits: items.filter((item) => item.visible).map((item) => item.label),
+    }
+  }
   return {
-    silver: { threshold: s.silver.threshold, benefits: [...s.silver.benefits] },
-    gold: { threshold: s.gold.threshold, benefits: [...s.gold.benefits] },
-    platinum: { threshold: s.platinum.threshold, benefits: [...s.platinum.benefits] },
+    silver: cloneTier('silver'),
+    gold: cloneTier('gold'),
+    platinum: cloneTier('platinum'),
   }
 }
 
@@ -78,8 +91,13 @@ export default function AdminSettingsPage() {
         const data = await res.json()
         if (data?.settings?.current) {
           const loaded = data.settings as PrivilegeProgramSettings
-          setSettings(loaded)
-          setDraft(cloneSnapshot(loaded.current))
+          const normalizedSettings: PrivilegeProgramSettings = {
+            ...loaded,
+            current: cloneSnapshot(loaded.current),
+            previous: loaded.previous ? cloneSnapshot(loaded.previous) : null,
+          }
+          setSettings(normalizedSettings)
+          setDraft(cloneSnapshot(normalizedSettings.current))
           setRestoredNotice(false)
         }
       }
@@ -155,8 +173,10 @@ export default function AdminSettingsPage() {
     }
 
     for (const lvl of PRIVILEGE_LEVEL_ORDER) {
-      const cleaned = draft[lvl].benefits.map((b) => b.trim()).filter(Boolean)
-      if (cleaned.length === 0) {
+      const cleanedItems = getLevelBenefitItems(draft[lvl])
+        .map((item) => ({ label: item.label.trim(), visible: item.visible }))
+        .filter((item) => item.label.length > 0)
+      if (cleanedItems.length === 0) {
         showIosToast(
           `Ajoutez au moins un avantage pour la carte ${PRIVILEGE_LEVELS[lvl].name}.`,
           'error'
@@ -167,19 +187,21 @@ export default function AdminSettingsPage() {
 
     setSavingSettings(true)
     try {
+      const buildTierPayload = (lvl: PrivilegeLevel, threshold: number) => {
+        const items: PrivilegeBenefitItem[] = getLevelBenefitItems(draft[lvl])
+          .map((item) => ({ label: item.label.trim(), visible: item.visible !== false }))
+          .filter((item) => item.label.length > 0)
+        return {
+          threshold,
+          benefitItems: items,
+          benefits: items.filter((i) => i.visible).map((i) => i.label),
+        }
+      }
+
       const payload: PrivilegeLevelsSnapshot = {
-        silver: {
-          threshold: sPts,
-          benefits: draft.silver.benefits.map((b) => b.trim()).filter(Boolean),
-        },
-        gold: {
-          threshold: gPts,
-          benefits: draft.gold.benefits.map((b) => b.trim()).filter(Boolean),
-        },
-        platinum: {
-          threshold: pPts,
-          benefits: draft.platinum.benefits.map((b) => b.trim()).filter(Boolean),
-        },
+        silver: buildTierPayload('silver', sPts),
+        gold: buildTierPayload('gold', gPts),
+        platinum: buildTierPayload('platinum', pPts),
       }
 
       const res = await fetch('/api/admin/privilege/settings', {
@@ -193,10 +215,15 @@ export default function AdminSettingsPage() {
       }
 
       const updated = data.settings as PrivilegeProgramSettings
-      setSettings(updated)
-      setDraft(cloneSnapshot(updated.current))
+      const normalizedUpdated: PrivilegeProgramSettings = {
+        ...updated,
+        current: cloneSnapshot(updated.current),
+        previous: updated.previous ? cloneSnapshot(updated.previous) : null,
+      }
+      setSettings(normalizedUpdated)
+      setDraft(cloneSnapshot(normalizedUpdated.current))
       setRestoredNotice(false)
-      publishPrivilegeSettingsClient(updated.current)
+      publishPrivilegeSettingsClient(normalizedUpdated.current)
       showIosToast('Cartes et avantages enregistrés et publiés ✓', 'success')
     } catch (err: any) {
       showIosToast(err?.message || 'Erreur lors de la sauvegarde', 'error')
@@ -215,30 +242,70 @@ export default function AdminSettingsPage() {
 
   const updateBenefitAt = (lvl: PrivilegeLevel, idx: number, value: string) => {
     setDraft((prev) => {
-      const nextList = [...prev[lvl].benefits]
-      nextList[idx] = value
-      return { ...prev, [lvl]: { ...prev[lvl], benefits: nextList } }
+      const items = (prev[lvl].benefitItems ?? getLevelBenefitItems(prev[lvl])).map((i) => ({ ...i }))
+      if (!items[idx]) return prev
+      items[idx] = { ...items[idx], label: value }
+      return {
+        ...prev,
+        [lvl]: {
+          ...prev[lvl],
+          benefitItems: items,
+          benefits: items.filter((i) => i.visible && i.label.trim().length > 0).map((i) => i.label.trim()),
+        },
+      }
+    })
+  }
+
+  const toggleBenefitVisibilityAt = (lvl: PrivilegeLevel, idx: number) => {
+    setDraft((prev) => {
+      const items = (prev[lvl].benefitItems ?? getLevelBenefitItems(prev[lvl])).map((i) => ({ ...i }))
+      if (!items[idx]) return prev
+      items[idx] = { ...items[idx], visible: !items[idx].visible }
+      return {
+        ...prev,
+        [lvl]: {
+          ...prev[lvl],
+          benefitItems: items,
+          benefits: items.filter((i) => i.visible && i.label.trim().length > 0).map((i) => i.label.trim()),
+        },
+      }
     })
   }
 
   const removeBenefitAt = (lvl: PrivilegeLevel, idx: number) => {
     setDraft((prev) => {
-      if (prev[lvl].benefits.length <= 1) {
+      const items = (prev[lvl].benefitItems ?? getLevelBenefitItems(prev[lvl])).map((i) => ({ ...i }))
+      if (items.length <= 1) {
         showIosToast('Chaque carte doit conserver au moins 1 avantage.', 'info')
         return prev
       }
-      const nextList = prev[lvl].benefits.filter((_, i) => i !== idx)
-      return { ...prev, [lvl]: { ...prev[lvl], benefits: nextList } }
+      const nextItems = items.filter((_, i) => i !== idx)
+      return {
+        ...prev,
+        [lvl]: {
+          ...prev[lvl],
+          benefitItems: nextItems,
+          benefits: nextItems.filter((i) => i.visible && i.label.trim().length > 0).map((i) => i.label.trim()),
+        },
+      }
     })
   }
 
   const addBenefit = (lvl: PrivilegeLevel) => {
     const clean = newBenefitText[lvl].trim()
     if (!clean) return
-    setDraft((prev) => ({
-      ...prev,
-      [lvl]: { ...prev[lvl], benefits: [...prev[lvl].benefits, clean] },
-    }))
+    setDraft((prev) => {
+      const items = (prev[lvl].benefitItems ?? getLevelBenefitItems(prev[lvl])).map((i) => ({ ...i }))
+      const nextItems = [...items, { label: clean, visible: true }]
+      return {
+        ...prev,
+        [lvl]: {
+          ...prev[lvl],
+          benefitItems: nextItems,
+          benefits: nextItems.filter((i) => i.visible && i.label.trim().length > 0).map((i) => i.label.trim()),
+        },
+      }
+    })
     setNewBenefitText((prev) => ({ ...prev, [lvl]: '' }))
   }
 
@@ -514,10 +581,13 @@ export default function AdminSettingsPage() {
                             </div>
                             <div>
                               <p className="text-[13px] font-bold text-white leading-none tnum">
-                                {tierDraft.benefits.length}
+                                {(tierDraft.benefitItems ?? []).filter((i) => i.visible).length}
+                                <span className="text-white/50 font-medium">
+                                  /{(tierDraft.benefitItems ?? tierDraft.benefits).length}
+                                </span>
                               </p>
                               <p className="text-[10px] font-medium text-white/70 mt-0.5">
-                                avantages
+                                visibles
                               </p>
                             </div>
                           </div>
@@ -576,13 +646,25 @@ export default function AdminSettingsPage() {
 
                           {/* Features List */}
                           <div className="space-y-2">
-                            <p className="text-[12px] font-bold text-[#0F172A]">
-                              Avantages de la carte {def.name} ({tierDraft.benefits.length})
-                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-[12px] font-bold text-[#0F172A]">
+                                Avantages de la carte {def.name} (
+                                {(tierDraft.benefitItems ?? []).filter((i) => i.visible).length}/
+                                {(tierDraft.benefitItems ?? getLevelBenefitItems(tierDraft)).length} visibles)
+                              </p>
+                              <span className="text-[11px] text-[#64748B]">
+                                Activez le bouton pour afficher côté client
+                              </span>
+                            </div>
 
                             <div className="space-y-2">
-                              {tierDraft.benefits.map((benefit, bIdx) => (
-                                <div key={`${lvl}-b-${bIdx}`} className="flex items-center gap-2">
+                              {(tierDraft.benefitItems ?? getLevelBenefitItems(tierDraft)).map((item, bIdx) => (
+                                <div
+                                  key={`${lvl}-b-${bIdx}`}
+                                  className={`flex items-center gap-2 transition-opacity duration-200 ${
+                                    item.visible ? 'opacity-100' : 'opacity-60'
+                                  }`}
+                                >
                                   <span
                                     className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold"
                                     style={{
@@ -595,11 +677,38 @@ export default function AdminSettingsPage() {
                                   </span>
                                   <input
                                     type="text"
-                                    value={benefit}
+                                    value={item.label}
                                     onChange={(e) => updateBenefitAt(lvl, bIdx, e.target.value)}
                                     placeholder="Libellé de l'avantage"
-                                    className="flex-1 h-9 px-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#0B7584] focus:bg-white text-[13px] text-[#0F172A] outline-none transition-colors"
+                                    className={`flex-1 h-9 px-3 rounded-xl border text-[13px] outline-none transition-colors ${
+                                      item.visible
+                                        ? 'bg-[#F8FAFC] border-[#E2E8F0] focus:border-[#0B7584] focus:bg-white text-[#0F172A]'
+                                        : 'bg-[#F1F5F9] border-[#E2E8F0] text-[#64748B] line-through decoration-[#94A3B8]'
+                                    }`}
                                   />
+                                  {/* Apple/iOS Visibility Toggle Switch */}
+                                  <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={item.visible}
+                                    aria-label={`${item.visible ? 'Masquer' : 'Afficher'} l'avantage ${bIdx + 1} pour les clients`}
+                                    title={
+                                      item.visible
+                                        ? 'Visible sur la carte client (cliquer pour masquer)'
+                                        : 'Masqué sur la carte client (cliquer pour afficher)'
+                                    }
+                                    onClick={() => toggleBenefitVisibilityAt(lvl, bIdx)}
+                                    className={`relative inline-flex h-[26px] w-[46px] shrink-0 cursor-pointer items-center rounded-full p-[2px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                      item.visible ? 'bg-[#34C759]' : 'bg-[#D1D5DB]'
+                                    }`}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className={`pointer-events-none inline-block h-[22px] w-[22px] rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.18),0_0_1px_rgba(0,0,0,0.08)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                        item.visible ? 'translate-x-[20px]' : 'translate-x-0'
+                                      }`}
+                                    />
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => removeBenefitAt(lvl, bIdx)}

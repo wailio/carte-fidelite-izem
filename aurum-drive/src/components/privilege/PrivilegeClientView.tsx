@@ -2521,38 +2521,50 @@ export function PrivilegeClientView({
             <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
           </button>
 
-          {/* Whisper-thin barely visible divider between Niveau header and the 3 feature sub-shapes */}
-          <div
-            aria-hidden="true"
-            className="relative z-10 mx-3.5 h-px"
-            style={{
-              background:
-                'linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.065) 18%, rgba(15, 23, 42, 0.065) 82%, transparent 100%)',
-            }}
-          />
-
-          {/* Bottom Half: 3 Nested Feature Sub-Shapes Inside the Main Container */}
-          <div className="relative z-10 grid grid-cols-3 gap-2 p-2.5">
-            {def.highlights.map((h) => (
-              <button
-                key={h.id}
-                type="button"
-                onClick={() => setSheetBenefits(true)}
+          {/* Whisper-thin barely visible divider between Niveau header and the feature sub-shapes */}
+          {def.highlights.length > 0 && (
+            <>
+              <div
+                aria-hidden="true"
+                className="relative z-10 mx-3.5 h-px"
                 style={{
-                  backgroundColor: shellStyle.subCardBg,
-                  border: `1px solid ${shellStyle.subCardBorder}`,
-                  boxShadow:
-                    '0 2px 8px -2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.9) inset',
+                  background:
+                    'linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.065) 18%, rgba(15, 23, 42, 0.065) 82%, transparent 100%)',
                 }}
-                className="rounded-[16px] px-2 py-3 flex flex-col items-center justify-center text-center gap-1.5 min-h-[80px] hover:bg-white active:scale-[0.96] transition-transform duration-150 ease-out cursor-pointer"
+              />
+
+              {/* Bottom Half: Nested Feature Sub-Shapes Inside the Main Container */}
+              <div
+                className={`relative z-10 grid gap-2 p-2.5 ${
+                  def.highlights.length === 1
+                    ? 'grid-cols-1'
+                    : def.highlights.length === 2
+                      ? 'grid-cols-2'
+                      : 'grid-cols-3'
+                }`}
               >
-                <HighlightTileIcon icon={h.icon} color={def.colors.accentText} />
-                <span className="text-[11.5px] font-semibold text-[#111827] leading-[1.2] break-words">
-                  {h.label}
-                </span>
-              </button>
-            ))}
-          </div>
+                {def.highlights.map((h) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => setSheetBenefits(true)}
+                    style={{
+                      backgroundColor: shellStyle.subCardBg,
+                      border: `1px solid ${shellStyle.subCardBorder}`,
+                      boxShadow:
+                        '0 2px 8px -2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.9) inset',
+                    }}
+                    className="rounded-[16px] px-2 py-3 flex flex-col items-center justify-center text-center gap-1.5 min-h-[80px] hover:bg-white active:scale-[0.96] transition-transform duration-150 ease-out cursor-pointer"
+                  >
+                    <HighlightTileIcon icon={h.icon} color={def.colors.accentText} />
+                    <span className="text-[11.5px] font-semibold text-[#111827] leading-[1.2] break-words">
+                      {h.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </section>
 
         {/* Historique de locations — Whole card clickable */}
