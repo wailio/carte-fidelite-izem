@@ -115,6 +115,9 @@ export function ClientDetailDrawer({
   const [editingDelta, setEditingDelta] = useState('')
   const [editingNote, setEditingNote] = useState('')
 
+  // Live privilege thresholds/benefits (must run unconditionally before any early return)
+  const { snapshot: liveSnapshot } = usePrivilegeLevels()
+
   const loadDetail = async (id: string) => {
     setLoading(true)
     try {
@@ -452,8 +455,6 @@ export function ClientDetailDrawer({
   }
 
   // Live previews BEFORE saving points
-  const { snapshot: liveSnapshot } = usePrivilegeLevels()
-
   const rentalPtsParsed =
     rentalPoints.trim() !== '' ? Math.trunc(Number(rentalPoints)) : null
   const rentalNewBalance =
