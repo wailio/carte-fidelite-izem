@@ -2729,7 +2729,7 @@ export function PrivilegeClientView({
           >
             <p className="text-[12px] font-semibold text-[#111827]">
               {def.threshold === 0
-                ? 'Carte Silver · Active dès la première location'
+                ? 'Carte Silver · Active dès la deuxième location'
                 : `Carte ${def.name} · Débloquée à ${def.threshold} points`}
             </p>
           </div>
