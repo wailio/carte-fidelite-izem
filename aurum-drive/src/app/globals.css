@@ -873,6 +873,48 @@ body {
   }
 }
 
+@keyframes admCounterCardRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(42px, 0, 0) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes admPopOut {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes admPhoneIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(68px, 6px, 0) scale(0.955);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes admDonutMaskSweep {
+  0% {
+    stroke-dashoffset: var(--donut-circ, 477.52px);
+  }
+  100% {
+    stroke-dashoffset: 0px;
+  }
+}
+
 .adm-text-unveil {
   animation: admTextUnveil 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--adm-delay, 0ms);
@@ -891,6 +933,26 @@ body {
 .adm-in-right {
   animation: admCardRight 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--adm-delay, 0ms);
+}
+
+.adm-in-right-card {
+  animation: admCounterCardRight 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--adm-delay, 90ms);
+}
+
+.adm-pop-out {
+  animation: admPopOut 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--adm-delay, 120ms);
+}
+
+.adm-phone-in {
+  animation: admPhoneIn 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--adm-delay, 160ms);
+}
+
+.adm-donut-sweep {
+  animation: admDonutMaskSweep 960ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--adm-delay, 180ms);
 }
 
 .adm-in-up {
@@ -926,6 +988,9 @@ body {
   .adm-sub-unveil,
   .adm-in-left,
   .adm-in-right,
+  .adm-in-right-card,
+  .adm-pop-out,
+  .adm-phone-in,
   .adm-in-up,
   .adm-in-down,
   .adm-row-in,
@@ -934,6 +999,10 @@ body {
     opacity: 1 !important;
     transform: none !important;
     clip-path: none !important;
+  }
+  .adm-donut-sweep {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
   }
   .donut-arc-draw {
     animation: none !important;

@@ -33,11 +33,13 @@ import type { DashboardSummary, PrivilegeActivityRecord } from '@/lib/privilege-
 import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import { showIosToast } from '@/components/ui/ios-dialog'
 import { usePrivilegeLevels } from '@/hooks/usePrivilegeLevels'
+import { readAdminCache, writeAdminCache } from '@/lib/admin-cache'
 import {
   AnimatedNumber,
   animDelay,
   rowStagger,
   useCountUp,
+  useDelayedLoading,
 } from '@/components/admin/AdminMotion'
 
 function HighlightIcon({
@@ -162,8 +164,9 @@ function TierBannerCard({
     sy: 50,
   })
 
-  const entranceClass =
-    index === 0 ? 'adm-in-left' : index === 1 ? 'adm-in-up' : 'adm-in-right'
+  // All 3 outer tier shapes glide smoothly from Left -> Right;
+  // inside each shape, the metallic 3D card glides the OTHER way (Right -> Left).
+  const entranceClass = 'adm-in-left'
 
   const handleMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!canHover) return
@@ -196,7 +199,7 @@ function TierBannerCard({
   const sweepTranslateX = (motion.sx - 50) * 0.7
 
   return (
-    <div className={entranceClass} style={animDelay(60 + index * 70)}>
+    <div className={entranceClass} style={animDelay(60 + index * 85)}>
       <button
         type="button"
         onClick={() => onSelect(level)}
@@ -231,7 +234,7 @@ function TierBannerCard({
         }}
       />
 
-      {/* Crisp Diagonal Specular Light Ribbon (replaces the circular glow dot) */}
+      {/* Crisp Diagonal Specular Light Ribbon */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute inset-y-0 -inset-x-1/4"
@@ -246,29 +249,31 @@ function TierBannerCard({
       />
 
       <div className="relative z-10 flex items-center gap-3 sm:gap-4 px-3.5 sm:px-4 py-3.5 h-full">
-        {/* Left Physical 3D Tilting Metallic Emblem Card */}
+        {/* Left Physical 3D Tilting Metallic Emblem Card — enters from the OTHER way (Right -> Left) */}
         <div
           className="w-[74px] sm:w-[82px] xl:w-[88px] shrink-0 py-0.5 pl-0.5"
           style={{ perspective: 720 }}
         >
-          <div
-            style={{
-              transform: `rotateX(${motion.rx}deg) rotateY(${motion.ry}deg) rotate(${motion.rz}deg) scale(${
-                motion.hovering ? 1.04 : 1
-              })`,
-              transition: motion.hovering
-                ? 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)'
-                : 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
-              willChange: 'transform',
-            }}
-          >
-            <PrivilegeCard
-              level={level}
-              variant="medium"
-              tilt={0}
-              sheenX={motion.sx}
-              sheenY={motion.sy}
-            />
+          <div className="adm-in-right-card" style={animDelay(115 + index * 85)}>
+            <div
+              style={{
+                transform: `rotateX(${motion.rx}deg) rotateY(${motion.ry}deg) rotate(${motion.rz}deg) scale(${
+                  motion.hovering ? 1.04 : 1
+                })`,
+                transition: motion.hovering
+                  ? 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+                willChange: 'transform',
+              }}
+            >
+              <PrivilegeCard
+                level={level}
+                variant="medium"
+                tilt={0}
+                sheenX={motion.sx}
+                sheenY={motion.sy}
+              />
+            </div>
           </div>
         </div>
 
@@ -340,6 +345,7 @@ interface DonutSegment {
 }
 
 function TierDonutChart({
+  loading,
   totalMembers,
   levelCounts,
   levelPercentages,
@@ -347,6 +353,7 @@ function TierDonutChart({
   motionKey,
   onSelectLevel,
 }: {
+  loading: boolean
   totalMembers: number
   levelCounts: Record<PrivilegeLevel, number>
   levelPercentages: Record<PrivilegeLevel, number>
@@ -355,21 +362,20 @@ function TierDonutChart({
   onSelectLevel: (level: PrivilegeLevel) => void
 }) {
   const [hoveredLevel, setHoveredLevel] = useState<PrivilegeLevel | null>(null)
-  // 0..1 continuous clockwise completion sweep
-  const [sweepProgress, setSweepProgress] = useState<number>(reducedMotion ? 1 : 0)
+  const maskId = `izem-donut-mask-${motionKey}`
 
   const radius = 76
   const strokeWidth = 24
   const circumference = 2 * Math.PI * radius
 
-  const { segments, totalSpan } = useMemo<{ segments: DonutSegment[]; totalSpan: number }>(() => {
-    if (totalMembers <= 0) return { segments: [], totalSpan: 0 }
+  const segments = useMemo<DonutSegment[]>(() => {
+    if (totalMembers <= 0) return []
     const active = PRIVILEGE_LEVEL_ORDER.filter((lvl) => levelCounts[lvl] > 0)
     const gap = active.length > 1 ? 6 : 0
     const usable = circumference - active.length * gap
 
     let cursor = 0
-    const built = active.map((lvl) => {
+    return active.map((lvl) => {
       const count = levelCounts[lvl]
       const rawLength = (count / totalMembers) * usable
       const length = Math.max(4, rawLength)
@@ -386,48 +392,17 @@ function TierDonutChart({
       cursor += rawLength + gap
       return seg
     })
-    return { segments: built, totalSpan: cursor }
   }, [totalMembers, levelCounts, levelPercentages, circumference])
-
-  // Continuous clockwise ring sweep whenever members data is ready or refreshed
-  useEffect(() => {
-    if (reducedMotion || totalMembers <= 0) {
-      setSweepProgress(1)
-      return
-    }
-    setSweepProgress(0)
-    let rafId = 0
-    const delayTimer = window.setTimeout(() => {
-      const duration = 960
-      const startTime = performance.now()
-      const tick = (now: number) => {
-        const t = Math.max(0, Math.min(1, (now - startTime) / duration))
-        // Exponential ease-out sweep: starts decisively at 12 o'clock and settles cleanly at completion
-        const eased = t === 1 ? 1 : 1 - Math.pow(2, -9 * t)
-        setSweepProgress(eased)
-        if (t < 1) {
-          rafId = requestAnimationFrame(tick)
-        }
-      }
-      rafId = requestAnimationFrame(tick)
-    }, 220)
-
-    return () => {
-      window.clearTimeout(delayTimer)
-      cancelAnimationFrame(rafId)
-    }
-  }, [totalMembers, motionKey, reducedMotion])
 
   const animatedTotal = useCountUp(totalMembers, {
     duration: 840,
-    delay: 240,
+    delay: 220,
     triggerKey: motionKey,
-    enabled: totalMembers > 0,
+    enabled: !loading && totalMembers > 0,
   })
 
   const activeLevel = hoveredLevel
   const activeDef = activeLevel ? PRIVILEGE_LEVELS[activeLevel] : null
-  const currentSweepCursor = sweepProgress * totalSpan
 
   return (
     <div className="flex flex-col justify-between h-full">
@@ -451,7 +426,38 @@ function TierDonutChart({
         )}
       </div>
 
-      {totalMembers === 0 ? (
+      {loading ? (
+        <div className="flex-1 flex flex-col items-center justify-center gap-5 py-1">
+          <div className="relative w-[196px] h-[196px] flex items-center justify-center">
+            <svg viewBox="0 0 200 200" className="w-full h-full -rotate-90" aria-hidden="true">
+              <circle
+                cx="100"
+                cy="100"
+                r={radius}
+                fill="none"
+                stroke="#F1F5F9"
+                strokeWidth={strokeWidth}
+              />
+            </svg>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                Total cartes
+              </span>
+              <span className="text-[28px] font-bold text-[#CBD5E1] leading-none mt-1 tnum">
+                —
+              </span>
+            </div>
+          </div>
+          <div className="w-full space-y-2 opacity-60">
+            {PRIVILEGE_LEVEL_ORDER.map((lvl) => (
+              <div
+                key={lvl}
+                className="w-full h-[38px] rounded-xl border border-black/[0.04] bg-[#F8FAFC]"
+              />
+            ))}
+          </div>
+        </div>
+      ) : totalMembers === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
           <svg
             width="164"
@@ -503,11 +509,35 @@ function TierDonutChart({
         <div className="flex-1 flex flex-col items-center justify-center gap-5 py-1">
           <div className="relative w-[196px] h-[196px] flex items-center justify-center">
             <svg
+              key={`donut-svg-${motionKey}`}
               viewBox="0 0 200 200"
               className="w-full h-full -rotate-90 overflow-visible"
               role="img"
               aria-label={`Répartition des membres : Silver ${levelPercentages.silver}%, Gold ${levelPercentages.gold}%, Platinum ${levelPercentages.platinum}%`}
             >
+              <defs>
+                {/* Single clockwise sweep mask from 12 o'clock (zero React 60fps re-renders, zero segment blink) */}
+                <mask id={maskId}>
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r={radius}
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth={strokeWidth + 8}
+                    strokeDasharray={circumference}
+                    className={reducedMotion ? '' : 'adm-donut-sweep'}
+                    style={
+                      {
+                        '--donut-circ': `${circumference}px`,
+                        '--adm-delay': '180ms',
+                        strokeDashoffset: reducedMotion ? 0 : undefined,
+                      } as React.CSSProperties
+                    }
+                  />
+                </mask>
+              </defs>
+
               <circle
                 cx="100"
                 cy="100"
@@ -516,50 +546,49 @@ function TierDonutChart({
                 stroke="#F1F5F9"
                 strokeWidth={strokeWidth}
               />
-              {segments.map((seg) => {
-                const isHovered = hoveredLevel === seg.level
-                const isDimmed = hoveredLevel !== null && !isHovered
-                const visibleLen =
-                  sweepProgress >= 0.999
-                    ? seg.length
-                    : Math.max(0, Math.min(seg.length, currentSweepCursor - seg.start))
-                return (
-                  <circle
-                    key={seg.level}
-                    cx="100"
-                    cy="100"
-                    r={radius}
-                    fill="none"
-                    stroke={seg.color}
-                    strokeWidth={strokeWidth}
-                    strokeLinecap="butt"
-                    strokeDasharray={`${visibleLen} ${circumference}`}
-                    strokeDashoffset={seg.offset}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`${seg.name} : ${seg.count} membres (${seg.percent}%)`}
-                    onMouseEnter={() => setHoveredLevel(seg.level)}
-                    onMouseLeave={() => setHoveredLevel(null)}
-                    onFocus={() => setHoveredLevel(seg.level)}
-                    onBlur={() => setHoveredLevel(null)}
-                    onClick={() => onSelectLevel(seg.level)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        onSelectLevel(seg.level)
-                      }
-                    }}
-                    className="cursor-pointer focus:outline-none origin-center"
-                    style={{
-                      opacity: visibleLen <= 0.1 ? 0 : isDimmed ? 0.34 : 1,
-                      transform: isHovered ? 'scale(1.035)' : 'scale(1)',
-                      transition: reducedMotion
-                        ? 'none'
-                        : 'opacity 180ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
-                    }}
-                  />
-                )
-              })}
+
+              <g mask={`url(#${maskId})`}>
+                {segments.map((seg) => {
+                  const isHovered = hoveredLevel === seg.level
+                  const isDimmed = hoveredLevel !== null && !isHovered
+                  return (
+                    <circle
+                      key={seg.level}
+                      cx="100"
+                      cy="100"
+                      r={radius}
+                      fill="none"
+                      stroke={seg.color}
+                      strokeWidth={strokeWidth}
+                      strokeLinecap="butt"
+                      strokeDasharray={`${seg.length} ${circumference}`}
+                      strokeDashoffset={seg.offset}
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`${seg.name} : ${seg.count} membres (${seg.percent}%)`}
+                      onMouseEnter={() => setHoveredLevel(seg.level)}
+                      onMouseLeave={() => setHoveredLevel(null)}
+                      onFocus={() => setHoveredLevel(seg.level)}
+                      onBlur={() => setHoveredLevel(null)}
+                      onClick={() => onSelectLevel(seg.level)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          onSelectLevel(seg.level)
+                        }
+                      }}
+                      className="cursor-pointer focus:outline-none origin-center"
+                      style={{
+                        opacity: isDimmed ? 0.34 : 1,
+                        transform: isHovered ? 'scale(1.035)' : 'scale(1)',
+                        transition: reducedMotion
+                          ? 'none'
+                          : 'opacity 180ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      }}
+                    />
+                  )
+                })}
+              </g>
             </svg>
 
             {/* Center Readout */}
@@ -850,13 +879,16 @@ function TierBenefitsModal({
 
 export default function AdminDashboardPage() {
   const router = useRouter()
-  const [summary, setSummary] = useState<DashboardSummary | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [summary, setSummary] = useState<DashboardSummary | null>(() =>
+    readAdminCache<DashboardSummary>('dashboard')
+  )
+  const [loading, setLoading] = useState(() => !readAdminCache<DashboardSummary>('dashboard'))
   const [refreshing, setRefreshing] = useState(false)
   const [motionKey, setMotionKey] = useState(0)
   const [selectedTier, setSelectedTier] = useState<PrivilegeLevel | null>(null)
   const [canHover, setCanHover] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
+  const showDelayedSkeleton = useDelayedLoading(loading && !summary, 260)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -874,6 +906,7 @@ export default function AdminDashboardPage() {
       })
       if (!res.ok) throw new Error('Erreur')
       const data = (await res.json()) as DashboardSummary
+      writeAdminCache('dashboard', data)
       setSummary(data)
       if (manual) {
         setMotionKey((k) => k + 1)
@@ -934,33 +967,22 @@ export default function AdminDashboardPage() {
       </header>
 
       <div className="px-4 sm:px-8 pt-6 max-w-[1440px] mx-auto space-y-5">
-        {/* TOP ROW: 3 Card Offers — Left, Center-Up, Right convergence */}
+        {/* TOP ROW: 3 Card Offers always rendered smoothly (Left->Right banners, Right->Left cards inside) */}
         <section aria-label="Niveaux de cartes Privilège">
-          {loading && !summary ? (
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="h-[132px] rounded-[22px] bg-white/80 border border-black/[0.04] animate-pulse"
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-              {PRIVILEGE_LEVEL_ORDER.map((lvl, idx) => (
-                <TierBannerCard
-                  key={lvl}
-                  level={lvl}
-                  index={idx}
-                  motionKey={motionKey}
-                  count={counts[lvl]}
-                  percent={percents[lvl]}
-                  canHover={canHover}
-                  onSelect={setSelectedTier}
-                />
-              ))}
-            </div>
-          )}
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            {PRIVILEGE_LEVEL_ORDER.map((lvl, idx) => (
+              <TierBannerCard
+                key={lvl}
+                level={lvl}
+                index={idx}
+                motionKey={motionKey}
+                count={counts[lvl]}
+                percent={percents[lvl]}
+                canHover={canHover}
+                onSelect={setSelectedTier}
+              />
+            ))}
+          </div>
         </section>
 
         {/* MIDDLE SLIM KPI STRIP (rises softly with synced count-up metrics) */}
@@ -1113,16 +1135,17 @@ export default function AdminDashboardPage() {
               </span>
             </div>
 
-            {loading && !summary ? (
-              <div className="space-y-2.5 flex-1">
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className="h-14 rounded-2xl bg-[#F5F5F7] animate-pulse"
-                  />
-                ))}
+            {!summary ? (
+              <div className="space-y-2.5 flex-1 min-h-[260px]">
+                {showDelayedSkeleton &&
+                  [0, 1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      className="h-14 rounded-2xl bg-[#F8FAFC] border border-black/[0.03]"
+                    />
+                  ))}
               </div>
-            ) : !summary || summary.recentActivity.length === 0 ? (
+            ) : summary.recentActivity.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center py-12 text-center">
                 <div className="w-11 h-11 rounded-2xl bg-[#F5F5F7] flex items-center justify-center text-[#6B7280] mb-3">
                   <Clock className="w-5 h-5" />
@@ -1194,6 +1217,7 @@ export default function AdminDashboardPage() {
           <div className="lg:col-span-5 adm-in-right flex" style={animDelay(230)}>
             <div className="flex-1 admin-card p-5 flex flex-col">
               <TierDonutChart
+                loading={loading && !summary}
                 totalMembers={totalMembers}
                 levelCounts={counts}
                 levelPercentages={percents}

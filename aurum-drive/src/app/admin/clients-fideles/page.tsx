@@ -23,7 +23,8 @@ import {
   isPrivilegeLevel,
 } from '@/lib/privilege-config'
 import type { AdminClientSummary } from '@/lib/privilege-repo'
-import { animDelay, rowStagger } from '@/components/admin/AdminMotion'
+import { readAdminCache, writeAdminCache } from '@/lib/admin-cache'
+import { animDelay, rowStagger, useDelayedLoading } from '@/components/admin/AdminMotion'
 
 type FilterTab = 'all' | PrivilegeLevel | 'proches'
 type SortKey =
@@ -38,10 +39,15 @@ function ClientsFidelesContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
 
-  const [clients, setClients] = useState<AdminClientSummary[]>([])
-  const [loading, setLoading] = useState(true)
+  const [clients, setClients] = useState<AdminClientSummary[]>(
+    () => readAdminCache<AdminClientSummary[]>('clients') ?? []
+  )
+  const [loading, setLoading] = useState(
+    () => readAdminCache<AdminClientSummary[]>('clients') === null
+  )
   const [refreshing, setRefreshing] = useState(false)
   const [motionKey, setMotionKey] = useState(0)
+  const showDelayedSkeleton = useDelayedLoading(loading && clients.length === 0, 260)
 
   const [search, setSearch] = useState('')
   const [filterTab, setFilterTab] = useState<FilterTab>('all')
@@ -68,14 +74,17 @@ function ClientsFidelesContent() {
   }, [searchParams])
 
   const loadClients = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true)
+    const hasCache = readAdminCache<AdminClientSummary[]>('clients') !== null
+    if (!silent && !hasCache) setLoading(true)
     try {
       const res = await fetch('/api/admin/privilege/clients?t=' + Date.now(), {
         cache: 'no-store',
       })
       if (res.ok) {
         const data = await res.json()
-        setClients(Array.isArray(data.clients) ? data.clients : [])
+        const nextList = Array.isArray(data.clients) ? data.clients : []
+        writeAdminCache('clients', nextList)
+        setClients(nextList)
       }
     } catch {
       // ignore transient network error
@@ -339,11 +348,12 @@ function ClientsFidelesContent() {
 
         {/* Sheet Table Card */}
         <div className="cf-card adm-in-up overflow-hidden" style={animDelay(140)}>
-          {loading ? (
-            <div className="p-5 space-y-2.5">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="h-14 rounded-xl bg-slate-100 animate-pulse" />
-              ))}
+          {loading && clients.length === 0 ? (
+            <div className="p-5 space-y-2.5 min-h-[260px]">
+              {showDelayedSkeleton &&
+                [1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="h-14 rounded-xl bg-slate-100/70 border border-black/[0.03]" />
+                ))}
             </div>
           ) : clients.length === 0 ? (
             /* Empty state: zero clients total */

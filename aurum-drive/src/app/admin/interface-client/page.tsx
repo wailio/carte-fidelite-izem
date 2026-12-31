@@ -66,6 +66,8 @@ function InterfaceClientContent() {
   const [copied, setCopied] = useState(false)
   const [isCardDropdownOpen, setIsCardDropdownOpen] = useState(false)
   const cardDropdownRef = useRef<HTMLDivElement>(null)
+  const phoneScrollRef = useRef<HTMLDivElement>(null)
+  const demoScrollAbortRef = useRef<boolean>(false)
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.origin) {
@@ -107,6 +109,72 @@ function InterfaceClientContent() {
 
   // Unified permanent URL shared across all Privilège cards (client is remembered automatically)
   const targetUrl = `${baseUrl}/carte-fid`
+
+  // Auto scroll-peek on the iPhone preview after it lands from the right:
+  // smoothly scrolls down to show full scrollable content, then glides cleanly back up.
+  // Immediately cancels if the user interacts with the phone viewport.
+  useEffect(() => {
+    if (typeof window === 'undefined' || previewScreen !== 'home') return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const el = phoneScrollRef.current
+    if (!el) return
+
+    demoScrollAbortRef.current = false
+    el.scrollTop = 0
+
+    let rafId = 0
+    let dwellTimer = 0
+    const cancel = () => {
+      demoScrollAbortRef.current = true
+      cancelAnimationFrame(rafId)
+      window.clearTimeout(dwellTimer)
+    }
+
+    el.addEventListener('wheel', cancel, { passive: true, once: true })
+    el.addEventListener('touchstart', cancel, { passive: true, once: true })
+    el.addEventListener('pointerdown', cancel, { passive: true, once: true })
+
+    const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2
+
+    const animateScroll = (from: number, to: number, duration: number, onDone?: () => void) => {
+      const start = performance.now()
+      const step = (now: number) => {
+        if (demoScrollAbortRef.current) return
+        const t = Math.max(0, Math.min(1, (now - start) / duration))
+        el.scrollTop = from + (to - from) * easeInOutSine(t)
+        if (t < 1) {
+          rafId = requestAnimationFrame(step)
+        } else if (onDone) {
+          onDone()
+        }
+      }
+      rafId = requestAnimationFrame(step)
+    }
+
+    // Wait for the phone slide-in from the right (160ms delay + 680ms duration = ~840ms)
+    const startTimer = window.setTimeout(() => {
+      if (demoScrollAbortRef.current) return
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
+      const targetScroll = Math.min(maxScroll, 380)
+      if (targetScroll <= 40) return
+
+      animateScroll(0, targetScroll, 1300, () => {
+        if (demoScrollAbortRef.current) return
+        dwellTimer = window.setTimeout(() => {
+          animateScroll(el.scrollTop, 0, 1150)
+        }, 320)
+      })
+    }, 900)
+
+    return () => {
+      cancel()
+      window.clearTimeout(startTimer)
+      el.removeEventListener('wheel', cancel)
+      el.removeEventListener('touchstart', cancel)
+      el.removeEventListener('pointerdown', cancel)
+    }
+  }, [previewScreen, selectedLevel])
 
   // Generate identical transparent pure-white PNG QR code directly on /images/qrbg.webp
   useEffect(() => {
@@ -209,13 +277,13 @@ function InterfaceClientContent() {
         }}
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-start">
-          {/* LEFT COLUMN: QR CODE CARD & ACTIONS (slides in from Left) */}
+          {/* LEFT COLUMN: Rich staggered pop-out choreography */}
           <div className="lg:col-span-8 space-y-4">
-            <div className="adm-in-left bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-7 shadow-xs space-y-5" style={animDelay(90)}>
+            <div className="adm-in-left bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-7 shadow-xs space-y-5" style={animDelay(70)}>
               {/* Card Header: Left (Level Info & Status) · Right (Card Selector with card image) */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 pb-4.5 border-b border-slate-100">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="adm-in-left flex items-center gap-2 mb-1" style={animDelay(120)}>
                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
                       Carte #{levelIndex}
                     </span>
@@ -225,11 +293,11 @@ function InterfaceClientContent() {
                     </span>
                   </div>
 
-                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate m-0">
+                  <h2 className="adm-text-unveil text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate m-0" style={animDelay(160)}>
                     Carte {def.name}
                   </h2>
 
-                  <div className="mt-2">
+                  <div className="adm-pop-out mt-2" style={animDelay(210)}>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       Aperçu mobile actif · {def.benefits.length} avantages
@@ -237,10 +305,11 @@ function InterfaceClientContent() {
                   </div>
                 </div>
 
-                {/* Right: Card Selector Dropdown with card thumbnails (matching car selector) */}
+                {/* Right: Card Selector Dropdown with card thumbnails */}
                 <div
                   ref={cardDropdownRef}
-                  className="relative z-30 shrink-0 self-start sm:self-center w-full sm:w-auto"
+                  style={animDelay(190)}
+                  className="adm-pop-out relative z-30 shrink-0 self-start sm:self-center w-full sm:w-auto"
                 >
                   <button
                     type="button"
@@ -347,12 +416,13 @@ function InterfaceClientContent() {
                 </div>
               </div>
 
-              {/* QR Code Row: Blended side-by-side layout identical to QR Codes Flotte */}
+              {/* QR Code Row: Pop-out QR + staggered right-hand info */}
               <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-7 py-1">
-                {/* Identical 245x245 square on qrbg.webp with pure white transparent QR for every card */}
+                {/* Identical 245x245 square on qrbg.webp with pop-out arrival */}
                 <div
-                  className="relative shrink-0 rounded-3xl shadow-xl overflow-hidden flex items-center justify-center select-none"
+                  className="adm-pop-out relative shrink-0 rounded-3xl shadow-xl overflow-hidden flex items-center justify-center select-none"
                   style={{
+                    ...animDelay(200),
                     backgroundImage: "url('/images/qrbg.webp')",
                     backgroundSize: 'cover',
                     backgroundPosition: 'center',
@@ -378,7 +448,7 @@ function InterfaceClientContent() {
 
                 {/* Live Client & Permanent URL Block */}
                 <div className="flex-1 min-w-0 space-y-3.5 text-center sm:text-left w-full">
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-left">
+                  <div className="adm-in-left p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-left" style={animDelay(250)}>
                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
                       Profil de démonstration affiché
                     </span>
@@ -399,7 +469,7 @@ function InterfaceClientContent() {
                   </div>
 
                   {/* Unified Target URL with Copy Button */}
-                  <div className="space-y-1 text-left">
+                  <div className="adm-in-left space-y-1 text-left" style={animDelay(300)}>
                     <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Lien permanent encodé (commun aux 3 cartes)
                     </label>
@@ -423,7 +493,7 @@ function InterfaceClientContent() {
                   </div>
 
                   {/* Actions: Download & Print */}
-                  <div className="flex items-center gap-2 pt-1 flex-wrap justify-center sm:justify-start">
+                  <div className="adm-pop-out flex items-center gap-2 pt-1 flex-wrap justify-center sm:justify-start" style={animDelay(350)}>
                     <button
                       type="button"
                       onClick={downloadQrCode}
@@ -446,7 +516,7 @@ function InterfaceClientContent() {
             </div>
 
             {/* Subtle Emerald Information Banner matching QR Codes Flotte */}
-            <div className="adm-in-up bg-emerald-50/70 rounded-3xl border border-emerald-200/80 p-3.5 flex items-start gap-3" style={animDelay(190)}>
+            <div className="adm-pop-out bg-emerald-50/70 rounded-3xl border border-emerald-200/80 p-3.5 flex items-start gap-3" style={animDelay(390)}>
               <div className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
                 <Sparkles className="w-3.5 h-3.5" />
               </div>
@@ -461,11 +531,11 @@ function InterfaceClientContent() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: PURE CSS IPHONE 15 CHASSIS (slides in from Right) */}
-          <div className="adm-in-right lg:col-span-4 flex flex-col items-center lg:items-start justify-start" style={animDelay(140)}>
+          {/* RIGHT COLUMN: PURE CSS IPHONE 15 CHASSIS (slides/pops in from Right -> Left) */}
+          <div className="lg:col-span-4 flex flex-col items-center lg:items-start justify-start">
             <div className="w-full max-w-[260px] space-y-2.5">
               {/* Top header above phone */}
-              <div className="flex items-center justify-between px-1">
+              <div className="adm-in-right flex items-center justify-between px-1" style={animDelay(110)}>
                 <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
                   Aperçu Smartphone
                 </span>
@@ -480,7 +550,7 @@ function InterfaceClientContent() {
               </div>
 
               {/* Screen mode switcher */}
-              <div className="adm-tab-bar w-full !grid grid-cols-2">
+              <div className="adm-in-right adm-tab-bar w-full !grid grid-cols-2" style={animDelay(145)}>
                 <button
                   type="button"
                   onClick={() => setPreviewScreen('home')}
@@ -501,10 +571,11 @@ function InterfaceClientContent() {
                 </button>
               </div>
 
-              {/* Pure CSS iPhone Chassis matching QR Codes Flotte */}
+              {/* Pure CSS iPhone Chassis entering from the right side into its place */}
               <div
-                className="relative mx-auto select-none"
+                className="adm-phone-in relative mx-auto select-none"
                 style={{
+                  ...animDelay(160),
                   width: PHONE_DISPLAY_WIDTH,
                   height: PHONE_DISPLAY_HEIGHT,
                 }}
@@ -614,7 +685,11 @@ function InterfaceClientContent() {
                     </div>
 
                     {/* Interactive Scrollable Client App Preview */}
-                    <div className="relative flex-1 overflow-y-auto overflow-x-hidden">
+                    <div
+                      ref={phoneScrollRef}
+                      data-testid="phone-preview-scroll"
+                      className="relative flex-1 overflow-y-auto overflow-x-hidden"
+                    >
                       <PrivilegeClientView
                         initialThemeLevel={selectedLevel}
                         isMockup

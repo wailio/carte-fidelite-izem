@@ -30,7 +30,8 @@ import {
 } from 'lucide-react'
 import { showIosToast, showIosConfirm } from '@/components/ui/ios-dialog'
 import { IosMenu, IosSelect, IosToggle, type IosMenuItem } from '@/components/ui/ios-menu'
-import { animDelay, rowStagger } from '@/components/admin/AdminMotion'
+import { readAdminCache, writeAdminCache } from '@/lib/admin-cache'
+import { animDelay, rowStagger, useDelayedLoading } from '@/components/admin/AdminMotion'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface AdminUser {
@@ -81,10 +82,12 @@ function formatDate(iso?: string) {
 }
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<AdminUser[]>([])
-  const [loading, setLoading] = useState(true)
-  const [customCount, setCustomCount] = useState(0)
-  const [maxCustomUsers, setMaxCustomUsers] = useState(20)
+  const cachedUsers = readAdminCache<{ users: AdminUser[]; customCount: number; maxCustomUsers: number }>('users')
+  const [users, setUsers] = useState<AdminUser[]>(() => cachedUsers?.users ?? [])
+  const [loading, setLoading] = useState(() => !cachedUsers)
+  const [customCount, setCustomCount] = useState(() => cachedUsers?.customCount ?? 0)
+  const [maxCustomUsers, setMaxCustomUsers] = useState(() => cachedUsers?.maxCustomUsers ?? 20)
+  const showDelayedLoading = useDelayedLoading(loading && users.length === 0, 260)
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [currentUserRole, setCurrentUserRole] = useState<string>('admin')
@@ -146,14 +149,21 @@ export default function AdminUsersPage() {
   }, [])
 
   async function loadUsers() {
-    setLoading(true)
+    const hasCache = readAdminCache('users') !== null
+    if (!hasCache) setLoading(true)
     try {
       const res = await fetch('/api/admin/users', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
-        setUsers(data.users || [])
-        setCustomCount(data.customCount || 0)
-        setMaxCustomUsers(data.maxCustomUsers || 20)
+        const payload = {
+          users: data.users || [],
+          customCount: data.customCount || 0,
+          maxCustomUsers: data.maxCustomUsers || 20,
+        }
+        writeAdminCache('users', payload)
+        setUsers(payload.users)
+        setCustomCount(payload.customCount)
+        setMaxCustomUsers(payload.maxCustomUsers)
       }
     } catch (err) {
       console.error('Failed to load users:', err)
@@ -524,10 +534,14 @@ export default function AdminUsersPage() {
             </div>
 
             {/* User rows */}
-            {loading ? (
-              <div className="flex items-center justify-center py-16 gap-3 text-slate-500 text-sm">
-                <Loader2 className="w-5 h-5 animate-spin text-[#0F172A]" />
-                <span>Chargement des utilisateurs depuis Supabase...</span>
+            {loading && users.length === 0 ? (
+              <div className="min-h-[200px] flex items-center justify-center py-16 gap-3 text-slate-500 text-sm">
+                {showDelayedLoading && (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin text-[#0F172A]" />
+                    <span>Chargement des utilisateurs depuis Supabase...</span>
+                  </>
+                )}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -131,3 +131,22 @@ export function rowStagger(index: number, baseDelayMs = 120): React.CSSPropertie
     '--adm-base-delay': `${baseDelayMs}ms`,
   } as React.CSSProperties
 }
+
+/**
+ * Prevents "skeleton flash" on fast connections (< delayMs) by returning false
+ * until loading has genuinely lasted longer than `delayMs`.
+ */
+export function useDelayedLoading(loading: boolean, delayMs = 240): boolean {
+  const [showSkeleton, setShowSkeleton] = useState(false)
+
+  useEffect(() => {
+    if (!loading) {
+      setShowSkeleton(false)
+      return
+    }
+    const timer = window.setTimeout(() => setShowSkeleton(true), delayMs)
+    return () => window.clearTimeout(timer)
+  }, [loading, delayMs])
+
+  return loading && showSkeleton
+}

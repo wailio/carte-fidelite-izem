@@ -22,6 +22,7 @@ import {
   PRIVILEGE_LEVEL_RANK,
 } from '@/lib/privilege-config'
 import { usePrivilegeLevels } from '@/hooks/usePrivilegeLevels'
+import { invalidateAdminCache } from '@/lib/admin-cache'
 import type { AdminClientDetail } from '@/lib/privilege-repo'
 import { showIosToast } from '@/components/ui/ios-dialog'
 
@@ -199,6 +200,7 @@ export function ClientCreateModal({
         return
       }
 
+      invalidateAdminCache(['dashboard', 'clients', 'activity'])
       onCreated(data.client)
       setCreatedInfo({ client: data.client, plainPassword: password })
       showIosToast(`Carte ${levels[data.client.level as PrivilegeLevel].name} créée pour ${data.client.fullName}`)

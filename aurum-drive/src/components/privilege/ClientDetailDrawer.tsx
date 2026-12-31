@@ -33,6 +33,7 @@ import {
   resolveLevelAfterPointsChange,
 } from '@/lib/privilege-config'
 import { usePrivilegeLevels } from '@/hooks/usePrivilegeLevels'
+import { invalidateAdminCache } from '@/lib/admin-cache'
 import type { AdminClientDetail, PrivilegePointsEntryRecord } from '@/lib/privilege-repo'
 import { fleet } from '@/content/fleet'
 import { showIosConfirm, showIosToast } from '@/components/ui/ios-dialog'
@@ -210,6 +211,7 @@ export function ClientDetailDrawer({
     setEditUsername(updated.username)
     setEditPastRentals(String(updated.pastRentals))
     setEditPastSpending(String(updated.pastSpending))
+    invalidateAdminCache(['dashboard', 'clients', 'activity', 'google-clicks'])
     onChanged()
   }
 

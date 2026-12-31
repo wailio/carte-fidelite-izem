@@ -26,6 +26,7 @@ import {
   getLevelBenefitItems,
 } from '@/lib/privilege-config'
 import { publishPrivilegeSettingsClient } from '@/hooks/usePrivilegeLevels'
+import { readAdminCache, writeAdminCache } from '@/lib/admin-cache'
 import { AnimatedNumber, animDelay } from '@/components/admin/AdminMotion'
 
 interface StorageAudit {
@@ -59,17 +60,23 @@ function cloneSnapshot(s: PrivilegeLevelsSnapshot): PrivilegeLevelsSnapshot {
 }
 
 export default function AdminSettingsPage() {
+  const cachedSettings = readAdminCache<PrivilegeProgramSettings>('settings')
+  const cachedAudit = readAdminCache<StorageAudit>('storage-audit')
+
   // ── Left Column: Privilege Cards & Offer Settings ────────────────────────
-  const [settings, setSettings] = useState<PrivilegeProgramSettings>({
-    current: getDefaultPrivilegeSnapshot(),
-    previous: null,
-    updatedAt: null,
-    updatedBy: null,
-  })
-  const [draft, setDraft] = useState<PrivilegeLevelsSnapshot>(() =>
-    getDefaultPrivilegeSnapshot()
+  const [settings, setSettings] = useState<PrivilegeProgramSettings>(
+    () =>
+      cachedSettings ?? {
+        current: getDefaultPrivilegeSnapshot(),
+        previous: null,
+        updatedAt: null,
+        updatedBy: null,
+      }
   )
-  const [loadingSettings, setLoadingSettings] = useState(true)
+  const [draft, setDraft] = useState<PrivilegeLevelsSnapshot>(() =>
+    cachedSettings ? cloneSnapshot(cachedSettings.current) : getDefaultPrivilegeSnapshot()
+  )
+  const [loadingSettings, setLoadingSettings] = useState(() => !cachedSettings)
   const [savingSettings, setSavingSettings] = useState(false)
   const [restoredNotice, setRestoredNotice] = useState(false)
   const [expandedLevel, setExpandedLevel] = useState<PrivilegeLevel | null>('silver')
@@ -80,14 +87,14 @@ export default function AdminSettingsPage() {
   })
 
   // ── Right Column: Compact Supabase Storage Audit ─────────────────────────
-  const [audit, setAudit] = useState<StorageAudit | null>(null)
-  const [loadingAudit, setLoadingAudit] = useState(true)
+  const [audit, setAudit] = useState<StorageAudit | null>(() => cachedAudit)
+  const [loadingAudit, setLoadingAudit] = useState(() => !cachedAudit)
   const [cleaning, setCleaning] = useState(false)
   const [motionKey, setMotionKey] = useState(0)
   const [ringDrawn, setRingDrawn] = useState(false)
 
   const fetchSettings = useCallback(async () => {
-    setLoadingSettings(true)
+    if (!readAdminCache('settings')) setLoadingSettings(true)
     try {
       const res = await fetch('/api/admin/privilege/settings', { cache: 'no-store' })
       if (res.ok) {
@@ -99,6 +106,7 @@ export default function AdminSettingsPage() {
             current: cloneSnapshot(loaded.current),
             previous: loaded.previous ? cloneSnapshot(loaded.previous) : null,
           }
+          writeAdminCache('settings', normalizedSettings)
           setSettings(normalizedSettings)
           setDraft(cloneSnapshot(normalizedSettings.current))
           setRestoredNotice(false)
@@ -112,11 +120,12 @@ export default function AdminSettingsPage() {
   }, [])
 
   const fetchStorageAudit = useCallback(async () => {
-    setLoadingAudit(true)
+    if (!readAdminCache('storage-audit')) setLoadingAudit(true)
     try {
       const res = await fetch('/api/admin/storage-cleanup', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
+        writeAdminCache('storage-audit', data)
         setAudit(data)
       }
     } catch (err) {
@@ -235,6 +244,7 @@ export default function AdminSettingsPage() {
       setSettings(normalizedUpdated)
       setDraft(cloneSnapshot(normalizedUpdated.current))
       setRestoredNotice(false)
+      writeAdminCache('settings', normalizedUpdated)
       publishPrivilegeSettingsClient(normalizedUpdated.current)
       showIosToast('Cartes et avantages enregistrés et publiés ✓', 'success')
     } catch (err: any) {

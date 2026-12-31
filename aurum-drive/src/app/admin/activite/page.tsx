@@ -19,7 +19,8 @@ import {
 import { MetallicLionEmblem } from '@/components/privilege/PrivilegeCard'
 import { PRIVILEGE_LEVELS, PrivilegeLevel } from '@/lib/privilege-config'
 import type { PrivilegeActivityRecord } from '@/lib/privilege-repo'
-import { AnimatedNumber, animDelay, rowStagger } from '@/components/admin/AdminMotion'
+import { readAdminCache, writeAdminCache } from '@/lib/admin-cache'
+import { AnimatedNumber, animDelay, rowStagger, useDelayedLoading } from '@/components/admin/AdminMotion'
 
 type Timeline = 'semaine' | 'mois' | 'tout'
 type CategoryFilter = 'tous' | 'points' | 'niveaux'
@@ -123,24 +124,32 @@ function formatDateTimeFr(iso: string) {
 
 export default function AdminPrivilegeActivityPage() {
   const router = useRouter()
-  const [entries, setEntries] = useState<PrivilegeActivityRecord[]>([])
-  const [loading, setLoading] = useState(true)
+  const [entries, setEntries] = useState<PrivilegeActivityRecord[]>(
+    () => readAdminCache<PrivilegeActivityRecord[]>('activity') ?? []
+  )
+  const [loading, setLoading] = useState(
+    () => readAdminCache<PrivilegeActivityRecord[]>('activity') === null
+  )
   const [refreshing, setRefreshing] = useState(false)
   const [motionKey, setMotionKey] = useState(0)
+  const showDelayedSkeleton = useDelayedLoading(loading && entries.length === 0, 260)
   const [timeline, setTimeline] = useState<Timeline>('tout')
   const [category, setCategory] = useState<CategoryFilter>('tous')
   const [levelFilter, setLevelFilter] = useState<'all' | PrivilegeLevel>('all')
   const [search, setSearch] = useState('')
 
   const loadJournal = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true)
+    const hasCache = readAdminCache<PrivilegeActivityRecord[]>('activity') !== null
+    if (!silent && !hasCache) setLoading(true)
     try {
       const res = await fetch('/api/admin/privilege/activity?limit=500&t=' + Date.now(), {
         cache: 'no-store',
       })
       if (res.ok) {
         const data = await res.json()
-        setEntries(Array.isArray(data.entries) ? data.entries : [])
+        const nextEntries = Array.isArray(data.entries) ? data.entries : []
+        writeAdminCache('activity', nextEntries)
+        setEntries(nextEntries)
       }
     } catch {
       // ignore transient errors
@@ -342,46 +351,56 @@ export default function AdminPrivilegeActivityPage() {
             <div>
               <p className="text-[11px] text-slate-400 mb-1">Actions enregistrées</p>
               <p className="tnum text-2xl sm:text-[28px] font-extrabold text-slate-900 leading-none">
-                <AnimatedNumber
-                  value={metrics.totalActions}
-                  delay={140}
-                  triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}`}
-                />
+                {loading && entries.length === 0 ? '—' : (
+                  <AnimatedNumber
+                    value={metrics.totalActions}
+                    delay={140}
+                    triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}-${entries.length > 0}`}
+                  />
+                )}
               </p>
             </div>
             <div>
               <p className="text-[11px] text-slate-400 mb-1">Points ajoutés (net)</p>
               <p className="tnum text-2xl sm:text-[28px] font-extrabold text-emerald-700 leading-none">
-                <AnimatedNumber
-                  value={metrics.netPoints}
-                  prefix={metrics.netPoints >= 0 ? '+' : ''}
-                  delay={180}
-                  triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}`}
-                />{' '}
-                <span className="text-xs font-semibold text-slate-500">pts</span>
+                {loading && entries.length === 0 ? '—' : (
+                  <>
+                    <AnimatedNumber
+                      value={metrics.netPoints}
+                      prefix={metrics.netPoints >= 0 ? '+' : ''}
+                      delay={180}
+                      triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}-${entries.length > 0}`}
+                    />{' '}
+                    <span className="text-xs font-semibold text-slate-500">pts</span>
+                  </>
+                )}
               </p>
               <p className="text-[11px] text-slate-400 mt-1 tnum">
-                +{metrics.added} attribués · −{metrics.deducted} retirés
+                {loading && entries.length === 0 ? 'Synchronisation…' : `+${metrics.added} attribués · −${metrics.deducted} retirés`}
               </p>
             </div>
             <div>
               <p className="text-[11px] text-slate-400 mb-1">Locations créditées</p>
               <p className="tnum text-2xl sm:text-[28px] font-extrabold text-slate-900 leading-none">
-                <AnimatedNumber
-                  value={metrics.rentals}
-                  delay={220}
-                  triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}`}
-                />
+                {loading && entries.length === 0 ? '—' : (
+                  <AnimatedNumber
+                    value={metrics.rentals}
+                    delay={220}
+                    triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}-${entries.length > 0}`}
+                  />
+                )}
               </p>
             </div>
             <div>
               <p className="text-[11px] text-slate-400 mb-1">Changements de niveau</p>
               <p className="tnum text-2xl sm:text-[28px] font-extrabold text-[#B7882E] leading-none">
-                <AnimatedNumber
-                  value={metrics.upgrades}
-                  delay={260}
-                  triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}`}
-                />
+                {loading && entries.length === 0 ? '—' : (
+                  <AnimatedNumber
+                    value={metrics.upgrades}
+                    delay={260}
+                    triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}-${entries.length > 0}`}
+                  />
+                )}
               </p>
             </div>
           </div>
@@ -447,11 +466,12 @@ export default function AdminPrivilegeActivityPage() {
 
         {/* Desktop Sheet Table + Mobile List */}
         <div className="rev-card adm-in-up overflow-hidden" style={animDelay(180)}>
-          {loading ? (
-            <div className="p-6 space-y-3">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
-              ))}
+          {loading && entries.length === 0 ? (
+            <div className="p-6 space-y-3 min-h-[260px]">
+              {showDelayedSkeleton &&
+                [1, 2, 3, 4].map((i) => (
+                  <div key={i} className="h-12 rounded-xl bg-slate-100/70 border border-black/[0.03]" />
+                ))}
             </div>
           ) : filtered.length === 0 ? (
             <div className="text-center py-14 px-6">

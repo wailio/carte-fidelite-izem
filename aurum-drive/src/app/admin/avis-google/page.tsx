@@ -10,7 +10,8 @@ import type {
   GoogleReviewClickItem,
   GoogleReviewClicksResponse,
 } from '@/lib/privilege-repo'
-import { animDelay, rowStagger } from '@/components/admin/AdminMotion'
+import { readAdminCache, writeAdminCache } from '@/lib/admin-cache'
+import { animDelay, rowStagger, useDelayedLoading } from '@/components/admin/AdminMotion'
 
 function formatExactTimestampFr(iso: string) {
   try {
@@ -57,22 +58,26 @@ const CLICK_STATUS_BADGE: Record<
 }
 
 export default function AdminGoogleClicksHiddenPage() {
-  const [clicks, setClicks] = useState<GoogleReviewClickItem[]>([])
-  const [clients, setClients] = useState<GoogleReviewClickClientSummary[]>([])
-  const [loading, setLoading] = useState(true)
+  const cached = readAdminCache<GoogleReviewClicksResponse>('google-clicks')
+  const [clicks, setClicks] = useState<GoogleReviewClickItem[]>(() => cached?.clicks ?? [])
+  const [clients, setClients] = useState<GoogleReviewClickClientSummary[]>(() => cached?.clients ?? [])
+  const [loading, setLoading] = useState(() => !cached)
   const [refreshing, setRefreshing] = useState(false)
   const [motionKey, setMotionKey] = useState(0)
   const [search, setSearch] = useState('')
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null)
+  const showDelayedSkeleton = useDelayedLoading(loading && clicks.length === 0, 260)
 
   const loadData = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true)
+    const hasCache = readAdminCache<GoogleReviewClicksResponse>('google-clicks') !== null
+    if (!silent && !hasCache) setLoading(true)
     try {
       const res = await fetch('/api/admin/privilege/google-clicks?t=' + Date.now(), {
         cache: 'no-store',
       })
       if (res.ok) {
         const data = (await res.json()) as GoogleReviewClicksResponse
+        writeAdminCache('google-clicks', data)
         setClicks(Array.isArray(data.clicks) ? data.clicks : [])
         setClients(Array.isArray(data.clients) ? data.clients : [])
       }
@@ -217,11 +222,12 @@ export default function AdminGoogleClicksHiddenPage() {
               )}
             </div>
 
-            {loading ? (
-              <div className="p-5 space-y-2.5">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
-                ))}
+            {loading && clicks.length === 0 ? (
+              <div className="p-5 space-y-2.5 min-h-[220px]">
+                {showDelayedSkeleton &&
+                  [1, 2, 3, 4].map((i) => (
+                    <div key={i} className="h-12 rounded-xl bg-slate-100/70 border border-black/[0.03]" />
+                  ))}
               </div>
             ) : displayedClicks.length === 0 ? (
               <div className="py-14 px-6 text-center">
