@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import AdminSidebar from '@/components/admin/sidebar'
 import IosDialogContainer from '@/components/ui/ios-dialog'
 import AdminNotifications from '@/components/admin/notifications'
+import { AdminBrandBackdrop } from '@/components/admin/AdminBrandBackdrop'
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -88,8 +89,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   if (checking) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[#F5F5F7]">
-        <div className="w-8 h-8 border-2 border-slate-300 border-t-[#0F172A] rounded-full animate-spin" />
+      <div className="flex h-screen items-center justify-center relative overflow-hidden">
+        <AdminBrandBackdrop variant="app" />
+        <div className="relative z-10 w-8 h-8 border-2 border-[#097480]/25 border-t-[#097480] rounded-full animate-spin" />
       </div>
     )
   }
@@ -100,20 +102,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div
-      className="flex flex-col md:flex-row h-[100dvh] overflow-hidden bg-[#F5F5F7] text-[#0F172A] admin-area relative"
+      className="flex flex-col md:flex-row h-[100dvh] overflow-hidden text-[#0F172A] admin-area relative"
       style={{
         fontFamily: 'var(--font-body)',
         height: '100dvh',
         cursor: 'default',
       }}
     >
+      <AdminBrandBackdrop variant="app" />
       <IosDialogContainer />
       <AdminNotifications />
 
       <AdminSidebar />
 
       <main
-        className="flex-1 overflow-y-auto relative w-full z-10 bg-[#F5F5F7]"
+        className="flex-1 overflow-y-auto relative w-full z-10 bg-transparent"
         style={{
           WebkitOverflowScrolling: 'touch',
           overscrollBehaviorY: 'contain',

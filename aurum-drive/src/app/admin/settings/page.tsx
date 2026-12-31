@@ -392,7 +392,7 @@ export default function AdminSettingsPage() {
       {/* Header */}
       <div
         style={{
-          background: 'rgba(245, 245, 247, 0.85)',
+          background: 'rgba(233, 242, 244, 0.78)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
           borderBottom: '1px solid rgba(0, 0, 0, 0.05)',
