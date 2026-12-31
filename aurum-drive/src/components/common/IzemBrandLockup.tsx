@@ -56,7 +56,7 @@ export function IzemBrandLockup({
           maxWidth: "100%",
           filter: isLight
             ? "contrast(1.06) brightness(0.95) drop-shadow(0 0.5px 0.75px rgba(15, 23, 42, 0.16))"
-            : "brightness(1.16) contrast(1.04) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45))",
+            : "brightness(1.42) contrast(1.08) saturate(1.12) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45))",
           transform: "translateZ(0)",
         }}
       />
