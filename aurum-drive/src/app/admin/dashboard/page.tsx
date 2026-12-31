@@ -516,21 +516,21 @@ function TierDonutChart({
               aria-label={`Répartition des membres : Silver ${levelPercentages.silver}%, Gold ${levelPercentages.gold}%, Platinum ${levelPercentages.platinum}%`}
             >
               <defs>
-                {/* Single clockwise sweep mask from 12 o'clock (zero React 60fps re-renders, zero segment blink) */}
-                <mask id={maskId}>
+                {/* Single clockwise sweep mask from 12 o'clock (userSpaceOnUse prevents any edge/hover clipping) */}
+                <mask id={maskId} maskUnits="userSpaceOnUse" x="-24" y="-24" width="248" height="248">
                   <circle
                     cx="100"
                     cy="100"
                     r={radius}
                     fill="none"
                     stroke="#FFFFFF"
-                    strokeWidth={strokeWidth + 8}
+                    strokeWidth={strokeWidth + 18}
                     strokeDasharray={circumference}
                     className={reducedMotion ? '' : 'adm-donut-sweep'}
                     style={
                       {
                         '--donut-circ': `${circumference}px`,
-                        '--adm-delay': '180ms',
+                        '--adm-delay': '90ms',
                         strokeDashoffset: reducedMotion ? 0 : undefined,
                       } as React.CSSProperties
                     }

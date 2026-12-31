@@ -125,10 +125,12 @@ function InterfaceClientContent() {
 
     let rafId = 0
     let dwellTimer = 0
+    let retryTimer = 0
     const cancel = () => {
       demoScrollAbortRef.current = true
       cancelAnimationFrame(rafId)
       window.clearTimeout(dwellTimer)
+      window.clearTimeout(retryTimer)
     }
 
     el.addEventListener('wheel', cancel, { passive: true, once: true })
@@ -152,20 +154,29 @@ function InterfaceClientContent() {
       rafId = requestAnimationFrame(step)
     }
 
-    // Wait for the phone slide-in from the right (160ms delay + 680ms duration = ~840ms)
-    const startTimer = window.setTimeout(() => {
+    const runPeek = (attemptsLeft: number) => {
       if (demoScrollAbortRef.current) return
       const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
-      const targetScroll = Math.min(maxScroll, 380)
-      if (targetScroll <= 40) return
+      const targetScroll = Math.min(maxScroll, 320)
+      if (targetScroll <= 40) {
+        if (attemptsLeft > 0) {
+          retryTimer = window.setTimeout(() => runPeek(attemptsLeft - 1), 180)
+        }
+        return
+      }
 
-      animateScroll(0, targetScroll, 1300, () => {
+      animateScroll(0, targetScroll, 1150, () => {
         if (demoScrollAbortRef.current) return
         dwellTimer = window.setTimeout(() => {
-          animateScroll(el.scrollTop, 0, 1150)
-        }, 320)
+          animateScroll(el.scrollTop, 0, 1050)
+        }, 280)
       })
-    }, 900)
+    }
+
+    // Wait for the phone slide-in from the right (160ms delay + 680ms duration = ~840ms)
+    const startTimer = window.setTimeout(() => {
+      runPeek(5)
+    }, 860)
 
     return () => {
       cancel()
@@ -283,7 +294,7 @@ function InterfaceClientContent() {
               {/* Card Header: Left (Level Info & Status) · Right (Card Selector with card image) */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 pb-4.5 border-b border-slate-100">
                 <div className="min-w-0">
-                  <div className="adm-in-left flex items-center gap-2 mb-1" style={animDelay(120)}>
+                  <div className="adm-pop-out flex items-center gap-2 mb-1" style={animDelay(115)}>
                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
                       Carte #{levelIndex}
                     </span>
@@ -293,11 +304,11 @@ function InterfaceClientContent() {
                     </span>
                   </div>
 
-                  <h2 className="adm-text-unveil text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate m-0" style={animDelay(160)}>
+                  <h2 className="adm-text-unveil text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate m-0" style={animDelay(155)}>
                     Carte {def.name}
                   </h2>
 
-                  <div className="adm-pop-out mt-2" style={animDelay(210)}>
+                  <div className="adm-pop-out mt-2" style={animDelay(200)}>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                       Aperçu mobile actif · {def.benefits.length} avantages
@@ -448,7 +459,7 @@ function InterfaceClientContent() {
 
                 {/* Live Client & Permanent URL Block */}
                 <div className="flex-1 min-w-0 space-y-3.5 text-center sm:text-left w-full">
-                  <div className="adm-in-left p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-left" style={animDelay(250)}>
+                  <div className="adm-pop-out p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-left" style={animDelay(245)}>
                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
                       Profil de démonstration affiché
                     </span>
@@ -469,7 +480,7 @@ function InterfaceClientContent() {
                   </div>
 
                   {/* Unified Target URL with Copy Button */}
-                  <div className="adm-in-left space-y-1 text-left" style={animDelay(300)}>
+                  <div className="adm-pop-out space-y-1 text-left" style={animDelay(295)}>
                     <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Lien permanent encodé (commun aux 3 cartes)
                     </label>
@@ -549,13 +560,15 @@ function InterfaceClientContent() {
                 </a>
               </div>
 
-              {/* Screen mode switcher */}
-              <div className="adm-in-right adm-tab-bar w-full !grid grid-cols-2" style={animDelay(145)}>
+              {/* Screen mode switcher (Apple iOS segmented control) */}
+              <div className="adm-in-right admin-segmented-track w-full !grid grid-cols-2" style={animDelay(145)}>
                 <button
                   type="button"
                   onClick={() => setPreviewScreen('home')}
-                  className={`adm-tab text-[11px] py-1 cursor-pointer ${
-                    previewScreen === 'home' ? 'adm-tab-active' : ''
+                  className={`text-[11px] py-1.5 rounded-[11px] font-semibold transition-all duration-150 cursor-pointer ${
+                    previewScreen === 'home'
+                      ? 'admin-segmented-active'
+                      : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   Accueil ({def.name})
@@ -563,8 +576,10 @@ function InterfaceClientContent() {
                 <button
                   type="button"
                   onClick={() => setPreviewScreen('login')}
-                  className={`adm-tab text-[11px] py-1 cursor-pointer ${
-                    previewScreen === 'login' ? 'adm-tab-active' : ''
+                  className={`text-[11px] py-1.5 rounded-[11px] font-semibold transition-all duration-150 cursor-pointer ${
+                    previewScreen === 'login'
+                      ? 'admin-segmented-active'
+                      : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   Connexion
