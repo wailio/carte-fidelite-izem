@@ -152,7 +152,7 @@ function InterfaceClientContent() {
       {/* Apple frosted sticky header matching QR Codes Flotte */}
       <div
         style={{
-          background: 'rgba(233, 242, 244, 0.78)',
+          background: 'rgba(255, 255, 255, 0.82)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
           borderBottom: '1px solid rgba(0, 0, 0, 0.05)',

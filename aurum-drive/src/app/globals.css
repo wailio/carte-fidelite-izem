@@ -833,25 +833,25 @@ html.lenis.lenis-smooth [data-lenis-prevent] {
   height: 7px;
 }
 .admin-area ::-webkit-scrollbar-track {
-  background: #E3EEF1;
+  background: #FAFAFB;
 }
 .admin-area ::-webkit-scrollbar-thumb {
-  background: rgba(9, 116, 128, 0.28);
+  background: #CBD5E1;
   border-radius: 4px;
 }
 .admin-area ::-webkit-scrollbar-thumb:hover {
-  background: rgba(9, 116, 128, 0.45);
+  background: #94A3B8;
 }
 
-/* Mineral-Cyan Floating Card Shape — Crisp glass elevation over brand backdrop */
+/* Apple Floating Card Shape — Crisp white over clean sharp-cut backdrop */
 .admin-card {
-  background-color: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(9, 116, 128, 0.10);
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.06);
   border-radius: 22px;
   box-shadow: 
-    0 1px 2px rgba(4, 42, 51, 0.03),
-    0 6px 18px -4px rgba(4, 42, 51, 0.07),
-    0 16px 36px -8px rgba(9, 116, 128, 0.05);
+    0 1px 2px rgba(15, 23, 42, 0.02),
+    0 4px 16px -2px rgba(15, 23, 42, 0.04),
+    0 12px 32px -4px rgba(15, 23, 42, 0.025);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.2s ease;
@@ -860,16 +860,16 @@ html.lenis.lenis-smooth [data-lenis-prevent] {
 .admin-card-interactive:hover {
   transform: translateY(-2px);
   box-shadow: 
-    0 2px 4px rgba(4, 42, 51, 0.04),
-    0 10px 26px -4px rgba(4, 42, 51, 0.10),
-    0 22px 44px -8px rgba(9, 116, 128, 0.08);
-  border-color: rgba(9, 116, 128, 0.22);
+    0 2px 4px rgba(15, 23, 42, 0.03),
+    0 8px 24px -4px rgba(15, 23, 42, 0.06),
+    0 20px 40px -8px rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.10);
 }
 
-/* Mineral Inset Shape (Secondary surface nested inside floating cards) */
+/* Apple Inset Shape (Secondary surface nested inside white cards) */
 .admin-inset {
-  background-color: rgba(238, 245, 247, 0.85);
-  border: 1px solid rgba(9, 116, 128, 0.09);
+  background-color: #F8F9FA;
+  border: 1px solid rgba(0, 0, 0, 0.05);
   border-radius: 14px;
 }
 

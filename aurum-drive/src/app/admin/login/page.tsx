@@ -123,10 +123,10 @@ export default function AdminLoginPage() {
       {/* Main card */}
       <div
         ref={cardRef}
-        className="relative z-10 w-full rounded-[24px] bg-white/95 backdrop-blur-md border border-[#097480]/15 p-8 sm:p-10"
+        className="relative z-10 w-full rounded-[24px] bg-white/95 backdrop-blur-md border border-[#E5E7EB] p-8 sm:p-10"
         style={{
           maxWidth: 'min(420px, calc(100vw - 32px))',
-          boxShadow: '0 24px 54px -14px rgba(4, 42, 51, 0.16), 0 1px 3px rgba(4, 42, 51, 0.06)',
+          boxShadow: '0 20px 45px -12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04)',
           animation: shake ? 'shake 0.5s cubic-bezier(.36,.07,.19,.97) both' : undefined,
           transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
         }}

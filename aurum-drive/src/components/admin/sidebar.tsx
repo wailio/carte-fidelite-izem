@@ -182,7 +182,7 @@ export default function AdminSidebar() {
           MOBILE TOP BAR (Visible only on small screens < md)
          ───────────────────────────────────────────────────────────────── */}
       <header
-        className="flex md:hidden items-center justify-between px-4 h-14 shrink-0 sticky top-0 z-40 bg-[#F2F7F9]/85 backdrop-blur-xl border-b border-[#097480]/12"
+        className="flex md:hidden items-center justify-between px-4 h-14 shrink-0 sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E5E7EB]"
       >
         <button
           type="button"
@@ -327,10 +327,10 @@ export default function AdminSidebar() {
         className="hidden md:flex flex-col shrink-0 transition-all duration-300 relative z-20"
         style={{
           width: collapsed ? 72 : 252,
-          background: 'rgba(243, 248, 250, 0.84)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          borderRight: '1px solid rgba(9, 116, 128, 0.12)',
+          background: 'rgba(255, 255, 255, 0.88)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          borderRight: '1px solid #E5E7EB',
           height: '100vh',
           position: 'sticky',
           top: 0,
@@ -342,7 +342,7 @@ export default function AdminSidebar() {
           style={{
             height: 72,
             padding: collapsed ? '0 16px' : '0 20px',
-            borderBottom: '1px solid rgba(9, 116, 128, 0.10)',
+            borderBottom: '1px solid #E5E7EB',
           }}
         >
           {collapsed ? (
