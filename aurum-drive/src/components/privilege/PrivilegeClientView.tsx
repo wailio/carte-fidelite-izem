@@ -1712,12 +1712,14 @@ function PrivilegeLoginScreen({
   isMockup = false,
   reducedMotion = false,
   isDark = false,
+  autoCssTheme = false,
   onMockupContinue,
   onLoginSuccess,
 }: {
   isMockup?: boolean
   reducedMotion?: boolean
   isDark?: boolean
+  autoCssTheme?: boolean
   onMockupContinue?: () => void
   onLoginSuccess?: (profile: ClientSafeProfile) => void
 }) {
@@ -1773,10 +1775,18 @@ function PrivilegeLoginScreen({
         isMockup ? 'min-h-full py-5' : 'min-h-[100dvh] py-10'
       }`}
       style={{
-        backgroundColor: isDark ? '#0D0E10' : '#F5F5F7',
+        backgroundColor: autoCssTheme
+          ? 'var(--priv-login-bg)'
+          : isDark
+            ? '#0D0E10'
+            : '#F5F5F7',
       }}
     >
-      <PrivilegeBrandBackdrop isDark={isDark} contained={isMockup} />
+      <PrivilegeBrandBackdrop
+        isDark={isDark}
+        contained={isMockup}
+        autoCssTheme={autoCssTheme}
+      />
 
       <div className="relative z-10 w-full max-w-[390px] mx-auto my-auto">
         {/* Blended Silver · Gold · Platinum Cards sliding smoothly from right */}
@@ -2521,9 +2531,20 @@ export function PrivilegeClientView({
     return (
       <div
         className="relative min-h-[100dvh] flex flex-col items-center justify-center px-6"
-        style={{ backgroundColor: isDark ? '#0D0E10' : '#F7F6F2' }}
+        style={{
+          backgroundColor:
+            forceTheme === 'auto'
+              ? 'var(--priv-bg)'
+              : isDark
+                ? '#0D0E10'
+                : '#F7F6F2',
+        }}
       >
-        <PrivilegeBrandBackdrop isDark={isDark} contained={isMockup} />
+        <PrivilegeBrandBackdrop
+          isDark={isDark}
+          contained={isMockup}
+          autoCssTheme={forceTheme === 'auto'}
+        />
         <div className="relative z-10 w-[78px] mb-4 animate-pulse">
           <PrivilegeCard level={initialThemeLevel} variant="medium" tilt={-6} />
         </div>
@@ -2544,6 +2565,7 @@ export function PrivilegeClientView({
         isMockup={isMockup}
         reducedMotion={reducedMotion}
         isDark={isDark}
+        autoCssTheme={forceTheme === 'auto'}
         onMockupContinue={() => onMockupScreenChange?.('home')}
         onLoginSuccess={(prof) => setLiveProfile(prof)}
       />
@@ -2569,11 +2591,25 @@ export function PrivilegeClientView({
         isMockup ? 'min-h-full pb-6' : 'min-h-[100dvh] pb-8'
       }`}
       style={{
-        backgroundColor: isDark ? '#0D0E10' : '#F7F6F2',
-        color: isDark ? '#F2F2F7' : '#111827',
+        backgroundColor:
+          forceTheme === 'auto'
+            ? 'var(--priv-bg)'
+            : isDark
+              ? '#0D0E10'
+              : '#F7F6F2',
+        color:
+          forceTheme === 'auto'
+            ? 'var(--priv-text)'
+            : isDark
+              ? '#F2F2F7'
+              : '#111827',
       }}
     >
-      <PrivilegeBrandBackdrop isDark={isDark} contained={isMockup} />
+      <PrivilegeBrandBackdrop
+        isDark={isDark}
+        contained={isMockup}
+        autoCssTheme={forceTheme === 'auto'}
+      />
 
       <div className="relative z-10 w-full max-w-[430px] mx-auto px-4 pt-3.5 space-y-3.5">
         {/* Top App Bar with whisper-thin hairline separator */}

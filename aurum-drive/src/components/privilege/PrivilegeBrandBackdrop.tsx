@@ -11,9 +11,11 @@ import React from 'react'
 export function PrivilegeBrandBackdrop({
   isDark,
   contained = false,
+  autoCssTheme = false,
 }: {
   isDark: boolean
   contained?: boolean
+  autoCssTheme?: boolean
 }) {
   const positionClass = contained ? 'absolute inset-0' : 'fixed inset-0'
 
@@ -22,7 +24,11 @@ export function PrivilegeBrandBackdrop({
       aria-hidden="true"
       className={`pointer-events-none ${positionClass} z-0 overflow-hidden select-none transition-colors duration-300`}
       style={{
-        backgroundColor: isDark ? '#0D0E10' : '#F7F6F2',
+        backgroundColor: autoCssTheme
+          ? 'var(--priv-bg)'
+          : isDark
+            ? '#0D0E10'
+            : '#F7F6F2',
       }}
     >
       {/* Restrained Ambient Lighting (whisper-subtle studio depth, zero neon exaggeration) */}
