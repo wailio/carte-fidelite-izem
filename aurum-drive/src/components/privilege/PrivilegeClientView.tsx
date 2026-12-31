@@ -43,6 +43,7 @@ import type { ClientSafeProfile } from '@/lib/privilege-repo'
 import { MetallicLionEmblem, PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import { PrivilegeHeroCardSurface } from '@/components/privilege/PrivilegeHeroCardSurface'
 import { PrivilegeGoogleReviewsMarquee } from '@/components/privilege/PrivilegeGoogleReviewsMarquee'
+import { PrivilegeBrandBackdrop } from '@/components/privilege/PrivilegeBrandBackdrop'
 import {
   AnchoredBoxMetrics,
   computeAnchoredMetrics,
@@ -335,6 +336,82 @@ const TIER_SHELL_STYLES: Record<
   },
 }
 
+const TIER_SHELL_DARK_STYLES: Record<
+  PrivilegeLevel,
+  {
+    surfaceBg: string
+    wallGradient: string
+    cornerFlare: string
+    topCatchlight: string
+    outerShadow: string
+    subCardBg: string
+    subCardBorder: string
+    accentText: string
+    badgeBg: string
+    badgeText: string
+    badgeBorder: string
+    bannerGradient: string
+  }
+> = {
+  silver: {
+    surfaceBg:
+      'linear-gradient(162deg, #1E2126 0%, #191B20 48%, #15171B 100%)',
+    wallGradient:
+      'linear-gradient(142deg, rgba(226, 232, 240, 0.56) 0%, rgba(148, 163, 184, 0.38) 24%, rgba(71, 85, 105, 0.22) 50%, rgba(203, 213, 225, 0.42) 76%, rgba(100, 116, 139, 0.14) 100%)',
+    cornerFlare:
+      'radial-gradient(circle at top left, rgba(226, 232, 240, 0.16) 0%, rgba(148, 163, 184, 0.06) 44%, transparent 72%)',
+    topCatchlight:
+      'linear-gradient(90deg, rgba(241,245,249,0.42) 0%, rgba(148,163,184,0.22) 42%, rgba(255,255,255,0.04) 80%, transparent 100%)',
+    outerShadow:
+      '0 18px 40px -14px rgba(0, 0, 0, 0.68), 0 4px 12px -2px rgba(0, 0, 0, 0.35)',
+    subCardBg: 'rgba(34, 37, 44, 0.92)',
+    subCardBorder: 'rgba(148, 163, 184, 0.20)',
+    accentText: '#D5DDE8',
+    badgeBg: 'rgba(148, 163, 184, 0.16)',
+    badgeText: '#E2E8F0',
+    badgeBorder: 'rgba(203, 213, 225, 0.28)',
+    bannerGradient: 'linear-gradient(135deg, #252930 0%, #1C1F25 100%)',
+  },
+  gold: {
+    surfaceBg:
+      'linear-gradient(162deg, #241F16 0%, #1D1913 48%, #16130F 100%)',
+    wallGradient:
+      'linear-gradient(142deg, rgba(244, 213, 141, 0.64) 0%, rgba(212, 168, 83, 0.42) 24%, rgba(146, 103, 23, 0.24) 50%, rgba(235, 205, 142, 0.44) 76%, rgba(183, 136, 46, 0.14) 100%)',
+    cornerFlare:
+      'radial-gradient(circle at top left, rgba(244, 213, 141, 0.17) 0%, rgba(212, 168, 83, 0.06) 44%, transparent 72%)',
+    topCatchlight:
+      'linear-gradient(90deg, rgba(251,240,211,0.44) 0%, rgba(212,168,83,0.22) 42%, rgba(255,255,255,0.04) 80%, transparent 100%)',
+    outerShadow:
+      '0 18px 40px -14px rgba(0, 0, 0, 0.7), 0 6px 18px -6px rgba(212, 168, 83, 0.16)',
+    subCardBg: 'rgba(37, 32, 23, 0.92)',
+    subCardBorder: 'rgba(212, 168, 83, 0.24)',
+    accentText: '#E7C476',
+    badgeBg: 'rgba(212, 168, 83, 0.16)',
+    badgeText: '#F4D58D',
+    badgeBorder: 'rgba(226, 192, 122, 0.30)',
+    bannerGradient: 'linear-gradient(135deg, #2D2518 0%, #201B13 100%)',
+  },
+  platinum: {
+    surfaceBg:
+      'linear-gradient(162deg, #132126 0%, #111A1E 48%, #0E1518 100%)',
+    wallGradient:
+      'linear-gradient(142deg, rgba(165, 226, 240, 0.64) 0%, rgba(56, 189, 208, 0.44) 24%, rgba(16, 122, 133, 0.26) 50%, rgba(116, 218, 240, 0.44) 76%, rgba(14, 138, 159, 0.14) 100%)',
+    cornerFlare:
+      'radial-gradient(circle at top left, rgba(116, 218, 240, 0.18) 0%, rgba(38, 169, 184, 0.07) 44%, transparent 72%)',
+    topCatchlight:
+      'linear-gradient(90deg, rgba(224,250,255,0.44) 0%, rgba(56,189,208,0.24) 42%, rgba(255,255,255,0.04) 80%, transparent 100%)',
+    outerShadow:
+      '0 18px 40px -14px rgba(0, 0, 0, 0.72), 0 6px 20px -6px rgba(24, 152, 168, 0.20)',
+    subCardBg: 'rgba(21, 35, 40, 0.92)',
+    subCardBorder: 'rgba(56, 189, 208, 0.24)',
+    accentText: '#5ED3E6',
+    badgeBg: 'rgba(24, 152, 168, 0.18)',
+    badgeText: '#7CE3F3',
+    badgeBorder: 'rgba(94, 211, 230, 0.30)',
+    bannerGradient: 'linear-gradient(135deg, #162B32 0%, #111F24 100%)',
+  },
+}
+
 function GoogleLogoSvg() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
@@ -364,6 +441,7 @@ function IosSheetWrapper({
   title,
   contained = false,
   reducedMotion = false,
+  isDark = false,
   size = 'uniform',
   children,
 }: {
@@ -372,6 +450,7 @@ function IosSheetWrapper({
   title: string
   contained?: boolean
   reducedMotion?: boolean
+  isDark?: boolean
   size?: 'uniform' | 'auto'
   children: React.ReactNode
 }) {
@@ -748,7 +827,9 @@ function IosSheetWrapper({
           : 'fixed inset-0 z-[9990] flex items-end justify-center overflow-hidden'
       }
       style={{
-        backgroundColor: `rgba(15, 23, 42, ${0.38 * dragFade})`,
+        backgroundColor: isDark
+          ? `rgba(0, 0, 0, ${0.62 * dragFade})`
+          : `rgba(15, 23, 42, ${0.38 * dragFade})`,
         backdropFilter: `blur(${12 * dragFade}px)`,
         WebkitBackdropFilter: `blur(${12 * dragFade}px)`,
         overscrollBehavior: 'none',
@@ -765,7 +846,11 @@ function IosSheetWrapper({
     >
       <div
         ref={sheetRef}
-        className="w-full max-w-[430px] bg-white rounded-t-[28px] shadow-[0_-16px_48px_rgba(15,23,42,0.22)] border-t border-black/[0.06] overflow-hidden flex flex-col"
+        className={`w-full max-w-[430px] rounded-t-[28px] overflow-hidden flex flex-col ${
+          isDark
+            ? 'bg-[#181A1E] border-t border-white/[0.11] shadow-[0_-18px_52px_rgba(0,0,0,0.7)]'
+            : 'bg-white border-t border-black/[0.06] shadow-[0_-16px_48px_rgba(15,23,42,0.22)]'
+        }`}
         style={{
           height:
             size === 'uniform'
@@ -791,17 +876,29 @@ function IosSheetWrapper({
           className="cursor-grab active:cursor-grabbing select-none shrink-0"
         >
           <div className="pt-2.5 pb-1 flex justify-center">
-            <span className="w-10 h-1 rounded-full bg-black/15" />
+            <span className={`w-10 h-1 rounded-full ${isDark ? 'bg-white/25' : 'bg-black/15'}`} />
           </div>
-          <div className="px-5 py-2.5 flex items-center justify-between border-b border-black/[0.06]">
-            <h3 className="text-[16px] font-bold text-[#111827] tracking-tight">
+          <div
+            className={`px-5 py-2.5 flex items-center justify-between border-b ${
+              isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'
+            }`}
+          >
+            <h3
+              className={`text-[16px] font-bold tracking-tight ${
+                isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+              }`}
+            >
               {title}
             </h3>
             <button
               type="button"
               onClick={onClose}
               aria-label="Fermer"
-              className="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-[#111827] cursor-pointer active:scale-[0.94] transition-[transform,background-color] duration-150"
+              className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer active:scale-[0.94] transition-[transform,background-color] duration-150 ${
+                isDark
+                  ? 'bg-[#252930] hover:bg-[#2F343D] text-[#E5E7EB]'
+                  : 'bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827]'
+              }`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1614,11 +1711,13 @@ function BlendedCardsHero({ reducedMotion }: { reducedMotion: boolean }) {
 function PrivilegeLoginScreen({
   isMockup = false,
   reducedMotion = false,
+  isDark = false,
   onMockupContinue,
   onLoginSuccess,
 }: {
   isMockup?: boolean
   reducedMotion?: boolean
+  isDark?: boolean
   onMockupContinue?: () => void
   onLoginSuccess?: (profile: ClientSafeProfile) => void
 }) {
@@ -1670,39 +1769,66 @@ function PrivilegeLoginScreen({
 
   return (
     <div
-      className={`bg-[#F5F5F7] flex flex-col justify-center px-4 overflow-x-hidden ${
+      className={`relative flex flex-col justify-center px-4 overflow-x-hidden ${
         isMockup ? 'min-h-full py-5' : 'min-h-[100dvh] py-10'
       }`}
+      style={{
+        backgroundColor: isDark ? '#131416' : '#F5F5F7',
+      }}
     >
-      <div className="w-full max-w-[390px] mx-auto my-auto">
+      <PrivilegeBrandBackdrop isDark={isDark} contained={isMockup} />
+
+      <div className="relative z-10 w-full max-w-[390px] mx-auto my-auto">
         {/* Blended Silver · Gold · Platinum Cards sliding smoothly from right */}
         <div className="flex flex-col items-center text-center mb-5">
           <BlendedCardsHero reducedMotion={reducedMotion} />
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#6B7280] mt-1">
+          <p
+            className={`text-[11px] font-bold uppercase tracking-[0.2em] mt-1 ${
+              isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+            }`}
+          >
             IZEM MOTORS · Aéroport d&apos;Alger
           </p>
-          <h1 className="text-[23px] font-extrabold text-[#1D1D1F] tracking-tight mt-1">
+          <h1
+            className={`text-[23px] font-extrabold tracking-tight mt-1 ${
+              isDark ? 'text-[#F8FAFC]' : 'text-[#1D1D1F]'
+            }`}
+          >
             Espace Privilège
           </h1>
-          <p className="text-[12px] font-medium text-[#6B7280] mt-1">
+          <p
+            className={`text-[12px] font-medium mt-1 ${
+              isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+            }`}
+          >
             Silver · Gold · Platinum
           </p>
         </div>
 
-        {/* Apple / iOS Login Card matching /admin/login */}
+        {/* Apple / iOS Login Card matching /admin/login & obsidian matte dark aesthetic */}
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-[24px] p-5 sm:p-6 shadow-[0_8px_32px_rgba(0,0,0,0.06)] border border-black/[0.05] space-y-4"
+          className={`rounded-[24px] p-5 sm:p-6 space-y-4 transition-colors ${
+            isDark
+              ? 'bg-[#1B1D21]/92 backdrop-blur-xl border border-white/[0.09] shadow-[0_20px_50px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.06)]'
+              : 'bg-white border border-black/[0.05] shadow-[0_8px_32px_rgba(0,0,0,0.06)]'
+          }`}
         >
           <div>
             <label
               htmlFor="priv-username"
-              className="block text-[12px] font-semibold text-[#374151] mb-1.5"
+              className={`block text-[12px] font-semibold mb-1.5 ${
+                isDark ? 'text-[#D1D5DB]' : 'text-[#374151]'
+              }`}
             >
               Identifiant client
             </label>
             <div className="relative">
-              <User className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <User
+                className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                  isDark ? 'text-[#6B7280]' : 'text-[#9CA3AF]'
+                }`}
+              />
               <input
                 id="priv-username"
                 name="username"
@@ -1714,7 +1840,11 @@ function PrivilegeLoginScreen({
                 value={isMockup ? 'nassim.kaci' : username}
                 readOnly={isMockup}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full h-11 pl-10 pr-3.5 rounded-[12px] bg-[#F5F5F7] border border-transparent focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition-colors"
+                className={`w-full h-11 pl-10 pr-3.5 rounded-[12px] border text-[14px] outline-none transition-colors ${
+                  isDark
+                    ? 'bg-[#23262C] border-white/[0.06] focus:border-[#26A9B8] focus:bg-[#282C34] text-[#F9FAFB] placeholder:text-[#6B7280]'
+                    : 'bg-[#F5F5F7] border-transparent focus:border-[#0B7584] focus:bg-white text-[#111827] placeholder:text-[#9CA3AF]'
+                }`}
               />
             </div>
           </div>
@@ -1722,12 +1852,18 @@ function PrivilegeLoginScreen({
           <div>
             <label
               htmlFor="priv-password"
-              className="block text-[12px] font-semibold text-[#374151] mb-1.5"
+              className={`block text-[12px] font-semibold mb-1.5 ${
+                isDark ? 'text-[#D1D5DB]' : 'text-[#374151]'
+              }`}
             >
               Mot de passe
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Lock
+                className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                  isDark ? 'text-[#6B7280]' : 'text-[#9CA3AF]'
+                }`}
+              />
               <input
                 id="priv-password"
                 name="password"
@@ -1737,13 +1873,21 @@ function PrivilegeLoginScreen({
                 value={isMockup ? '••••••••' : password}
                 readOnly={isMockup}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-11 pl-10 pr-10 rounded-[12px] bg-[#F5F5F7] border border-transparent focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] placeholder:text-[#9CA3AF] outline-none transition-colors"
+                className={`w-full h-11 pl-10 pr-10 rounded-[12px] border text-[14px] outline-none transition-colors ${
+                  isDark
+                    ? 'bg-[#23262C] border-white/[0.06] focus:border-[#26A9B8] focus:bg-[#282C34] text-[#F9FAFB] placeholder:text-[#6B7280]'
+                    : 'bg-[#F5F5F7] border-transparent focus:border-[#0B7584] focus:bg-white text-[#111827] placeholder:text-[#9CA3AF]'
+                }`}
               />
               <button
                 type="button"
                 onClick={() => setShowPass((v) => !v)}
                 aria-label={showPass ? 'Masquer' : 'Afficher'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                className={`absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer ${
+                  isDark
+                    ? 'text-[#8E98A6] hover:text-white'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+                }`}
               >
                 {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -1753,7 +1897,11 @@ function PrivilegeLoginScreen({
           {errorMsg && (
             <div
               role="alert"
-              className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-[12.5px] font-medium text-red-700"
+              className={`rounded-xl border px-3.5 py-2.5 text-[12.5px] font-medium ${
+                isDark
+                  ? 'bg-red-950/60 border-red-500/30 text-red-300'
+                  : 'bg-red-50 border-red-200 text-red-700'
+              }`}
             >
               {errorMsg}
             </div>
@@ -1762,13 +1910,21 @@ function PrivilegeLoginScreen({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full h-11 rounded-[12px] bg-[#111827] hover:bg-[#1F2937] text-white text-[14px] font-semibold tracking-tight flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-transform disabled:opacity-60"
+            className={`w-full h-11 rounded-[12px] text-white text-[14px] font-semibold tracking-tight flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-[transform,background-color] disabled:opacity-60 ${
+              isDark
+                ? 'bg-[#0D8191] hover:bg-[#1093A5] shadow-[0_10px_24px_-6px_rgba(13,129,145,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]'
+                : 'bg-[#111827] hover:bg-[#1F2937]'
+            }`}
           >
             {submitting ? 'Connexion…' : isMockup ? 'Accéder à l’aperçu' : 'Accéder à ma carte'}
           </button>
         </form>
 
-        <p className="text-center text-[11.5px] text-[#6B7280] mt-5 leading-relaxed px-4">
+        <p
+          className={`text-center text-[11.5px] mt-5 leading-relaxed px-4 ${
+            isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+          }`}
+        >
           Connexion mémorisée automatiquement · Tout nouveau membre démarre en Silver.
         </p>
       </div>
@@ -1867,6 +2023,8 @@ export interface PrivilegeClientViewProps {
   /** Server-resolved initial session so /privilege opens with zero loading spinner */
   initialProfile?: ClientSafeProfile | null
   initialChecked?: boolean
+  /** Theme override for admin mockup preview; defaults to 'auto' (reads device dark/light mode) */
+  forceTheme?: 'auto' | 'light' | 'dark'
 }
 
 export function PrivilegeClientView({
@@ -1879,6 +2037,7 @@ export function PrivilegeClientView({
   onExternalLogout,
   initialProfile = null,
   initialChecked = false,
+  forceTheme = 'auto',
 }: PrivilegeClientViewProps) {
   const [liveProfile, setLiveProfile] = useState<ClientSafeProfile | null>(initialProfile)
   const [checkingAuth, setCheckingAuth] = useState(
@@ -1886,11 +2045,24 @@ export function PrivilegeClientView({
   )
   const [introMode, setIntroMode] = useState<'intro' | 'replay' | 'level-up' | null>(null)
   const [reducedMotion, setReducedMotion] = useState(false)
+  const [systemDark, setSystemDark] = useState(false)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
     setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+    const themeMq = window.matchMedia('(prefers-color-scheme: dark)')
+    setSystemDark(themeMq.matches)
+    const onThemeChange = (e: MediaQueryListEvent) => setSystemDark(e.matches)
+    if (typeof themeMq.addEventListener === 'function') {
+      themeMq.addEventListener('change', onThemeChange)
+      return () => themeMq.removeEventListener('change', onThemeChange)
+    }
+    themeMq.addListener(onThemeChange)
+    return () => themeMq.removeListener(onThemeChange)
   }, [])
+
+  const isDark = forceTheme === 'dark' ? true : forceTheme === 'light' ? false : systemDark
 
   // Bottom sheets, anchored hero card ref, & zoomed / upgrade overlay state
   const heroCardRef = useRef<HTMLElement>(null)
@@ -2318,11 +2490,19 @@ export function PrivilegeClientView({
 
   if (checkingAuth) {
     return (
-      <div className="min-h-[100dvh] bg-[#F7F6F2] flex flex-col items-center justify-center px-6">
-        <div className="w-[78px] mb-4 animate-pulse">
+      <div
+        className="relative min-h-[100dvh] flex flex-col items-center justify-center px-6"
+        style={{ backgroundColor: isDark ? '#131416' : '#F7F6F2' }}
+      >
+        <PrivilegeBrandBackdrop isDark={isDark} contained={isMockup} />
+        <div className="relative z-10 w-[78px] mb-4 animate-pulse">
           <PrivilegeCard level={initialThemeLevel} variant="medium" tilt={-6} />
         </div>
-        <p className="text-[13px] font-medium text-[#6B7280]">
+        <p
+          className={`relative z-10 text-[13px] font-medium ${
+            isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+          }`}
+        >
           Chargement de votre espace Privilège…
         </p>
       </div>
@@ -2334,6 +2514,7 @@ export function PrivilegeClientView({
       <PrivilegeLoginScreen
         isMockup={isMockup}
         reducedMotion={reducedMotion}
+        isDark={isDark}
         onMockupContinue={() => onMockupScreenChange?.('home')}
         onLoginSuccess={(prof) => setLiveProfile(prof)}
       />
@@ -2343,22 +2524,45 @@ export function PrivilegeClientView({
   const def = liveLevels[activeProfile.level]
   const nextDef = activeProfile.nextLevel ? liveLevels[activeProfile.nextLevel] : null
   const recentRentals = activeProfile.rentals.slice(0, 3)
-  const shellStyle = TIER_SHELL_STYLES[activeProfile.level]
+  const lightShell = TIER_SHELL_STYLES[activeProfile.level]
+  const darkShell = TIER_SHELL_DARK_STYLES[activeProfile.level]
+  const shellStyle = isDark ? darkShell : lightShell
+  const tierAccentColor = isDark ? darkShell.accentText : def.colors.accentText
+  const tierBadgeBg = isDark ? darkShell.badgeBg : def.colors.badgeBg
+  const tierBadgeText = isDark ? darkShell.badgeText : def.colors.badgeText
+  const tierBadgeBorder = isDark ? darkShell.badgeBorder : def.colors.badgeBorder
+  const tierBannerGradient = isDark ? darkShell.bannerGradient : def.colors.bannerGradient
 
   return (
     <div
-      className={`relative bg-[#F7F6F2] text-[#111827] ${
+      data-priv-mode={isDark ? 'dark' : 'light'}
+      className={`relative overflow-hidden ${
         isMockup ? 'min-h-full pb-6' : 'min-h-[100dvh] pb-8'
       }`}
+      style={{
+        backgroundColor: isDark ? '#131416' : '#F7F6F2',
+        color: isDark ? '#F3F4F6' : '#111827',
+      }}
     >
-      <div className="w-full max-w-[430px] mx-auto px-4 pt-3.5 space-y-3.5">
+      <PrivilegeBrandBackdrop isDark={isDark} contained={isMockup} />
+
+      <div className="relative z-10 w-full max-w-[430px] mx-auto px-4 pt-3.5 space-y-3.5">
         {/* Top App Bar with whisper-thin hairline separator */}
-        <header className="flex items-center justify-between gap-2.5 pb-3 border-b border-black/[0.055]">
+        <header
+          className={`flex items-center justify-between gap-2.5 pb-3 border-b ${
+            isDark ? 'border-white/[0.08]' : 'border-black/[0.055]'
+          }`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-xs"
+              className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
               style={{
-                background: 'linear-gradient(145deg, #0D8191 0%, #095863 100%)',
+                background: isDark
+                  ? 'linear-gradient(145deg, #117C8B 0%, #09454E 100%)'
+                  : 'linear-gradient(145deg, #0D8191 0%, #095863 100%)',
+                boxShadow: isDark
+                  ? '0 0 0 1px rgba(38, 169, 184, 0.35), 0 6px 16px -4px rgba(13, 129, 145, 0.48)'
+                  : '0 1px 3px rgba(0, 0, 0, 0.12)',
               }}
             >
               <MetallicLionEmblem
@@ -2368,10 +2572,21 @@ export function PrivilegeClientView({
               />
             </div>
             <div className="min-w-0">
-              <p className="text-[13px] font-extrabold tracking-wide text-[#0F172A] leading-tight truncate">
-                IZEM MOTORS
+              <p
+                className={`text-[13px] font-extrabold tracking-wide leading-tight truncate ${
+                  isDark ? 'text-[#F3F4F6]' : 'text-[#0F172A]'
+                }`}
+              >
+                IZEM{' '}
+                <span className={isDark ? 'text-[#22B5C7]' : 'text-[#0B7584]'}>
+                  MOTORS
+                </span>
               </p>
-              <p className="text-[11px] font-medium text-[#6B7280] leading-tight truncate">
+              <p
+                className={`text-[11px] font-medium leading-tight truncate ${
+                  isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+                }`}
+              >
                 Aéroport d&apos;Alger
               </p>
             </div>
@@ -2382,12 +2597,24 @@ export function PrivilegeClientView({
             onClick={openProfileSheet}
             title="Mon compte Privilège"
             aria-label="Ouvrir mon profil"
-            className="inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full bg-white border border-black/[0.06] shadow-2xs hover:bg-black/[0.02] cursor-pointer active:scale-[0.96] transition-transform shrink-0"
+            className={`inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border cursor-pointer active:scale-[0.96] transition-transform shrink-0 ${
+              isDark
+                ? 'bg-[#1B1D21]/92 border-white/[0.11] hover:bg-[#23262C] shadow-[0_4px_12px_rgba(0,0,0,0.45)]'
+                : 'bg-white border-black/[0.06] shadow-2xs hover:bg-black/[0.02]'
+            }`}
           >
-            <span className="w-7 h-7 rounded-full bg-[#0F172A] text-white text-[11px] font-bold flex items-center justify-center">
+            <span
+              className={`w-7 h-7 rounded-full text-white text-[11px] font-bold flex items-center justify-center ${
+                isDark ? 'bg-[#0D8191]' : 'bg-[#0F172A]'
+              }`}
+            >
               {activeProfile.initials}
             </span>
-            <span className="text-[12px] font-semibold text-[#111827]">
+            <span
+              className={`text-[12px] font-semibold ${
+                isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+              }`}
+            >
               Profil
             </span>
           </button>
@@ -2395,12 +2622,20 @@ export function PrivilegeClientView({
 
         {/* Greeting */}
         <section className="pt-0.5">
-          <p className="text-[13.5px] font-medium text-[#6B7280]">
+          <p
+            className={`text-[13.5px] font-medium ${
+              isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+            }`}
+          >
             Bonjour, {activeProfile.firstName}
           </p>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#111827] leading-[1.15] mt-0.5">
+          <h1
+            className={`text-[24px] font-bold tracking-tight leading-[1.15] mt-0.5 ${
+              isDark ? 'text-[#F9FAFB]' : 'text-[#111827]'
+            }`}
+          >
             Votre niveau est{' '}
-            <span style={{ color: def.colors.accentText }}>{def.name}</span>
+            <span style={{ color: tierAccentColor }}>{def.name}</span>
           </h1>
         </section>
 
@@ -2417,7 +2652,11 @@ export function PrivilegeClientView({
               setZoomedCardOpen(true)
             }
           }}
-          className={`relative rounded-[24px] overflow-hidden p-4 shadow-[0_14px_34px_-12px_rgba(15,23,42,0.38)] cursor-pointer active:scale-[0.985] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] ${
+          className={`relative rounded-[24px] overflow-hidden p-4 cursor-pointer active:scale-[0.985] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] ${
+            isDark
+              ? 'shadow-[0_18px_42px_-12px_rgba(0,0,0,0.75)]'
+              : 'shadow-[0_14px_34px_-12px_rgba(15,23,42,0.38)]'
+          } ${
             zoomedCardOpen || zoomModalMounted || upgradeCeremonyOpen
               ? 'opacity-0 pointer-events-none'
               : 'opacity-100'
@@ -2496,29 +2735,43 @@ export function PrivilegeClientView({
           <button
             type="button"
             onClick={() => setSheetBenefits(true)}
-            className="relative z-10 w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/40 active:opacity-80 transition-[background-color,opacity] duration-150 cursor-pointer"
+            className={`relative z-10 w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-80 transition-[background-color,opacity] duration-150 cursor-pointer ${
+              isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-white/40'
+            }`}
           >
             <div className="flex items-center gap-3 min-w-0">
               <div
                 className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-2xs"
                 style={{
-                  backgroundColor: def.colors.badgeBg,
-                  color: def.colors.badgeText,
-                  border: `1px solid ${def.colors.badgeBorder}`,
+                  backgroundColor: tierBadgeBg,
+                  color: tierBadgeText,
+                  border: `1px solid ${tierBadgeBorder}`,
                 }}
               >
                 <Award className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[14px] font-bold text-[#111827] leading-tight">
+                <p
+                  className={`text-[14px] font-bold leading-tight ${
+                    isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                  }`}
+                >
                   Niveau {def.name}
                 </p>
-                <p className="text-[12px] text-[#6B7280] mt-0.5 truncate">
+                <p
+                  className={`text-[12px] mt-0.5 truncate ${
+                    isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                  }`}
+                >
                   {def.benefits.length} avantages actifs sur votre carte
                 </p>
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
+            <ChevronRight
+              className={`w-4 h-4 shrink-0 ${
+                isDark ? 'text-[#6B7280]' : 'text-[#9CA3AF]'
+              }`}
+            />
           </button>
 
           {/* Whisper-thin barely visible divider between Niveau header and the feature sub-shapes */}
@@ -2528,8 +2781,9 @@ export function PrivilegeClientView({
                 aria-hidden="true"
                 className="relative z-10 mx-3.5 h-px"
                 style={{
-                  background:
-                    'linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.065) 18%, rgba(15, 23, 42, 0.065) 82%, transparent 100%)',
+                  background: isDark
+                    ? 'linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.085) 18%, rgba(255, 255, 255, 0.085) 82%, transparent 100%)'
+                    : 'linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.065) 18%, rgba(15, 23, 42, 0.065) 82%, transparent 100%)',
                 }}
               />
 
@@ -2551,13 +2805,20 @@ export function PrivilegeClientView({
                     style={{
                       backgroundColor: shellStyle.subCardBg,
                       border: `1px solid ${shellStyle.subCardBorder}`,
-                      boxShadow:
-                        '0 2px 8px -2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.9) inset',
+                      boxShadow: isDark
+                        ? '0 4px 12px -2px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.06) inset'
+                        : '0 2px 8px -2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.9) inset',
                     }}
-                    className="rounded-[16px] px-2 py-3 flex flex-col items-center justify-center text-center gap-1.5 min-h-[80px] hover:bg-white active:scale-[0.96] transition-transform duration-150 ease-out cursor-pointer"
+                    className={`rounded-[16px] px-2 py-3 flex flex-col items-center justify-center text-center gap-1.5 min-h-[80px] active:scale-[0.96] transition-[transform,filter,background-color] duration-150 ease-out cursor-pointer ${
+                      isDark ? 'hover:brightness-115' : 'hover:bg-white'
+                    }`}
                   >
-                    <HighlightTileIcon icon={h.icon} color={def.colors.accentText} />
-                    <span className="text-[11.5px] font-semibold text-[#111827] leading-[1.2] break-words">
+                    <HighlightTileIcon icon={h.icon} color={tierAccentColor} />
+                    <span
+                      className={`text-[11.5px] font-semibold leading-[1.2] break-words ${
+                        isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                      }`}
+                    >
                       {h.label}
                     </span>
                   </button>
@@ -2572,24 +2833,52 @@ export function PrivilegeClientView({
           type="button"
           aria-label="Historique de locations"
           onClick={() => setSheetRentals(true)}
-          className="w-full text-left bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:bg-black/[0.015] active:scale-[0.985] transition-transform duration-150 ease-out cursor-pointer"
+          className={`w-full text-left rounded-[20px] p-4 border active:scale-[0.985] transition-transform duration-150 ease-out cursor-pointer ${
+            isDark
+              ? 'bg-[#1B1D21]/92 backdrop-blur-md border-white/[0.085] shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.04)] hover:bg-[#202329]'
+              : 'bg-white border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:bg-black/[0.015]'
+          }`}
         >
           <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="text-[14.5px] font-bold text-[#111827] tracking-tight">
+            <h2
+              className={`text-[14.5px] font-bold tracking-tight ${
+                isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+              }`}
+            >
               Historique de locations
             </h2>
             {activeProfile.rentals.length > 0 ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EBF8FB] text-[#0B7584] text-[11.5px] font-semibold shrink-0">
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-semibold shrink-0 ${
+                  isDark
+                    ? 'bg-[#1898A8]/18 text-[#5ED3E6] border border-[#26A9B8]/25'
+                    : 'bg-[#EBF8FB] text-[#0B7584]'
+                }`}
+              >
                 Voir tout ({activeProfile.rentals.length})
               </span>
             ) : (
-              <ChevronRight className="w-4 h-4 text-[#9CA3AF] shrink-0" />
+              <ChevronRight
+                className={`w-4 h-4 shrink-0 ${
+                  isDark ? 'text-[#6B7280]' : 'text-[#9CA3AF]'
+                }`}
+              />
             )}
           </div>
 
           {recentRentals.length === 0 ? (
-            <div className="py-5 text-center rounded-2xl bg-[#F9FAFB] border border-dashed border-black/10">
-              <p className="text-[12.5px] font-medium text-[#6B7280]">
+            <div
+              className={`py-5 text-center rounded-2xl border border-dashed ${
+                isDark
+                  ? 'bg-[#141619]/75 border-white/[0.12]'
+                  : 'bg-[#F9FAFB] border-black/10'
+              }`}
+            >
+              <p
+                className={`text-[12.5px] font-medium ${
+                  isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+                }`}
+              >
                 Aucune location enregistrée pour le moment.
               </p>
             </div>
@@ -2598,23 +2887,47 @@ export function PrivilegeClientView({
               {recentRentals.map((r) => (
                 <div
                   key={r.id}
-                  className="w-full text-left flex items-center gap-3 p-2.5 rounded-2xl bg-[#F9FAFB] border border-black/[0.04]"
+                  className={`w-full text-left flex items-center gap-3 p-2.5 rounded-2xl border ${
+                    isDark
+                      ? 'bg-[#22252B] border-white/[0.06]'
+                      : 'bg-[#F9FAFB] border-black/[0.04]'
+                  }`}
                 >
-                  <div className="w-9 h-9 rounded-xl bg-white border border-black/[0.06] flex items-center justify-center text-[#0B7584] shrink-0">
+                  <div
+                    className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                      isDark
+                        ? 'bg-[#16181C] border-white/[0.08] text-[#38BDD0]'
+                        : 'bg-white border-black/[0.06] text-[#0B7584]'
+                    }`}
+                  >
                     <Car className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-bold text-[#111827] truncate">
+                    <p
+                      className={`text-[13px] font-bold truncate ${
+                        isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                      }`}
+                    >
                       {r.carName}
                     </p>
-                    <p className="text-[11px] text-[#6B7280] flex items-center gap-1 mt-0.5 truncate">
+                    <p
+                      className={`text-[11px] flex items-center gap-1 mt-0.5 truncate ${
+                        isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                      }`}
+                    >
                       <Calendar className="w-3 h-3 shrink-0" />
                       <span className="truncate">
                         {formatRentalDateRangeFr(r.startDate, r.endDate)}
                       </span>
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-[#E6F7F4] text-[#0B7584] text-[11.5px] font-bold shrink-0 tnum">
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold shrink-0 tnum ${
+                      isDark
+                        ? 'bg-[#1898A8]/18 text-[#5ED3E6] border border-[#26A9B8]/20'
+                        : 'bg-[#E6F7F4] text-[#0B7584]'
+                    }`}
+                  >
                     {r.pointsEarned !== null ? `+${r.pointsEarned} pts` : 'Validée'}
                   </span>
                 </div>
@@ -2638,18 +2951,36 @@ export function PrivilegeClientView({
             setReviewCopied(false)
             setSheetReview(true)
           }}
-          className="w-full text-left bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] flex items-center justify-between gap-2.5 hover:bg-black/[0.015] active:scale-[0.985] transition-transform cursor-pointer"
+          className={`w-full text-left rounded-[20px] p-4 border flex items-center justify-between gap-2.5 active:scale-[0.985] transition-transform cursor-pointer ${
+            isDark
+              ? 'bg-[#1B1D21]/92 backdrop-blur-md border-white/[0.085] shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.04)] hover:bg-[#202329]'
+              : 'bg-white border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:bg-black/[0.015]'
+          }`}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="w-11 h-11 rounded-[14px] bg-white border border-black/[0.06] shadow-2xs flex items-center justify-center shrink-0">
+            <div
+              className={`w-11 h-11 rounded-[14px] border shadow-2xs flex items-center justify-center shrink-0 ${
+                isDark
+                  ? 'bg-[#242830] border-white/[0.08]'
+                  : 'bg-white border-black/[0.06]'
+              }`}
+            >
               <GoogleLogoSvg />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-bold text-[#111827] leading-snug">
+              <p
+                className={`text-[13px] font-bold leading-snug ${
+                  isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                }`}
+              >
                 Avis Google · IZEM MOTORS
               </p>
               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                <span className="text-[13px] font-bold text-[#111827] tnum">
+                <span
+                  className={`text-[13px] font-bold tnum ${
+                    isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                  }`}
+                >
                   {PRIVILEGE_GOOGLE_REVIEWS.rating}
                 </span>
                 <div className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
@@ -2660,14 +2991,24 @@ export function PrivilegeClientView({
                     />
                   ))}
                 </div>
-                <span className="text-[11px] text-[#6B7280] tnum whitespace-nowrap">
+                <span
+                  className={`text-[11px] tnum whitespace-nowrap ${
+                    isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+                  }`}
+                >
                   ({PRIVILEGE_GOOGLE_REVIEWS.verifiedCount} avis vérifiés)
                 </span>
               </div>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBF8FB] text-[#0B7584] text-[12px] font-semibold shrink-0">
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold shrink-0 ${
+              isDark
+                ? 'bg-[#1898A8]/18 text-[#5ED3E6] border border-[#26A9B8]/25'
+                : 'bg-[#EBF8FB] text-[#0B7584]'
+            }`}
+          >
             {activeProfile.googleReviewStatus === 'declared_published' ? (
               <>
                 <Check className="w-3.5 h-3.5" />
@@ -2683,7 +3024,7 @@ export function PrivilegeClientView({
         </button>
 
         {/* Horizontal Google Reviews Strip (slowly drifting left, swipeable, randomized start, >= 2.5 visible) */}
-        <PrivilegeGoogleReviewsMarquee reducedMotion={reducedMotion} />
+        <PrivilegeGoogleReviewsMarquee reducedMotion={reducedMotion} isDark={isDark} />
 
         {/* Assistance 24/7 — Minimal understated text link bar (no card shape, no square icon box) */}
         <section
@@ -2691,12 +3032,25 @@ export function PrivilegeClientView({
           className="px-2 pt-1.5 pb-1 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Phone className="w-3.5 h-3.5 text-[#0B7584] shrink-0" strokeWidth={2} />
+            <Phone
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isDark ? 'text-[#38BDD0]' : 'text-[#0B7584]'
+              }`}
+              strokeWidth={2}
+            />
             <div className="min-w-0">
-              <p className="text-[11.5px] font-semibold text-[#4B5563] leading-tight truncate">
+              <p
+                className={`text-[11.5px] font-semibold leading-tight truncate ${
+                  isDark ? 'text-[#D1D5DB]' : 'text-[#4B5563]'
+                }`}
+              >
                 Assistance 24/7 IZEM MOTORS
               </p>
-              <p className="text-[10.5px] text-[#6B7280] leading-tight truncate mt-0.5">
+              <p
+                className={`text-[10.5px] leading-tight truncate mt-0.5 ${
+                  isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+                }`}
+              >
                 {activeProfile.level === 'platinum'
                   ? 'Ligne prioritaire · Aéroport d’Alger'
                   : 'Agent dédié à l’Aéroport d’Alger'}
@@ -2707,7 +3061,11 @@ export function PrivilegeClientView({
           <button
             type="button"
             onClick={() => setSheetAssistance(true)}
-            className="text-[12px] font-semibold text-[#0B7584] underline underline-offset-4 decoration-[#0B7584]/75 hover:decoration-[#0B7584] shrink-0 cursor-pointer active:opacity-70 transition-opacity py-1"
+            className={`text-[12px] font-semibold underline underline-offset-4 shrink-0 cursor-pointer active:opacity-70 transition-opacity py-1 ${
+              isDark
+                ? 'text-[#5ED3E6] decoration-[#38BDD0]/70 hover:decoration-[#5ED3E6]'
+                : 'text-[#0B7584] decoration-[#0B7584]/75 hover:decoration-[#0B7584]'
+            }`}
           >
             Appeler
           </button>
@@ -2721,13 +3079,20 @@ export function PrivilegeClientView({
         title={`Avantages Niveau ${def.name}`}
         contained={isMockup}
         reducedMotion={reducedMotion}
+        isDark={isDark}
       >
         <div className="space-y-3">
           <div
-            className="rounded-2xl p-3.5 border border-black/[0.06]"
-            style={{ backgroundImage: def.colors.bannerGradient }}
+            className={`rounded-2xl p-3.5 border ${
+              isDark ? 'border-white/[0.08]' : 'border-black/[0.06]'
+            }`}
+            style={{ backgroundImage: tierBannerGradient }}
           >
-            <p className="text-[12px] font-semibold text-[#111827]">
+            <p
+              className={`text-[12px] font-semibold ${
+                isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+              }`}
+            >
               {def.threshold === 0
                 ? 'Carte Silver · Active dès la deuxième location'
                 : `Carte ${def.name} · Débloquée à ${def.threshold} points`}
@@ -2737,23 +3102,39 @@ export function PrivilegeClientView({
             {def.benefits.map((b) => (
               <li
                 key={b}
-                className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#F8FAFC] border border-black/[0.04]"
+                className={`flex items-start gap-2.5 p-2.5 rounded-xl border ${
+                  isDark
+                    ? 'bg-[#22252B] border-white/[0.06]'
+                    : 'bg-[#F8FAFC] border-black/[0.04]'
+                }`}
               >
                 <span
                   className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5"
                   style={{
-                    backgroundColor: def.colors.badgeBg,
-                    color: def.colors.badgeText,
+                    backgroundColor: tierBadgeBg,
+                    color: tierBadgeText,
                   }}
                 >
                   <Check className="w-3 h-3" strokeWidth={2.5} />
                 </span>
-                <span className="text-[13px] font-medium text-[#111827]">{b}</span>
+                <span
+                  className={`text-[13px] font-medium ${
+                    isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                  }`}
+                >
+                  {b}
+                </span>
               </li>
             ))}
           </ul>
           {nextDef && activeProfile.pointsToNext > 0 && (
-            <div className="rounded-2xl p-3.5 bg-[#F3F4F6] text-[12px] text-[#374151]">
+            <div
+              className={`rounded-2xl p-3.5 text-[12px] ${
+                isDark
+                  ? 'bg-[#22252B] border border-white/[0.06] text-[#D1D5DB]'
+                  : 'bg-[#F3F4F6] text-[#374151]'
+              }`}
+            >
               Il vous reste{' '}
               <strong className="tnum">{activeProfile.pointsToNext} points</strong> avant
               d&apos;accéder au niveau <strong>{nextDef.name}</strong>.
@@ -2769,16 +3150,31 @@ export function PrivilegeClientView({
         title={`Historique complet (${activeProfile.rentals.length})`}
         contained={isMockup}
         reducedMotion={reducedMotion}
+        isDark={isDark}
       >
         {activeProfile.rentals.length === 0 ? (
           <div className="min-h-full flex flex-col items-center justify-center text-center py-8 px-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#F3F4F6] border border-black/[0.06] flex items-center justify-center text-[#0B7584] mb-3">
+            <div
+              className={`w-12 h-12 rounded-2xl border flex items-center justify-center mb-3 ${
+                isDark
+                  ? 'bg-[#22252B] border-white/[0.08] text-[#38BDD0]'
+                  : 'bg-[#F3F4F6] border-black/[0.06] text-[#0B7584]'
+              }`}
+            >
               <Car className="w-5 h-5" />
             </div>
-            <p className="text-[14.5px] font-bold text-[#111827]">
+            <p
+              className={`text-[14.5px] font-bold ${
+                isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+              }`}
+            >
               Aucune location enregistrée
             </p>
-            <p className="text-[12.5px] text-[#6B7280] mt-1 max-w-[260px] leading-relaxed">
+            <p
+              className={`text-[12.5px] mt-1 max-w-[260px] leading-relaxed ${
+                isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+              }`}
+            >
               Vos prochaines locations et vos points gagnés s&apos;afficheront automatiquement ici.
             </p>
           </div>
@@ -2787,26 +3183,54 @@ export function PrivilegeClientView({
             {activeProfile.rentals.map((r) => (
               <div
                 key={r.id}
-                className="flex items-center gap-3 p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.05]"
+                className={`flex items-center gap-3 p-3 rounded-2xl border ${
+                  isDark
+                    ? 'bg-[#22252B] border-white/[0.06]'
+                    : 'bg-[#F8FAFC] border-black/[0.05]'
+                }`}
               >
-                <div className="w-9 h-9 rounded-xl bg-white border border-black/[0.06] flex items-center justify-center text-[#0B7584] shrink-0">
+                <div
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                    isDark
+                      ? 'bg-[#16181C] border-white/[0.08] text-[#38BDD0]'
+                      : 'bg-white border-black/[0.06] text-[#0B7584]'
+                  }`}
+                >
                   <Car className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13.5px] font-bold text-[#111827] truncate">
+                  <p
+                    className={`text-[13.5px] font-bold truncate ${
+                      isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                    }`}
+                  >
                     {r.carName}
                   </p>
-                  <p className="text-[11.5px] text-[#6B7280] mt-0.5">
+                  <p
+                    className={`text-[11.5px] mt-0.5 ${
+                      isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                    }`}
+                  >
                     {formatRentalDateRangeFr(r.startDate, r.endDate)}
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#E6F7F4] text-[#0B7584] text-[12px] font-bold shrink-0 tnum">
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[12px] font-bold shrink-0 tnum ${
+                    isDark
+                      ? 'bg-[#1898A8]/18 text-[#5ED3E6] border border-[#26A9B8]/20'
+                      : 'bg-[#E6F7F4] text-[#0B7584]'
+                  }`}
+                >
                   {r.pointsEarned !== null ? `+${r.pointsEarned} pts` : 'Validée'}
                 </span>
               </div>
             ))}
             {activeProfile.rentalsCount > activeProfile.rentals.length && (
-              <p className="text-[11.5px] text-center text-[#6B7280] pt-1">
+              <p
+                className={`text-[11.5px] text-center pt-1 ${
+                  isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+                }`}
+              >
                 + {activeProfile.rentalsCount - activeProfile.rentals.length} location(s) antérieure(s) comptabilisée(s) sur votre dossier
               </p>
             )}
@@ -2827,45 +3251,80 @@ export function PrivilegeClientView({
         title="Votre avis compte"
         contained={isMockup}
         reducedMotion={reducedMotion}
+        isDark={isDark}
         size="auto"
       >
         {reviewStep === 'done' ? (
           <div className="text-center py-5 space-y-2.5">
-            <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto">
+            <div
+              className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto ${
+                isDark
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'
+                  : 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
               <Check className="w-6 h-6" />
             </div>
-            <p className="text-[15px] font-bold text-[#111827]">
+            <p
+              className={`text-[15px] font-bold ${
+                isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+              }`}
+            >
               Merci pour votre avis !
             </p>
-            <p className="text-[12.5px] text-[#6B7280]">
+            <p className={`text-[12.5px] ${isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'}`}>
               Votre retour est enregistré.
             </p>
             <button
               type="button"
               onClick={() => setSheetReview(false)}
-              className="mt-2 inline-flex items-center justify-center px-5 h-10 rounded-xl bg-[#111827] text-white text-[13px] font-semibold cursor-pointer"
+              className={`mt-2 inline-flex items-center justify-center px-5 h-10 rounded-xl text-[13px] font-semibold cursor-pointer ${
+                isDark
+                  ? 'bg-[#0D8191] text-white hover:bg-[#1093A5]'
+                  : 'bg-[#111827] text-white'
+              }`}
             >
               Fermer
             </button>
           </div>
         ) : reviewStep === 'redirecting' ? (
           <div className="py-4 text-center space-y-3.5">
-            <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
+            <div
+              className={`w-12 h-12 rounded-full border flex items-center justify-center mx-auto ${
+                isDark
+                  ? 'bg-emerald-500/15 border-emerald-500/25 text-emerald-400'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              }`}
+            >
               <Check className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <p className="text-[16px] font-bold text-[#111827]">
+              <p
+                className={`text-[16px] font-bold ${
+                  isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                }`}
+              >
                 {reviewCopied ? 'Texte copié !' : 'C’est prêt !'}
               </p>
-              <p className="text-[13.5px] font-medium text-[#374151]">
+              <p
+                className={`text-[13.5px] font-medium ${
+                  isDark ? 'text-[#D1D5DB]' : 'text-[#374151]'
+                }`}
+              >
                 {reviewCopied
                   ? 'Collez votre avis sur Google et appuyez sur Publier.'
                   : 'Choisissez vos étoiles sur Google et appuyez sur Publier.'}
               </p>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-[#E5E7EB] overflow-hidden">
+            <div
+              className={`w-full h-1.5 rounded-full overflow-hidden ${
+                isDark ? 'bg-white/10' : 'bg-[#E5E7EB]'
+              }`}
+            >
               <div
-                className="h-full bg-[#0B7584] rounded-full"
+                className={`h-full rounded-full ${
+                  isDark ? 'bg-[#26A9B8]' : 'bg-[#0B7584]'
+                }`}
                 style={{
                   animation: 'privReviewProgress 2s linear forwards',
                 }}
@@ -2880,17 +3339,33 @@ export function PrivilegeClientView({
             <button
               type="button"
               onClick={openGoogleUrlNow}
-              className="text-[12px] font-semibold text-[#0B7584] underline underline-offset-4 cursor-pointer"
+              className={`text-[12px] font-semibold underline underline-offset-4 cursor-pointer ${
+                isDark ? 'text-[#5ED3E6]' : 'text-[#0B7584]'
+              }`}
             >
               Ouvrir Google maintenant
             </button>
           </div>
         ) : reviewStep === 'confirm' ? (
           <div className="space-y-4">
-            <div className="rounded-2xl p-3.5 bg-emerald-50 border border-emerald-200/80 flex items-center justify-between gap-2.5">
+            <div
+              className={`rounded-2xl p-3.5 border flex items-center justify-between gap-2.5 ${
+                isDark
+                  ? 'bg-emerald-950/50 border-emerald-500/25'
+                  : 'bg-emerald-50 border-emerald-200/80'
+              }`}
+            >
               <div className="flex items-center gap-2.5 min-w-0">
-                <Check className="w-4 h-4 text-emerald-700 shrink-0" />
-                <p className="text-[12.5px] font-semibold text-emerald-900">
+                <Check
+                  className={`w-4 h-4 shrink-0 ${
+                    isDark ? 'text-emerald-400' : 'text-emerald-700'
+                  }`}
+                />
+                <p
+                  className={`text-[12.5px] font-semibold ${
+                    isDark ? 'text-emerald-200' : 'text-emerald-900'
+                  }`}
+                >
                   {reviewCopied
                     ? 'Texte copié — collez-le sur Google.'
                     : 'Sélectionnez vos étoiles sur Google.'}
@@ -2900,7 +3375,11 @@ export function PrivilegeClientView({
                 <button
                   type="button"
                   onClick={() => copyReviewText(reviewComment)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-emerald-800 shrink-0 cursor-pointer"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold shrink-0 cursor-pointer ${
+                    isDark
+                      ? 'bg-[#22252B] border-emerald-500/30 text-emerald-300'
+                      : 'bg-white border-emerald-200 text-emerald-800'
+                  }`}
                 >
                   <Copy className="w-3 h-3" />
                   Copier
@@ -2908,15 +3387,25 @@ export function PrivilegeClientView({
               )}
             </div>
 
-            <div className="rounded-2xl p-4 bg-[#F8FAFC] border border-black/[0.06] space-y-2.5 text-center">
-              <p className="text-[13.5px] font-bold text-[#111827]">
+            <div
+              className={`rounded-2xl p-4 border space-y-2.5 text-center ${
+                isDark
+                  ? 'bg-[#22252B] border-white/[0.07]'
+                  : 'bg-[#F8FAFC] border-black/[0.06]'
+              }`}
+            >
+              <p
+                className={`text-[13.5px] font-bold ${
+                  isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                }`}
+              >
                 Avez-vous appuyé sur « Publier » ?
               </p>
               <button
                 type="button"
                 disabled={reviewSaving}
                 onClick={handleConfirmGooglePublished}
-                className="w-full h-11 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full h-11 rounded-xl bg-[#0D8191] hover:bg-[#1093A5] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <Check className="w-4 h-4" />
                 Oui, j&apos;ai publié
@@ -2925,15 +3414,21 @@ export function PrivilegeClientView({
                 <button
                   type="button"
                   onClick={openGoogleUrlNow}
-                  className="text-[12px] font-semibold text-[#0B7584] hover:underline cursor-pointer"
+                  className={`text-[12px] font-semibold hover:underline cursor-pointer ${
+                    isDark ? 'text-[#5ED3E6]' : 'text-[#0B7584]'
+                  }`}
                 >
                   Ouvrir Google Maps
                 </button>
-                <span className="text-[#D1D5DB]">·</span>
+                <span className={isDark ? 'text-white/20' : 'text-[#D1D5DB]'}>·</span>
                 <button
                   type="button"
                   onClick={() => setReviewStep('compose')}
-                  className="text-[12px] font-semibold text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                  className={`text-[12px] font-semibold cursor-pointer ${
+                    isDark
+                      ? 'text-[#9CA3AF] hover:text-white'
+                      : 'text-[#6B7280] hover:text-[#111827]'
+                  }`}
                 >
                   Modifier
                 </button>
@@ -2949,13 +3444,17 @@ export function PrivilegeClientView({
                   type="button"
                   aria-label={`Noter ${n} sur 5`}
                   onClick={() => setSelectedStar(n)}
-                  className="p-1.5 rounded-xl hover:bg-amber-50 active:scale-[0.9] transition-transform cursor-pointer"
+                  className={`p-1.5 rounded-xl active:scale-[0.9] transition-transform cursor-pointer ${
+                    isDark ? 'hover:bg-amber-500/15' : 'hover:bg-amber-50'
+                  }`}
                 >
                   <Star
                     className={`w-8 h-8 ${
                       n <= selectedStar
                         ? 'fill-[#F59E0B] text-[#F59E0B]'
-                        : 'text-[#D1D5DB]'
+                        : isDark
+                          ? 'text-[#4B5563]'
+                          : 'text-[#D1D5DB]'
                     }`}
                   />
                 </button>
@@ -2965,7 +3464,9 @@ export function PrivilegeClientView({
             <div className="space-y-1.5">
               <label
                 htmlFor="priv-google-review-text"
-                className="text-[12px] font-semibold text-[#374151]"
+                className={`text-[12px] font-semibold ${
+                  isDark ? 'text-[#D1D5DB]' : 'text-[#374151]'
+                }`}
               >
                 Votre avis ({selectedStar}/5★)
               </label>
@@ -2975,7 +3476,11 @@ export function PrivilegeClientView({
                 placeholder="Écrivez votre avis ici…"
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
-                className="w-full rounded-2xl bg-[#F5F5F7] p-3.5 text-[13px] text-[#111827] border border-black/10 outline-none focus:border-[#0B7584] focus:bg-white transition-colors"
+                className={`w-full rounded-2xl p-3.5 text-[13px] border outline-none transition-colors ${
+                  isDark
+                    ? 'bg-[#22252B] text-[#F3F4F6] border-white/[0.08] placeholder:text-[#6B7280] focus:border-[#26A9B8] focus:bg-[#272B33]'
+                    : 'bg-[#F5F5F7] text-[#111827] border-black/10 focus:border-[#0B7584] focus:bg-white'
+                }`}
               />
             </div>
 
@@ -2983,7 +3488,7 @@ export function PrivilegeClientView({
               type="button"
               disabled={reviewSaving}
               onClick={handleOpenGoogleReview}
-              className="w-full h-11 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
+              className="w-full h-11 rounded-xl bg-[#0D8191] hover:bg-[#1093A5] text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
             >
               <ExternalLink className="w-4 h-4" />
               Terminé · Publier sur Google
@@ -2994,7 +3499,11 @@ export function PrivilegeClientView({
                 type="button"
                 disabled={reviewSaving}
                 onClick={handleSendPrivateFeedback}
-                className="w-full h-10 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] text-[12.5px] font-semibold cursor-pointer"
+                className={`w-full h-10 rounded-xl text-[12.5px] font-semibold cursor-pointer ${
+                  isDark
+                    ? 'bg-[#252930] hover:bg-[#2F343D] text-[#E5E7EB]'
+                    : 'bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827]'
+                }`}
               >
                 Envoyer en privé à l&apos;agence
               </button>
@@ -3010,28 +3519,45 @@ export function PrivilegeClientView({
         title="Assistance 24/7 · Aéroport d'Alger"
         contained={isMockup}
         reducedMotion={reducedMotion}
+        isDark={isDark}
       >
         <div className="space-y-2.5">
-          <p className="text-[12.5px] text-[#6B7280] mb-2">
+          <p className={`text-[12.5px] mb-2 ${isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'}`}>
             Choisissez une ligne directe pour joindre notre équipe à tout moment :
           </p>
           {PRIVILEGE_CONTACT_NUMBERS.map((num, idx) => (
             <div
               key={num}
-              className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F8FAFC] border border-black/[0.05]"
+              className={`flex items-center justify-between gap-2 p-3 rounded-2xl border ${
+                isDark
+                  ? 'bg-[#22252B] border-white/[0.06]'
+                  : 'bg-[#F8FAFC] border-black/[0.05]'
+              }`}
             >
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                <p
+                  className={`text-[11px] font-semibold uppercase tracking-wider ${
+                    isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+                  }`}
+                >
                   Ligne {idx + 1}
                 </p>
-                <p className="text-[14.5px] font-bold text-[#111827] tnum">
+                <p
+                  className={`text-[14.5px] font-bold tnum ${
+                    isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                  }`}
+                >
                   {num}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
                 <a
                   href={formatPhoneTel(num)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#111827] text-white text-[12px] font-semibold hover:bg-[#1F2937]"
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[12px] font-semibold ${
+                    isDark
+                      ? 'bg-[#0D8191] text-white hover:bg-[#1093A5]'
+                      : 'bg-[#111827] text-white hover:bg-[#1F2937]'
+                  }`}
                 >
                   <Phone className="w-3.5 h-3.5" />
                   Appeler
@@ -3040,7 +3566,11 @@ export function PrivilegeClientView({
                   href={`https://wa.me/${formatPhoneWhatsApp(num)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#E8F8F5] text-[#047857] text-[12px] font-semibold hover:bg-[#D1F2EB]"
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[12px] font-semibold ${
+                    isDark
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-500/25'
+                      : 'bg-[#E8F8F5] text-[#047857] hover:bg-[#D1F2EB]'
+                  }`}
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
                   WhatsApp
@@ -3068,6 +3598,7 @@ export function PrivilegeClientView({
         }
         contained={isMockup}
         reducedMotion={reducedMotion}
+        isDark={isDark}
       >
         <style>{`@keyframes privSubViewIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }`}</style>
         {profileSubView === 'main' && (
@@ -3081,32 +3612,46 @@ export function PrivilegeClientView({
           >
             <div className="space-y-4">
               {/* Identity Summary Header (zero client number shown) */}
-              <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#F8FAFC] border border-black/[0.06]">
+              <div
+                className={`flex items-center gap-3.5 p-3.5 rounded-2xl border ${
+                  isDark
+                    ? 'bg-[#22252B] border-white/[0.07]'
+                    : 'bg-[#F8FAFC] border-black/[0.06]'
+                }`}
+              >
                 <div
                   className="w-12 h-12 rounded-full flex items-center justify-center text-[15px] font-extrabold text-white shrink-0 shadow-xs"
                   style={{
-                    background: 'linear-gradient(145deg, #0F172A 0%, #1E293B 100%)',
-                    boxShadow: `0 0 0 2px ${def.colors.badgeBorder}`,
+                    background: 'linear-gradient(145deg, #0D8191 0%, #094E58 100%)',
+                    boxShadow: `0 0 0 2px ${tierBadgeBorder}`,
                   }}
                 >
                   {activeProfile.initials}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15.5px] font-bold text-[#111827] truncate">
+                  <p
+                    className={`text-[15.5px] font-bold truncate ${
+                      isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                    }`}
+                  >
                     {activeProfile.fullName}
                   </p>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     <span
                       className="px-2 py-0.5 rounded-full text-[10.5px] font-bold border"
                       style={{
-                        backgroundColor: def.colors.badgeBg,
-                        color: def.colors.badgeText,
-                        borderColor: def.colors.badgeBorder,
+                        backgroundColor: tierBadgeBg,
+                        color: tierBadgeText,
+                        borderColor: tierBadgeBorder,
                       }}
                     >
                       Niveau {def.name}
                     </span>
-                    <span className="text-[11.5px] text-[#6B7280] font-medium tnum">
+                    <span
+                      className={`text-[11.5px] font-medium tnum ${
+                        isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                      }`}
+                    >
                       {activeProfile.pointsBalance} pts · {activeProfile.rentalsCount} location(s)
                     </span>
                   </div>
@@ -3114,29 +3659,71 @@ export function PrivilegeClientView({
               </div>
 
               {/* Client Personal Information */}
-              <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] divide-y divide-black/[0.05]">
+              <div
+                className={`rounded-2xl border divide-y ${
+                  isDark
+                    ? 'bg-[#22252B] border-white/[0.07] divide-white/[0.06]'
+                    : 'bg-[#F8FAFC] border-black/[0.06] divide-black/[0.05]'
+                }`}
+              >
                 <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-[12px] text-[#6B7280] font-medium">Nom complet</span>
-                  <span className="text-[13px] font-semibold text-[#111827]">
+                  <span
+                    className={`text-[12px] font-medium ${
+                      isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    Nom complet
+                  </span>
+                  <span
+                    className={`text-[13px] font-semibold ${
+                      isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                    }`}
+                  >
                     {activeProfile.fullName}
                   </span>
                 </div>
                 <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-[12px] text-[#6B7280] font-medium">Téléphone</span>
-                  <span className="text-[13px] font-semibold text-[#111827] tnum">
+                  <span
+                    className={`text-[12px] font-medium ${
+                      isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    Téléphone
+                  </span>
+                  <span
+                    className={`text-[13px] font-semibold tnum ${
+                      isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                    }`}
+                  >
                     {activeProfile.phone || '—'}
                   </span>
                 </div>
                 <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-[12px] text-[#6B7280] font-medium">Identifiant actuel</span>
-                  <span className="text-[12.5px] font-mono font-semibold text-[#0F172A]">
+                  <span
+                    className={`text-[12px] font-medium ${
+                      isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    Identifiant actuel
+                  </span>
+                  <span
+                    className={`text-[12.5px] font-mono font-semibold ${
+                      isDark ? 'text-[#5ED3E6]' : 'text-[#0F172A]'
+                    }`}
+                  >
                     @{activeProfile.username}
                   </span>
                 </div>
               </div>
 
               {/* Compact 50/50 Sub-choice Row (Username | Password) */}
-              <div className="rounded-2xl bg-[#F8FAFC] border border-black/[0.06] grid grid-cols-2 divide-x divide-black/[0.06] overflow-hidden">
+              <div
+                className={`rounded-2xl border grid grid-cols-2 divide-x overflow-hidden ${
+                  isDark
+                    ? 'bg-[#22252B] border-white/[0.07] divide-white/[0.07]'
+                    : 'bg-[#F8FAFC] border-black/[0.06] divide-black/[0.06]'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -3144,15 +3731,31 @@ export function PrivilegeClientView({
                     setUsernameMsg(null)
                     setProfileSubView('username')
                   }}
-                  className="flex items-center justify-between gap-1.5 px-3 py-2.5 text-left hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors cursor-pointer"
+                  className={`flex items-center justify-between gap-1.5 px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                    isDark
+                      ? 'hover:bg-white/[0.05] active:bg-white/[0.09]'
+                      : 'hover:bg-black/[0.03] active:bg-black/[0.06]'
+                  }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <User className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
-                    <span className="text-[12.5px] font-semibold text-[#111827] truncate">
+                    <User
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isDark ? 'text-[#38BDD0]' : 'text-[#0B7584]'
+                      }`}
+                    />
+                    <span
+                      className={`text-[12.5px] font-semibold truncate ${
+                        isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                      }`}
+                    >
                       Identifiant
                     </span>
                   </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isDark ? 'text-[#6B7280]' : 'text-[#9CA3AF]'
+                    }`}
+                  />
                 </button>
 
                 <button
@@ -3165,25 +3768,45 @@ export function PrivilegeClientView({
                     setPasswordMsg(null)
                     setProfileSubView('password')
                   }}
-                  className="flex items-center justify-between gap-1.5 px-3 py-2.5 text-left hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors cursor-pointer"
+                  className={`flex items-center justify-between gap-1.5 px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                    isDark
+                      ? 'hover:bg-white/[0.05] active:bg-white/[0.09]'
+                      : 'hover:bg-black/[0.03] active:bg-black/[0.06]'
+                  }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <Lock className="w-3.5 h-3.5 text-[#0B7584] shrink-0" />
-                    <span className="text-[12.5px] font-semibold text-[#111827] truncate">
+                    <Lock
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isDark ? 'text-[#38BDD0]' : 'text-[#0B7584]'
+                      }`}
+                    />
+                    <span
+                      className={`text-[12.5px] font-semibold truncate ${
+                        isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                      }`}
+                    >
                       Mot de passe
                     </span>
                   </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isDark ? 'text-[#6B7280]' : 'text-[#9CA3AF]'
+                    }`}
+                  />
                 </button>
               </div>
             </div>
 
-            {/* Bottom-most Sign-out Row (calm white space above when sheet is uniform Apple height) */}
+            {/* Bottom-most Sign-out Row (calm space above when sheet is uniform Apple height) */}
             <div className="pt-2">
               <button
                 type="button"
                 onClick={() => setShowLogoutConfirm(true)}
-                className="w-full h-11 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-red-200/80 text-[#DC2626] text-[13.5px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985] transition-transform"
+                className={`w-full h-11 rounded-2xl border text-[13.5px] font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985] transition-transform ${
+                  isDark
+                    ? 'bg-red-500/12 hover:bg-red-500/20 border-red-500/25 text-red-400'
+                    : 'bg-[#FEF2F2] hover:bg-[#FEE2E2] border-red-200/80 text-[#DC2626]'
+                }`}
               >
                 <LogOut className="w-4 h-4" />
                 Se déconnecter
@@ -3204,7 +3827,11 @@ export function PrivilegeClientView({
             <button
               type="button"
               onClick={() => setProfileSubView('main')}
-              className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0B7584] hover:text-[#09626F] -ml-1 py-1 px-1 rounded-lg active:opacity-70 transition-opacity cursor-pointer"
+              className={`inline-flex items-center gap-1 text-[13px] font-semibold -ml-1 py-1 px-1 rounded-lg active:opacity-70 transition-opacity cursor-pointer ${
+                isDark
+                  ? 'text-[#5ED3E6] hover:text-[#7CE3F3]'
+                  : 'text-[#0B7584] hover:text-[#09626F]'
+              }`}
             >
               <ChevronLeft className="w-4 h-4" />
               <span>Retour</span>
@@ -3212,8 +3839,19 @@ export function PrivilegeClientView({
 
             <form onSubmit={handleSaveUsername} className="space-y-3">
               <div className="space-y-1">
-                <label className="block text-[12px] font-semibold text-[#6B7280]">
-                  Identifiant actuel : <span className="font-mono text-[#111827]">@{activeProfile.username}</span>
+                <label
+                  className={`block text-[12px] font-semibold ${
+                    isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                  }`}
+                >
+                  Identifiant actuel :{' '}
+                  <span
+                    className={`font-mono ${
+                      isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                    }`}
+                  >
+                    @{activeProfile.username}
+                  </span>
                 </label>
                 <input
                   type="text"
@@ -3223,13 +3861,23 @@ export function PrivilegeClientView({
                   value={editUsername}
                   onChange={(e) => setEditUsername(e.target.value)}
                   placeholder="Nouvel identifiant"
-                  className="w-full h-11 px-3.5 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] outline-none transition-colors"
+                  className={`w-full h-11 px-3.5 rounded-xl border text-[14px] outline-none transition-colors ${
+                    isDark
+                      ? 'bg-[#22252B] border-white/[0.08] text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#26A9B8] focus:bg-[#272B33]'
+                      : 'bg-[#F5F5F7] border-black/[0.06] text-[#111827] focus:border-[#0B7584] focus:bg-white'
+                  }`}
                 />
               </div>
               {usernameMsg && (
                 <p
                   className={`text-[12.5px] font-medium ${
-                    usernameMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-600'
+                    usernameMsg.type === 'ok'
+                      ? isDark
+                        ? 'text-emerald-400'
+                        : 'text-emerald-700'
+                      : isDark
+                        ? 'text-red-400'
+                        : 'text-red-600'
                   }`}
                 >
                   {usernameMsg.text}
@@ -3238,7 +3886,11 @@ export function PrivilegeClientView({
               <button
                 type="submit"
                 disabled={usernameSaving}
-                className="w-full h-11 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-[13px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
+                className={`w-full h-11 rounded-xl text-white text-[13px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60 ${
+                  isDark
+                    ? 'bg-[#0D8191] hover:bg-[#1093A5]'
+                    : 'bg-[#0F172A] hover:bg-[#1E293B]'
+                }`}
               >
                 {usernameSaving ? 'Enregistrement…' : "Enregistrer l'identifiant"}
               </button>
@@ -3259,7 +3911,11 @@ export function PrivilegeClientView({
               <button
                 type="button"
                 onClick={() => setProfileSubView('main')}
-                className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0B7584] hover:text-[#09626F] -ml-1 py-1 px-1 rounded-lg active:opacity-70 transition-opacity cursor-pointer"
+                className={`inline-flex items-center gap-1 text-[13px] font-semibold -ml-1 py-1 px-1 rounded-lg active:opacity-70 transition-opacity cursor-pointer ${
+                  isDark
+                    ? 'text-[#5ED3E6] hover:text-[#7CE3F3]'
+                    : 'text-[#0B7584] hover:text-[#09626F]'
+                }`}
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Retour</span>
@@ -3267,7 +3923,11 @@ export function PrivilegeClientView({
               <button
                 type="button"
                 onClick={() => setShowPassFields((v) => !v)}
-                className="text-[12px] font-semibold text-[#6B7280] hover:text-[#111827] flex items-center gap-1 cursor-pointer"
+                className={`text-[12px] font-semibold flex items-center gap-1 cursor-pointer ${
+                  isDark
+                    ? 'text-[#9CA3AF] hover:text-white'
+                    : 'text-[#6B7280] hover:text-[#111827]'
+                }`}
               >
                 {showPassFields ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 {showPassFields ? 'Masquer' : 'Afficher'}
@@ -3282,7 +3942,11 @@ export function PrivilegeClientView({
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Mot de passe actuel"
-                className="w-full h-11 px-3.5 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] outline-none transition-colors"
+                className={`w-full h-11 px-3.5 rounded-xl border text-[14px] outline-none transition-colors ${
+                  isDark
+                    ? 'bg-[#22252B] border-white/[0.08] text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#26A9B8] focus:bg-[#272B33]'
+                    : 'bg-[#F5F5F7] border-black/[0.06] text-[#111827] focus:border-[#0B7584] focus:bg-white'
+                }`}
               />
               <input
                 type={showPassFields ? 'text' : 'password'}
@@ -3290,7 +3954,11 @@ export function PrivilegeClientView({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Nouveau mot de passe (min. 6 caractères)"
-                className="w-full h-11 px-3.5 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] outline-none transition-colors"
+                className={`w-full h-11 px-3.5 rounded-xl border text-[14px] outline-none transition-colors ${
+                  isDark
+                    ? 'bg-[#22252B] border-white/[0.08] text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#26A9B8] focus:bg-[#272B33]'
+                    : 'bg-[#F5F5F7] border-black/[0.06] text-[#111827] focus:border-[#0B7584] focus:bg-white'
+                }`}
               />
               <input
                 type={showPassFields ? 'text' : 'password'}
@@ -3298,12 +3966,22 @@ export function PrivilegeClientView({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirmer le nouveau mot de passe"
-                className="w-full h-11 px-3.5 rounded-xl bg-[#F5F5F7] border border-black/[0.06] focus:border-[#0B7584] focus:bg-white text-[14px] text-[#111827] outline-none transition-colors"
+                className={`w-full h-11 px-3.5 rounded-xl border text-[14px] outline-none transition-colors ${
+                  isDark
+                    ? 'bg-[#22252B] border-white/[0.08] text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#26A9B8] focus:bg-[#272B33]'
+                    : 'bg-[#F5F5F7] border-black/[0.06] text-[#111827] focus:border-[#0B7584] focus:bg-white'
+                }`}
               />
               {passwordMsg && (
                 <p
                   className={`text-[12.5px] font-medium ${
-                    passwordMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-600'
+                    passwordMsg.type === 'ok'
+                      ? isDark
+                        ? 'text-emerald-400'
+                        : 'text-emerald-700'
+                      : isDark
+                        ? 'text-red-400'
+                        : 'text-red-600'
                   }`}
                 >
                   {passwordMsg.text}
@@ -3312,7 +3990,7 @@ export function PrivilegeClientView({
               <button
                 type="submit"
                 disabled={passwordSaving}
-                className="w-full h-11 rounded-xl bg-[#0B7584] hover:bg-[#09626F] text-white text-[13px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
+                className="w-full h-11 rounded-xl bg-[#0D8191] hover:bg-[#1093A5] text-white text-[13px] font-semibold cursor-pointer active:scale-[0.985] transition-transform disabled:opacity-60"
               >
                 {passwordSaving ? 'Mise à jour…' : 'Mettre à jour le mot de passe'}
               </button>
@@ -3332,7 +4010,9 @@ export function PrivilegeClientView({
                   : 'fixed inset-0 z-[9998] flex items-end sm:items-center justify-center p-3.5'
               }
               style={{
-                backgroundColor: 'rgba(15, 23, 42, 0.42)',
+                backgroundColor: isDark
+                  ? 'rgba(0, 0, 0, 0.65)'
+                  : 'rgba(15, 23, 42, 0.42)',
                 backdropFilter: 'blur(12px)',
                 WebkitBackdropFilter: 'blur(12px)',
                 touchAction: 'none',
@@ -3347,19 +4027,37 @@ export function PrivilegeClientView({
                 className="w-full max-w-[390px] space-y-2"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="rounded-[20px] bg-white/95 backdrop-blur-xl shadow-2xl border border-black/[0.06] overflow-hidden divide-y divide-black/[0.08] text-center">
+                <div
+                  className={`rounded-[20px] backdrop-blur-xl shadow-2xl border overflow-hidden divide-y text-center ${
+                    isDark
+                      ? 'bg-[#1E2025]/95 border-white/[0.1] divide-white/[0.08]'
+                      : 'bg-white/95 border-black/[0.06] divide-black/[0.08]'
+                  }`}
+                >
                   <div className="px-4 py-3.5">
-                    <p className="text-[14px] font-bold text-[#111827]">
+                    <p
+                      className={`text-[14px] font-bold ${
+                        isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                      }`}
+                    >
                       Se déconnecter de votre compte ?
                     </p>
-                    <p className="text-[12px] text-[#6B7280] mt-1 leading-snug">
+                    <p
+                      className={`text-[12px] mt-1 leading-snug ${
+                        isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                      }`}
+                    >
                       Vous devrez ressaisir votre identifiant et mot de passe lors de votre prochaine visite.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="w-full py-3.5 text-[15px] font-bold text-[#DC2626] hover:bg-red-50/70 active:bg-red-100/70 transition-colors cursor-pointer"
+                    className={`w-full py-3.5 text-[15px] font-bold transition-colors cursor-pointer ${
+                      isDark
+                        ? 'text-red-400 hover:bg-red-500/12 active:bg-red-500/20'
+                        : 'text-[#DC2626] hover:bg-red-50/70 active:bg-red-100/70'
+                    }`}
                   >
                     Se déconnecter
                   </button>
@@ -3367,7 +4065,11 @@ export function PrivilegeClientView({
                 <button
                   type="button"
                   onClick={() => setShowLogoutConfirm(false)}
-                  className="w-full py-3.5 rounded-[20px] bg-white text-[15px] font-bold text-[#007AFF] shadow-xl border border-black/[0.06] hover:bg-[#F9FAFB] active:scale-[0.985] transition-transform cursor-pointer"
+                  className={`w-full py-3.5 rounded-[20px] text-[15px] font-bold shadow-xl border active:scale-[0.985] transition-transform cursor-pointer ${
+                    isDark
+                      ? 'bg-[#1E2025] text-[#38BDF8] border-white/[0.1] hover:bg-[#252830]'
+                      : 'bg-white text-[#007AFF] border-black/[0.06] hover:bg-[#F9FAFB]'
+                  }`}
                 >
                   Annuler
                 </button>

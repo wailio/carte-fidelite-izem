@@ -30,7 +30,7 @@ export default async function CarteFidPage({
   }
 
   return (
-    <main id="main" className="min-h-[100dvh] bg-[#F7F6F2]">
+    <main id="main" className="priv-shell min-h-[100dvh]" data-priv-theme="auto">
       <PrivilegeClientView
         initialThemeLevel={themeLevel}
         initialProfile={initialProfile}

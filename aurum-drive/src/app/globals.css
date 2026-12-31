@@ -1189,3 +1189,46 @@ html.lenis.lenis-smooth [data-lenis-prevent] {
   transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   CLIENT PRIVILEGE PORTAL — AUTOMATIC LIGHT / OBSIDIAN DARK TOKENS
+   Pre-paint CSS variables prevent white flash on dark devices.
+   ═══════════════════════════════════════════════════════════════════ */
+.priv-shell {
+  --priv-bg: #F7F6F2;
+  --priv-login-bg: #F5F5F7;
+  --priv-card: #FFFFFF;
+  --priv-surface-muted: #F8FAFC;
+  --priv-text: #111827;
+  --priv-text-secondary: #4B5563;
+  --priv-text-muted: #6B7280;
+  --priv-border: rgba(15, 23, 42, 0.06);
+  background-color: var(--priv-bg);
+  color: var(--priv-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  .priv-shell[data-priv-theme="auto"] {
+    --priv-bg: #131416;
+    --priv-login-bg: #131416;
+    --priv-card: #1B1D21;
+    --priv-surface-muted: #22252A;
+    --priv-text: #F3F4F6;
+    --priv-text-secondary: #C4CBD4;
+    --priv-text-muted: #8E98A6;
+    --priv-border: rgba(255, 255, 255, 0.085);
+    color-scheme: dark;
+  }
+}
+
+.priv-shell[data-priv-theme="dark"] {
+  --priv-bg: #131416;
+  --priv-login-bg: #131416;
+  --priv-card: #1B1D21;
+  --priv-surface-muted: #22252A;
+  --priv-text: #F3F4F6;
+  --priv-text-secondary: #C4CBD4;
+  --priv-text-muted: #8E98A6;
+  --priv-border: rgba(255, 255, 255, 0.085);
+  color-scheme: dark;
+}
+

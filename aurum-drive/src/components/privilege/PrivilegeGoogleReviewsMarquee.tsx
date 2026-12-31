@@ -32,8 +32,10 @@ function MiniGoogleGIcon() {
 
 export function PrivilegeGoogleReviewsMarquee({
   reducedMotion = false,
+  isDark = false,
 }: {
   reducedMotion?: boolean
+  isDark?: boolean
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const floatPosRef = useRef(0)
@@ -170,7 +172,11 @@ export function PrivilegeGoogleReviewsMarquee({
         {loopReviews.map((item, idx) => (
           <article
             key={`${item.id}-${idx}`}
-            className="w-[132px] shrink-0 rounded-[14px] bg-white border border-black/[0.06] shadow-[0_2px_10px_rgba(15,23,42,0.035)] p-2.5 flex flex-col"
+            className={`w-[132px] shrink-0 rounded-[14px] border p-2.5 flex flex-col transition-colors ${
+              isDark
+                ? 'bg-[#1B1D21]/95 border-white/[0.085] shadow-[0_6px_18px_rgba(0,0,0,0.42)]'
+                : 'bg-white border-black/[0.06] shadow-[0_2px_10px_rgba(15,23,42,0.035)]'
+            }`}
           >
             {/* Header: Initial Circle + Small Name + Google G */}
             <div className="flex items-center justify-between gap-1.5">
@@ -182,7 +188,11 @@ export function PrivilegeGoogleReviewsMarquee({
                 >
                   {item.initial}
                 </span>
-                <p className="text-[9.5px] font-bold text-[#111827] leading-tight truncate">
+                <p
+                  className={`text-[9.5px] font-bold leading-tight truncate ${
+                    isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                  }`}
+                >
                   {item.author}
                 </p>
               </div>
@@ -200,7 +210,11 @@ export function PrivilegeGoogleReviewsMarquee({
             </div>
 
             {/* Compact Review Quote in Brackets */}
-            <p className="mt-1.5 text-[9.2px] leading-[1.34] text-[#4B5563] line-clamp-5 break-words">
+            <p
+              className={`mt-1.5 text-[9.2px] leading-[1.34] line-clamp-5 break-words ${
+                isDark ? 'text-[#B8C0CC]' : 'text-[#4B5563]'
+              }`}
+            >
               «&nbsp;{item.text}&nbsp;»
             </p>
           </article>

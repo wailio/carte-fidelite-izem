@@ -10,9 +10,11 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Moon,
   Printer,
   QrCode as QrIcon,
   Sparkles,
+  Sun,
 } from 'lucide-react'
 import {
   PRIVILEGE_LEVEL_ORDER,
@@ -61,6 +63,7 @@ function InterfaceClientContent() {
     isPrivilegeLevel(initialParam) ? initialParam : 'silver'
   )
   const [previewScreen, setPreviewScreen] = useState<'home' | 'login'>('home')
+  const [previewTheme, setPreviewTheme] = useState<'light' | 'dark'>('dark')
   const [baseUrl, setBaseUrl] = useState<string>('http://localhost:3000')
   const [qrDataUrl, setQrDataUrl] = useState<string>('')
   const [copied, setCopied] = useState(false)
@@ -546,18 +549,43 @@ function InterfaceClientContent() {
           <div className="lg:col-span-4 flex flex-col items-center lg:items-start justify-start">
             <div className="w-full max-w-[260px] space-y-2.5">
               {/* Top header above phone */}
-              <div className="adm-in-right flex items-center justify-between px-1" style={animDelay(110)}>
+              <div className="adm-in-right flex items-center justify-between gap-2 px-1" style={animDelay(110)}>
                 <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
                   Aperçu Smartphone
                 </span>
-                <a
-                  href={targetUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[10.5px] font-bold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1"
-                >
-                  Plein écran <ExternalLink className="w-3 h-3" />
-                </a>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                    title={previewTheme === 'dark' ? 'Passer l’aperçu en mode clair' : 'Passer l’aperçu en mode sombre'}
+                    aria-label={previewTheme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
+                      previewTheme === 'dark'
+                        ? 'bg-[#131416] text-white border-slate-700'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {previewTheme === 'dark' ? (
+                      <>
+                        <Moon className="w-2.5 h-2.5 text-[#38BDD0]" />
+                        Sombre
+                      </>
+                    ) : (
+                      <>
+                        <Sun className="w-2.5 h-2.5 text-amber-500" />
+                        Clair
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={targetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10.5px] font-bold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
               </div>
 
               {/* Screen mode switcher (Apple iOS segmented control) */}
@@ -676,25 +704,47 @@ function InterfaceClientContent() {
                       borderRadius: 43,
                       overflow: 'hidden',
                       isolation: 'isolate',
-                      background: '#F7F6F2',
+                      background: previewTheme === 'dark' ? '#131416' : '#F7F6F2',
                       boxShadow: '0 0 0 1px rgba(255, 255, 255, 0.08) inset',
                       display: 'flex',
                       flexDirection: 'column',
                     }}
                   >
                     {/* Dynamic Island + iOS Status Bar */}
-                    <div className="relative z-30 h-12 px-7 pt-2 flex items-center justify-between bg-[#F7F6F2]/90 backdrop-blur-xs shrink-0">
-                      <span className="text-[14px] font-bold text-[#111827] tnum">
+                    <div
+                      className={`relative z-30 h-12 px-7 pt-2 flex items-center justify-between backdrop-blur-xs shrink-0 transition-colors ${
+                        previewTheme === 'dark'
+                          ? 'bg-[#131416]/90'
+                          : 'bg-[#F7F6F2]/90'
+                      }`}
+                    >
+                      <span
+                        className={`text-[14px] font-bold tnum ${
+                          previewTheme === 'dark' ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                        }`}
+                      >
                         9:41
                       </span>
                       <div
                         aria-hidden="true"
-                        className="w-[108px] h-[28px] rounded-full bg-[#0B0C0F]"
+                        className="w-[108px] h-[28px] rounded-full bg-[#0B0C0F] ring-1 ring-white/10"
                       />
                       <div className="flex items-center gap-1.5" aria-hidden="true">
-                        <span className="w-3.5 h-2 rounded-xs bg-[#111827]" />
-                        <span className="w-5 h-2.5 rounded-xs border border-[#111827] p-[1.5px] flex">
-                          <span className="w-full h-full bg-[#111827] rounded-[1px]" />
+                        <span
+                          className={`w-3.5 h-2 rounded-xs ${
+                            previewTheme === 'dark' ? 'bg-[#F3F4F6]' : 'bg-[#111827]'
+                          }`}
+                        />
+                        <span
+                          className={`w-5 h-2.5 rounded-xs border p-[1.5px] flex ${
+                            previewTheme === 'dark' ? 'border-[#F3F4F6]' : 'border-[#111827]'
+                          }`}
+                        >
+                          <span
+                            className={`w-full h-full rounded-[1px] ${
+                              previewTheme === 'dark' ? 'bg-[#F3F4F6]' : 'bg-[#111827]'
+                            }`}
+                          />
                         </span>
                       </div>
                     </div>
@@ -709,13 +759,22 @@ function InterfaceClientContent() {
                         initialThemeLevel={selectedLevel}
                         isMockup
                         mockupScreen={previewScreen}
+                        forceTheme={previewTheme}
                         onMockupScreenChange={setPreviewScreen}
                       />
                     </div>
 
                     {/* Home Indicator Bar */}
-                    <div className="py-2 flex justify-center bg-[#F7F6F2] shrink-0">
-                      <span className="w-32 h-1 rounded-full bg-[#111827]/80" />
+                    <div
+                      className={`py-2 flex justify-center shrink-0 transition-colors ${
+                        previewTheme === 'dark' ? 'bg-[#131416]' : 'bg-[#F7F6F2]'
+                      }`}
+                    >
+                      <span
+                        className={`w-32 h-1 rounded-full ${
+                          previewTheme === 'dark' ? 'bg-white/75' : 'bg-[#111827]/80'
+                        }`}
+                      />
                     </div>
                   </div>
                 </div>
