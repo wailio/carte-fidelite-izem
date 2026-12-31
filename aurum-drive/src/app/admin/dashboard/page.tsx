@@ -933,7 +933,7 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      <div key={motionKey} className="px-4 sm:px-8 pt-6 max-w-[1440px] mx-auto space-y-5">
+      <div className="px-4 sm:px-8 pt-6 max-w-[1440px] mx-auto space-y-5">
         {/* TOP ROW: 3 Card Offers — Left, Center-Up, Right convergence */}
         <section aria-label="Niveaux de cartes Privilège">
           {loading && !summary ? (

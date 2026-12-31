@@ -455,7 +455,7 @@ export default function AdminSettingsPage() {
       </div>
 
       {/* Main Two-Column Grid: Left = Stacked Cards Editor (from Left), Right = Compact Storage Card (from Right) */}
-      <div key={motionKey} className="p-6 lg:p-8 max-w-[1220px]">
+      <div className="p-6 lg:p-8 max-w-[1220px]">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* ── LEFT SIDE: Stacked Privilege Cards (1 per line, client hero design) ── */}
           <div className="lg:col-span-8 space-y-4">
