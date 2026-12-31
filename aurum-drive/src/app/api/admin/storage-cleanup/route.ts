@@ -80,7 +80,52 @@ async function getStorageAudit() {
     // Ignore site-config read error
   }
 
-  let totalSizeBytes = 0
+  // 4. Protect client-docs/* paperwork photos and privilege/* JSON manifests
+  let clientDocsCount = 0
+  let clientDocsSizeBytes = 0
+  try {
+    const { url: sbUrl, key: sbKey } = getSupabaseConfig()
+    if (sbUrl && sbKey) {
+      const privRes = await fetch(`${sbUrl}/storage/v1/object/list/products`, {
+        method: 'POST',
+        headers: {
+          apikey: sbKey,
+          Authorization: `Bearer ${sbKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ prefix: 'privilege/', limit: 1000 }),
+      })
+      if (privRes.ok) {
+        const privFiles = await privRes.json()
+        if (Array.isArray(privFiles)) {
+          for (const pf of privFiles) {
+            if (pf?.name && pf.name.startsWith('client-docs-') && pf.name.endsWith('.json')) {
+              const docRes = await fetch(
+                `${sbUrl}/storage/v1/object/authenticated/products/privilege/${pf.name}`,
+                { headers: supabaseHeaders(sbKey), cache: 'no-store' }
+              )
+              if (docRes.ok) {
+                const docItems = await docRes.json()
+                if (Array.isArray(docItems)) {
+                  for (const di of docItems) {
+                    if (di?.storageKey) {
+                      activeImageKeys.add(di.storageKey)
+                      clientDocsCount += 1
+                      clientDocsSizeBytes += Number(di.sizeBytes) || 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore client-docs audit error
+  }
+
+  let totalSizeBytes = clientDocsSizeBytes
   let orphanSizeBytes = 0
   const orphanFiles: { name: string; size: number; formattedSize: string; createdAt?: string }[] = []
   const activeFiles: { name: string; size: number; formattedSize: string }[] = []
@@ -93,7 +138,12 @@ async function getStorageAudit() {
     totalSizeBytes += size
 
     // If system file or active image, keep safe
-    if (PROTECTED_SYSTEM_FILES.has(name) || name.startsWith('analytics/')) {
+    if (
+      PROTECTED_SYSTEM_FILES.has(name) ||
+      name.startsWith('analytics/') ||
+      name.startsWith('privilege/') ||
+      name.startsWith('client-docs/')
+    ) {
       activeFiles.push({ name, size, formattedSize: formatBytes(size) })
     } else if (activeImageKeys.has(name)) {
       activeFiles.push({ name, size, formattedSize: formatBytes(size) })
@@ -110,10 +160,13 @@ async function getStorageAudit() {
   }
 
   return {
-    totalFiles: storageFiles.length,
+    totalFiles: storageFiles.length + clientDocsCount,
     totalSizeBytes,
     totalSizeFormatted: formatBytes(totalSizeBytes),
-    activeCount: activeFiles.length,
+    activeCount: activeFiles.length + clientDocsCount,
+    clientDocsCount,
+    clientDocsSizeBytes,
+    clientDocsSizeFormatted: formatBytes(clientDocsSizeBytes),
     orphanCount: orphanFiles.length,
     orphanSizeBytes,
     orphanSizeFormatted: formatBytes(orphanSizeBytes),

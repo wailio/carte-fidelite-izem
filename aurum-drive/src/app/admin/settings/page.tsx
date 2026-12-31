@@ -34,6 +34,9 @@ interface StorageAudit {
   totalSizeBytes: number
   totalSizeFormatted: string
   activeCount: number
+  clientDocsCount?: number
+  clientDocsSizeBytes?: number
+  clientDocsSizeFormatted?: string
   orphanCount: number
   orphanSizeBytes: number
   orphanSizeFormatted: string
@@ -873,6 +876,18 @@ export default function AdminSettingsPage() {
                     {loadingAudit ? '…' : <AnimatedNumber value={audit?.orphanCount || 0} delay={260} triggerKey={motionKey} />}
                   </p>
                 </div>
+              </div>
+
+              {/* Client Paperwork Documents Storage Tracker */}
+              <div className="px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-[#475569]">
+                  Pièces clients (dossiers)
+                </span>
+                <span className="text-[11.5px] font-bold text-[#0F172A] tnum">
+                  {loadingAudit
+                    ? '…'
+                    : `${audit?.clientDocsCount || 0} photo(s) · ${audit?.clientDocsSizeFormatted || '0 Ko'}`}
+                </span>
               </div>
 
               <div className="flex items-center gap-1.5 text-[10.5px] text-[#64748B]">

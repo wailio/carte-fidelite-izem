@@ -44,6 +44,8 @@ import { MetallicLionEmblem, PrivilegeCard } from '@/components/privilege/Privil
 import { PrivilegeHeroCardSurface } from '@/components/privilege/PrivilegeHeroCardSurface'
 import { PrivilegeGoogleReviewsMarquee } from '@/components/privilege/PrivilegeGoogleReviewsMarquee'
 import { PrivilegeBrandBackdrop } from '@/components/privilege/PrivilegeBrandBackdrop'
+import { PrivilegeFleetContent } from '@/components/privilege/PrivilegeFleetSheet'
+import type { Vehicle } from '@/content/fleet'
 import {
   AnchoredBoxMetrics,
   computeAnchoredMetrics,
@@ -2113,6 +2115,9 @@ export function PrivilegeClientView({
   const [sheetRentals, setSheetRentals] = useState(false)
   const [sheetReview, setSheetReview] = useState(false)
   const [sheetAssistance, setSheetAssistance] = useState(false)
+  const [sheetFleet, setSheetFleet] = useState(false)
+  const [selectedFleetVehicle, setSelectedFleetVehicle] = useState<Vehicle | null>(null)
+  const [liveFleetStatus, setLiveFleetStatus] = useState<Record<number, 'available' | 'rented'>>({})
   const [sheetProfile, setSheetProfile] = useState(false)
   const [profileSubView, setProfileSubView] = useState<'main' | 'username' | 'password'>('main')
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
@@ -2657,32 +2662,68 @@ export function PrivilegeClientView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={openProfileSheet}
-            title="Mon compte Privilège"
-            aria-label="Ouvrir mon profil"
-            className={`inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border cursor-pointer active:scale-[0.96] transition-transform shrink-0 ${
-              isDark
-                ? 'bg-[#18191C] border-white/[0.08] hover:bg-[#222428]'
-                : 'bg-white border-black/[0.06] shadow-2xs hover:bg-black/[0.02]'
-            }`}
-          >
-            <span
-              className={`w-7 h-7 rounded-full text-white text-[11px] font-bold flex items-center justify-center ${
-                isDark ? 'bg-[#2A2D34]' : 'bg-[#0F172A]'
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedFleetVehicle(null)
+                setSheetFleet(true)
+                if (!isMockup) {
+                  fetch('/api/fleet', { cache: 'no-store' })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((rows) => {
+                      if (Array.isArray(rows)) {
+                        const map: Record<number, 'available' | 'rented'> = {}
+                        for (const item of rows) {
+                          if (typeof item?.id === 'number' && (item.status === 'available' || item.status === 'rented')) {
+                            map[item.id] = item.status
+                          }
+                        }
+                        setLiveFleetStatus(map)
+                      }
+                    })
+                    .catch(() => {})
+                }
+              }}
+              title="Découvrir les véhicules disponibles"
+              aria-label="Voir la flotte disponible"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border cursor-pointer active:scale-[0.96] transition-transform shrink-0 ${
+                isDark
+                  ? 'bg-[#18191C] border-white/[0.08] hover:bg-[#222428] text-[#F2F2F7]'
+                  : 'bg-white border-black/[0.06] shadow-2xs hover:bg-black/[0.02] text-[#111827]'
               }`}
             >
-              {activeProfile.initials}
-            </span>
-            <span
-              className={`text-[12px] font-semibold ${
-                isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+              <Car className={`w-3.5 h-3.5 ${isDark ? 'text-[#7AD0DD]' : 'text-[#0B7584]'}`} />
+              <span className="text-[12px] font-semibold">Flotte</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openProfileSheet}
+              title="Mon compte Privilège"
+              aria-label="Ouvrir mon profil"
+              className={`inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border cursor-pointer active:scale-[0.96] transition-transform shrink-0 ${
+                isDark
+                  ? 'bg-[#18191C] border-white/[0.08] hover:bg-[#222428]'
+                  : 'bg-white border-black/[0.06] shadow-2xs hover:bg-black/[0.02]'
               }`}
             >
-              Profil
-            </span>
-          </button>
+              <span
+                className={`w-7 h-7 rounded-full text-white text-[11px] font-bold flex items-center justify-center ${
+                  isDark ? 'bg-[#2A2D34]' : 'bg-[#0F172A]'
+                }`}
+              >
+                {activeProfile.initials}
+              </span>
+              <span
+                className={`text-[12px] font-semibold ${
+                  isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+                }`}
+              >
+                Profil
+              </span>
+            </button>
+          </div>
         </header>
 
         {/* Greeting */}
@@ -3685,6 +3726,31 @@ export function PrivilegeClientView({
             </div>
           ))}
         </div>
+      </IosSheetWrapper>
+
+      {/* SHEET 4B: Flotte IZEM — Available Cars & Full Specs Showcase (Read-only, No Booking) */}
+      <IosSheetWrapper
+        open={sheetFleet}
+        onClose={() => {
+          setSheetFleet(false)
+          setSelectedFleetVehicle(null)
+        }}
+        title={selectedFleetVehicle ? selectedFleetVehicle.name : 'Flotte IZEM MOTORS'}
+        contained={isMockup}
+        reducedMotion={reducedMotion}
+        isDark={isDark}
+      >
+        <PrivilegeFleetContent
+          isDark={isDark}
+          liveAvailability={liveFleetStatus}
+          selectedVehicle={selectedFleetVehicle}
+          onSelectVehicle={setSelectedFleetVehicle}
+          onOpenAssistance={() => {
+            setSheetFleet(false)
+            setSelectedFleetVehicle(null)
+            setSheetAssistance(true)
+          }}
+        />
       </IosSheetWrapper>
 
       {/* SHEET 5: Client Account / Profile Space (Info + 2-choice inline row + Sub-views + Bottom Logout) */}
