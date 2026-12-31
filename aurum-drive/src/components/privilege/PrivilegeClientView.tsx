@@ -2611,7 +2611,7 @@ export function PrivilegeClientView({
         autoCssTheme={forceTheme === 'auto'}
       />
 
-      <div className="relative z-10 w-full max-w-[430px] mx-auto px-4 pt-3.5 space-y-3.5">
+      <div className="relative z-10 w-full max-w-[430px] mx-auto px-4 pt-3.5 space-y-4">
         {/* Top App Bar with whisper-thin hairline separator */}
         <header
           className={`flex items-center justify-between gap-2.5 pb-3 border-b ${
@@ -2705,60 +2705,80 @@ export function PrivilegeClientView({
         </section>
 
         {/* Blurred Metallic Card Backdrop Hero Container — Clickable for smooth in-place zoom inspect */}
-        <section
-          ref={heroCardRef}
-          aria-label="Ma carte Privilège"
-          role="button"
-          tabIndex={0}
-          onClick={() => setZoomedCardOpen(true)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              setZoomedCardOpen(true)
-            }
-          }}
-          className={`relative rounded-[24px] overflow-hidden p-4 cursor-pointer active:scale-[0.985] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] ${
-            isDark
-              ? 'shadow-[0_18px_42px_-12px_rgba(0,0,0,0.75)]'
-              : 'shadow-[0_14px_34px_-12px_rgba(15,23,42,0.38)]'
-          } ${
-            zoomedCardOpen || zoomModalMounted || upgradeCeremonyOpen
-              ? 'opacity-0 pointer-events-none'
-              : 'opacity-100'
-          }`}
-          style={{
-            backgroundImage: def.colors.clientFrameBg,
-            border: `1px solid ${def.colors.clientFrameBorder}`,
-          }}
-        >
-          <PrivilegeHeroCardSurface
-            level={activeProfile.level}
-            fullName={activeProfile.fullName}
-            pointsBalance={activeProfile.pointsBalance}
-            nextLevel={activeProfile.nextLevel}
-            nextThreshold={activeProfile.nextThreshold}
-            progressPercent={activeProfile.progressPercent}
-            pointsToNext={activeProfile.pointsToNext}
-            rightAction={
-              !isMockup ? (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (onReplayCardIntro) {
-                      onReplayCardIntro(activeProfile)
-                    } else {
-                      setIntroMode('replay')
-                    }
-                  }}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/15 text-[10.5px] font-semibold text-white/95 shrink-0 cursor-pointer active:scale-[0.95] transition-[transform,background-color] duration-150 ease-out"
-                >
-                  Carte 3D
-                </button>
-              ) : undefined
-            }
-          />
-        </section>
+        <div className="relative">
+          {/* Very subtle soft white studio lift underneath the hero card in dark mode */}
+          {isDark && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute -inset-x-2 -top-1 -bottom-3 rounded-[30px] transition-opacity duration-200 ${
+                zoomedCardOpen || zoomModalMounted || upgradeCeremonyOpen
+                  ? 'opacity-0'
+                  : 'opacity-100'
+              }`}
+              style={{
+                background:
+                  'radial-gradient(ellipse 84% 62% at 50% 64%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 48%, transparent 76%)',
+                filter: 'blur(14px)',
+              }}
+            />
+          )}
+
+          <section
+            ref={heroCardRef}
+            aria-label="Ma carte Privilège"
+            role="button"
+            tabIndex={0}
+            onClick={() => setZoomedCardOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                setZoomedCardOpen(true)
+              }
+            }}
+            className={`relative rounded-[24px] overflow-hidden p-4 cursor-pointer active:scale-[0.985] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] ${
+              zoomedCardOpen || zoomModalMounted || upgradeCeremonyOpen
+                ? 'opacity-0 pointer-events-none'
+                : 'opacity-100'
+            }`}
+            style={{
+              backgroundImage: def.colors.clientFrameBg,
+              border: isDark
+                ? '1px solid rgba(255, 255, 255, 0.13)'
+                : `1px solid ${def.colors.clientFrameBorder}`,
+              boxShadow: isDark
+                ? '0 16px 36px -14px rgba(0, 0, 0, 0.8), 0 8px 24px -10px rgba(255, 255, 255, 0.075)'
+                : '0 14px 34px -12px rgba(15, 23, 42, 0.36)',
+            }}
+          >
+            <PrivilegeHeroCardSurface
+              level={activeProfile.level}
+              fullName={activeProfile.fullName}
+              pointsBalance={activeProfile.pointsBalance}
+              nextLevel={activeProfile.nextLevel}
+              nextThreshold={activeProfile.nextThreshold}
+              progressPercent={activeProfile.progressPercent}
+              pointsToNext={activeProfile.pointsToNext}
+              rightAction={
+                !isMockup ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (onReplayCardIntro) {
+                        onReplayCardIntro(activeProfile)
+                      } else {
+                        setIntroMode('replay')
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/15 text-[10.5px] font-semibold text-white/95 shrink-0 cursor-pointer active:scale-[0.95] transition-[transform,background-color] duration-150 ease-out"
+                  >
+                    Carte 3D
+                  </button>
+                ) : undefined
+              }
+            />
+          </section>
+        </div>
 
         {/* Unified Tier & 3 Features Sculpted Metallic Container (Niveau [Level] above 3 nested sub-cards) */}
         <section
@@ -2893,18 +2913,14 @@ export function PrivilegeClientView({
           )}
         </section>
 
-        {/* Historique de locations — Whole card clickable */}
+        {/* Historique de locations — Open editorial list directly on canvas (no outer box) */}
         <button
           type="button"
           aria-label="Historique de locations"
           onClick={() => setSheetRentals(true)}
-          className={`w-full text-left rounded-[20px] p-4 border active:scale-[0.985] transition-transform duration-150 ease-out cursor-pointer ${
-            isDark
-              ? 'bg-[#18191C] border-white/[0.07] hover:bg-[#1E2024]'
-              : 'bg-white border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:bg-black/[0.015]'
-          }`}
+          className="w-full text-left px-1 py-1 active:opacity-75 transition-opacity duration-150 cursor-pointer group"
         >
-          <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center justify-between gap-2 mb-2">
             <h2
               className={`text-[14.5px] font-bold tracking-tight ${
                 isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
@@ -2914,13 +2930,14 @@ export function PrivilegeClientView({
             </h2>
             {activeProfile.rentals.length > 0 ? (
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-semibold shrink-0 ${
+                className={`inline-flex items-center gap-1 text-[11.5px] font-semibold shrink-0 ${
                   isDark
-                    ? 'bg-white/[0.06] text-[#B0B3BA]'
-                    : 'bg-[#EBF8FB] text-[#0B7584]'
+                    ? 'text-[#7AD0DD] group-hover:text-[#98DCE6]'
+                    : 'text-[#0B7584] group-hover:text-[#085B67]'
                 }`}
               >
                 Voir tout ({activeProfile.rentals.length})
+                <ChevronRight className="w-3.5 h-3.5" />
               </span>
             ) : (
               <ChevronRight
@@ -2933,10 +2950,10 @@ export function PrivilegeClientView({
 
           {recentRentals.length === 0 ? (
             <div
-              className={`py-5 text-center rounded-2xl border border-dashed ${
+              className={`py-4 text-center rounded-xl border border-dashed ${
                 isDark
-                  ? 'bg-[#131417] border-white/[0.1]'
-                  : 'bg-[#F9FAFB] border-black/10'
+                  ? 'border-white/[0.09]'
+                  : 'border-black/10'
               }`}
             >
               <p
@@ -2948,28 +2965,28 @@ export function PrivilegeClientView({
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div
+              className={`divide-y ${
+                isDark ? 'divide-white/[0.065]' : 'divide-black/[0.055]'
+              }`}
+            >
               {recentRentals.map((r) => (
                 <div
                   key={r.id}
-                  className={`w-full text-left flex items-center gap-3 p-2.5 rounded-2xl border ${
-                    isDark
-                      ? 'bg-[#222428] border-white/[0.05]'
-                      : 'bg-[#F9FAFB] border-black/[0.04]'
-                  }`}
+                  className="w-full text-left flex items-center gap-3 py-2.5"
                 >
                   <div
                     className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
                       isDark
-                        ? 'bg-[#18191C] border-white/[0.07] text-[#6CC1CE]'
-                        : 'bg-white border-black/[0.06] text-[#0B7584]'
+                        ? 'bg-[#18191C] border-white/[0.08] text-[#6CC1CE]'
+                        : 'bg-white border-black/[0.06] text-[#0B7584] shadow-2xs'
                     }`}
                   >
                     <Car className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p
-                      className={`text-[13px] font-bold truncate ${
+                      className={`text-[13.5px] font-semibold truncate ${
                         isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
                       }`}
                     >
@@ -2989,7 +3006,7 @@ export function PrivilegeClientView({
                   <span
                     className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold shrink-0 tnum ${
                       isDark
-                        ? 'bg-[#0B7584]/18 text-[#7AD0DD]'
+                        ? 'bg-[#0B7584]/16 text-[#7AD0DD]'
                         : 'bg-[#E6F7F4] text-[#0B7584]'
                     }`}
                   >
