@@ -355,60 +355,60 @@ const TIER_SHELL_DARK_STYLES: Record<
 > = {
   silver: {
     surfaceBg:
-      'linear-gradient(162deg, #1E2126 0%, #191B20 48%, #15171B 100%)',
+      'linear-gradient(162deg, #1A1B1F 0%, #16171B 52%, #131417 100%)',
     wallGradient:
-      'linear-gradient(142deg, rgba(226, 232, 240, 0.56) 0%, rgba(148, 163, 184, 0.38) 24%, rgba(71, 85, 105, 0.22) 50%, rgba(203, 213, 225, 0.42) 76%, rgba(100, 116, 139, 0.14) 100%)',
+      'linear-gradient(142deg, rgba(226, 232, 240, 0.28) 0%, rgba(148, 163, 184, 0.16) 24%, rgba(71, 85, 105, 0.10) 50%, rgba(203, 213, 225, 0.18) 76%, rgba(100, 116, 139, 0.06) 100%)',
     cornerFlare:
-      'radial-gradient(circle at top left, rgba(226, 232, 240, 0.16) 0%, rgba(148, 163, 184, 0.06) 44%, transparent 72%)',
+      'radial-gradient(circle at top left, rgba(226, 232, 240, 0.08) 0%, rgba(148, 163, 184, 0.02) 44%, transparent 72%)',
     topCatchlight:
-      'linear-gradient(90deg, rgba(241,245,249,0.42) 0%, rgba(148,163,184,0.22) 42%, rgba(255,255,255,0.04) 80%, transparent 100%)',
+      'linear-gradient(90deg, rgba(241,245,249,0.22) 0%, rgba(148,163,184,0.10) 42%, transparent 80%)',
     outerShadow:
-      '0 18px 40px -14px rgba(0, 0, 0, 0.68), 0 4px 12px -2px rgba(0, 0, 0, 0.35)',
-    subCardBg: 'rgba(34, 37, 44, 0.92)',
-    subCardBorder: 'rgba(148, 163, 184, 0.20)',
+      '0 10px 28px -12px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.3)',
+    subCardBg: '#222428',
+    subCardBorder: 'rgba(255, 255, 255, 0.065)',
     accentText: '#D5DDE8',
-    badgeBg: 'rgba(148, 163, 184, 0.16)',
+    badgeBg: 'rgba(148, 163, 184, 0.14)',
     badgeText: '#E2E8F0',
-    badgeBorder: 'rgba(203, 213, 225, 0.28)',
-    bannerGradient: 'linear-gradient(135deg, #252930 0%, #1C1F25 100%)',
+    badgeBorder: 'rgba(203, 213, 225, 0.20)',
+    bannerGradient: 'linear-gradient(135deg, #222428 0%, #191A1E 100%)',
   },
   gold: {
     surfaceBg:
-      'linear-gradient(162deg, #241F16 0%, #1D1913 48%, #16130F 100%)',
+      'linear-gradient(162deg, #1E1B16 0%, #191713 52%, #14120F 100%)',
     wallGradient:
-      'linear-gradient(142deg, rgba(244, 213, 141, 0.64) 0%, rgba(212, 168, 83, 0.42) 24%, rgba(146, 103, 23, 0.24) 50%, rgba(235, 205, 142, 0.44) 76%, rgba(183, 136, 46, 0.14) 100%)',
+      'linear-gradient(142deg, rgba(244, 213, 141, 0.32) 0%, rgba(212, 168, 83, 0.18) 24%, rgba(146, 103, 23, 0.10) 50%, rgba(235, 205, 142, 0.20) 76%, rgba(183, 136, 46, 0.06) 100%)',
     cornerFlare:
-      'radial-gradient(circle at top left, rgba(244, 213, 141, 0.17) 0%, rgba(212, 168, 83, 0.06) 44%, transparent 72%)',
+      'radial-gradient(circle at top left, rgba(244, 213, 141, 0.08) 0%, rgba(212, 168, 83, 0.025) 44%, transparent 72%)',
     topCatchlight:
-      'linear-gradient(90deg, rgba(251,240,211,0.44) 0%, rgba(212,168,83,0.22) 42%, rgba(255,255,255,0.04) 80%, transparent 100%)',
+      'linear-gradient(90deg, rgba(251,240,211,0.24) 0%, rgba(212,168,83,0.10) 42%, transparent 80%)',
     outerShadow:
-      '0 18px 40px -14px rgba(0, 0, 0, 0.7), 0 6px 18px -6px rgba(212, 168, 83, 0.16)',
-    subCardBg: 'rgba(37, 32, 23, 0.92)',
-    subCardBorder: 'rgba(212, 168, 83, 0.24)',
-    accentText: '#E7C476',
-    badgeBg: 'rgba(212, 168, 83, 0.16)',
-    badgeText: '#F4D58D',
-    badgeBorder: 'rgba(226, 192, 122, 0.30)',
-    bannerGradient: 'linear-gradient(135deg, #2D2518 0%, #201B13 100%)',
+      '0 10px 28px -12px rgba(0, 0, 0, 0.58), 0 4px 12px -4px rgba(0, 0, 0, 0.32)',
+    subCardBg: '#25211A',
+    subCardBorder: 'rgba(212, 168, 83, 0.14)',
+    accentText: '#E2BE72',
+    badgeBg: 'rgba(212, 168, 83, 0.14)',
+    badgeText: '#EED08B',
+    badgeBorder: 'rgba(226, 192, 122, 0.22)',
+    bannerGradient: 'linear-gradient(135deg, #272219 0%, #1C1913 100%)',
   },
   platinum: {
     surfaceBg:
-      'linear-gradient(162deg, #132126 0%, #111A1E 48%, #0E1518 100%)',
+      'linear-gradient(162deg, #141C1F 0%, #12181B 52%, #101417 100%)',
     wallGradient:
-      'linear-gradient(142deg, rgba(165, 226, 240, 0.64) 0%, rgba(56, 189, 208, 0.44) 24%, rgba(16, 122, 133, 0.26) 50%, rgba(116, 218, 240, 0.44) 76%, rgba(14, 138, 159, 0.14) 100%)',
+      'linear-gradient(142deg, rgba(165, 226, 240, 0.30) 0%, rgba(56, 189, 208, 0.18) 24%, rgba(16, 122, 133, 0.10) 50%, rgba(116, 218, 240, 0.18) 76%, rgba(14, 138, 159, 0.06) 100%)',
     cornerFlare:
-      'radial-gradient(circle at top left, rgba(116, 218, 240, 0.18) 0%, rgba(38, 169, 184, 0.07) 44%, transparent 72%)',
+      'radial-gradient(circle at top left, rgba(116, 218, 240, 0.08) 0%, rgba(38, 169, 184, 0.025) 44%, transparent 72%)',
     topCatchlight:
-      'linear-gradient(90deg, rgba(224,250,255,0.44) 0%, rgba(56,189,208,0.24) 42%, rgba(255,255,255,0.04) 80%, transparent 100%)',
+      'linear-gradient(90deg, rgba(224,250,255,0.22) 0%, rgba(56,189,208,0.10) 42%, transparent 80%)',
     outerShadow:
-      '0 18px 40px -14px rgba(0, 0, 0, 0.72), 0 6px 20px -6px rgba(24, 152, 168, 0.20)',
-    subCardBg: 'rgba(21, 35, 40, 0.92)',
-    subCardBorder: 'rgba(56, 189, 208, 0.24)',
-    accentText: '#5ED3E6',
-    badgeBg: 'rgba(24, 152, 168, 0.18)',
-    badgeText: '#7CE3F3',
-    badgeBorder: 'rgba(94, 211, 230, 0.30)',
-    bannerGradient: 'linear-gradient(135deg, #162B32 0%, #111F24 100%)',
+      '0 10px 28px -12px rgba(0, 0, 0, 0.6), 0 4px 12px -4px rgba(0, 0, 0, 0.32)',
+    subCardBg: '#192226',
+    subCardBorder: 'rgba(56, 189, 208, 0.14)',
+    accentText: '#72CBD9',
+    badgeBg: 'rgba(24, 152, 168, 0.14)',
+    badgeText: '#8AD9E6',
+    badgeBorder: 'rgba(94, 211, 230, 0.22)',
+    bannerGradient: 'linear-gradient(135deg, #192429 0%, #131B1E 100%)',
   },
 }
 
@@ -1773,7 +1773,7 @@ function PrivilegeLoginScreen({
         isMockup ? 'min-h-full py-5' : 'min-h-[100dvh] py-10'
       }`}
       style={{
-        backgroundColor: isDark ? '#131416' : '#F5F5F7',
+        backgroundColor: isDark ? '#0D0E10' : '#F5F5F7',
       }}
     >
       <PrivilegeBrandBackdrop isDark={isDark} contained={isMockup} />
@@ -1784,33 +1784,33 @@ function PrivilegeLoginScreen({
           <BlendedCardsHero reducedMotion={reducedMotion} />
           <p
             className={`text-[11px] font-bold uppercase tracking-[0.2em] mt-1 ${
-              isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+              isDark ? 'text-[#8C9098]' : 'text-[#6B7280]'
             }`}
           >
             IZEM MOTORS · Aéroport d&apos;Alger
           </p>
           <h1
             className={`text-[23px] font-extrabold tracking-tight mt-1 ${
-              isDark ? 'text-[#F8FAFC]' : 'text-[#1D1D1F]'
+              isDark ? 'text-[#F2F2F7]' : 'text-[#1D1D1F]'
             }`}
           >
             Espace Privilège
           </h1>
           <p
             className={`text-[12px] font-medium mt-1 ${
-              isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+              isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
             }`}
           >
             Silver · Gold · Platinum
           </p>
         </div>
 
-        {/* Apple / iOS Login Card matching /admin/login & obsidian matte dark aesthetic */}
+        {/* Apple / iOS Login Card matching calm elevated dark surface */}
         <form
           onSubmit={handleSubmit}
           className={`rounded-[24px] p-5 sm:p-6 space-y-4 transition-colors ${
             isDark
-              ? 'bg-[#1B1D21]/92 backdrop-blur-xl border border-white/[0.09] shadow-[0_20px_50px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.06)]'
+              ? 'bg-[#18191C] border border-white/[0.07] shadow-[0_14px_36px_rgba(0,0,0,0.48)]'
               : 'bg-white border border-black/[0.05] shadow-[0_8px_32px_rgba(0,0,0,0.06)]'
           }`}
         >
@@ -1818,7 +1818,7 @@ function PrivilegeLoginScreen({
             <label
               htmlFor="priv-username"
               className={`block text-[12px] font-semibold mb-1.5 ${
-                isDark ? 'text-[#D1D5DB]' : 'text-[#374151]'
+                isDark ? 'text-[#C6C9D0]' : 'text-[#374151]'
               }`}
             >
               Identifiant client
@@ -1842,7 +1842,7 @@ function PrivilegeLoginScreen({
                 onChange={(e) => setUsername(e.target.value)}
                 className={`w-full h-11 pl-10 pr-3.5 rounded-[12px] border text-[14px] outline-none transition-colors ${
                   isDark
-                    ? 'bg-[#23262C] border-white/[0.06] focus:border-[#26A9B8] focus:bg-[#282C34] text-[#F9FAFB] placeholder:text-[#6B7280]'
+                    ? 'bg-[#222428] border-white/[0.05] focus:border-[#1898A8] focus:bg-[#26292E] text-[#F2F2F7] placeholder:text-[#6E727A]'
                     : 'bg-[#F5F5F7] border-transparent focus:border-[#0B7584] focus:bg-white text-[#111827] placeholder:text-[#9CA3AF]'
                 }`}
               />
@@ -1853,7 +1853,7 @@ function PrivilegeLoginScreen({
             <label
               htmlFor="priv-password"
               className={`block text-[12px] font-semibold mb-1.5 ${
-                isDark ? 'text-[#D1D5DB]' : 'text-[#374151]'
+                isDark ? 'text-[#C6C9D0]' : 'text-[#374151]'
               }`}
             >
               Mot de passe
@@ -1875,7 +1875,7 @@ function PrivilegeLoginScreen({
                 onChange={(e) => setPassword(e.target.value)}
                 className={`w-full h-11 pl-10 pr-10 rounded-[12px] border text-[14px] outline-none transition-colors ${
                   isDark
-                    ? 'bg-[#23262C] border-white/[0.06] focus:border-[#26A9B8] focus:bg-[#282C34] text-[#F9FAFB] placeholder:text-[#6B7280]'
+                    ? 'bg-[#222428] border-white/[0.05] focus:border-[#1898A8] focus:bg-[#26292E] text-[#F2F2F7] placeholder:text-[#6E727A]'
                     : 'bg-[#F5F5F7] border-transparent focus:border-[#0B7584] focus:bg-white text-[#111827] placeholder:text-[#9CA3AF]'
                 }`}
               />
@@ -1885,7 +1885,7 @@ function PrivilegeLoginScreen({
                 aria-label={showPass ? 'Masquer' : 'Afficher'}
                 className={`absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer ${
                   isDark
-                    ? 'text-[#8E98A6] hover:text-white'
+                    ? 'text-[#7E828A] hover:text-white'
                     : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
@@ -1910,10 +1910,10 @@ function PrivilegeLoginScreen({
           <button
             type="submit"
             disabled={submitting}
-            className={`w-full h-11 rounded-[12px] text-white text-[14px] font-semibold tracking-tight flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-[transform,background-color] disabled:opacity-60 ${
+            className={`w-full h-11 rounded-[12px] text-[14px] font-semibold tracking-tight flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-[transform,background-color] disabled:opacity-60 ${
               isDark
-                ? 'bg-[#0D8191] hover:bg-[#1093A5] shadow-[0_10px_24px_-6px_rgba(13,129,145,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]'
-                : 'bg-[#111827] hover:bg-[#1F2937]'
+                ? 'bg-[#0B7584] hover:bg-[#0D8494] text-white'
+                : 'bg-[#111827] hover:bg-[#1F2937] text-white'
             }`}
           >
             {submitting ? 'Connexion…' : isMockup ? 'Accéder à l’aperçu' : 'Accéder à ma carte'}
@@ -1922,7 +1922,7 @@ function PrivilegeLoginScreen({
 
         <p
           className={`text-center text-[11.5px] mt-5 leading-relaxed px-4 ${
-            isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+            isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
           }`}
         >
           Connexion mémorisée automatiquement · Tout nouveau membre démarre en Silver.
@@ -2046,10 +2046,23 @@ export function PrivilegeClientView({
   const [introMode, setIntroMode] = useState<'intro' | 'replay' | 'level-up' | null>(null)
   const [reducedMotion, setReducedMotion] = useState(false)
   const [systemDark, setSystemDark] = useState(false)
+  const [themePref, setThemePref] = useState<'auto' | 'light' | 'dark'>('auto')
 
   useEffect(() => {
     if (typeof window === 'undefined') return
     setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+    if (!isMockup) {
+      try {
+        const saved = window.localStorage.getItem('izem-priv-theme')
+        if (saved === 'auto' || saved === 'light' || saved === 'dark') {
+          setThemePref(saved)
+          document.querySelector('main.priv-shell')?.setAttribute('data-priv-theme', saved)
+        }
+      } catch {
+        // ignore storage restrictions
+      }
+    }
 
     const themeMq = window.matchMedia('(prefers-color-scheme: dark)')
     setSystemDark(themeMq.matches)
@@ -2060,9 +2073,25 @@ export function PrivilegeClientView({
     }
     themeMq.addListener(onThemeChange)
     return () => themeMq.removeListener(onThemeChange)
-  }, [])
+  }, [isMockup])
 
-  const isDark = forceTheme === 'dark' ? true : forceTheme === 'light' ? false : systemDark
+  const updateThemePreference = useCallback(
+    (next: 'auto' | 'light' | 'dark') => {
+      setThemePref(next)
+      if (!isMockup && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('izem-priv-theme', next)
+        } catch {
+          // ignore
+        }
+        document.querySelector('main.priv-shell')?.setAttribute('data-priv-theme', next)
+      }
+    },
+    [isMockup]
+  )
+
+  const resolvedPref = forceTheme !== 'auto' ? forceTheme : themePref
+  const isDark = resolvedPref === 'dark' ? true : resolvedPref === 'light' ? false : systemDark
 
   // Bottom sheets, anchored hero card ref, & zoomed / upgrade overlay state
   const heroCardRef = useRef<HTMLElement>(null)
@@ -2492,7 +2521,7 @@ export function PrivilegeClientView({
     return (
       <div
         className="relative min-h-[100dvh] flex flex-col items-center justify-center px-6"
-        style={{ backgroundColor: isDark ? '#131416' : '#F7F6F2' }}
+        style={{ backgroundColor: isDark ? '#0D0E10' : '#F7F6F2' }}
       >
         <PrivilegeBrandBackdrop isDark={isDark} contained={isMockup} />
         <div className="relative z-10 w-[78px] mb-4 animate-pulse">
@@ -2500,7 +2529,7 @@ export function PrivilegeClientView({
         </div>
         <p
           className={`relative z-10 text-[13px] font-medium ${
-            isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+            isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
           }`}
         >
           Chargement de votre espace Privilège…
@@ -2540,8 +2569,8 @@ export function PrivilegeClientView({
         isMockup ? 'min-h-full pb-6' : 'min-h-[100dvh] pb-8'
       }`}
       style={{
-        backgroundColor: isDark ? '#131416' : '#F7F6F2',
-        color: isDark ? '#F3F4F6' : '#111827',
+        backgroundColor: isDark ? '#0D0E10' : '#F7F6F2',
+        color: isDark ? '#F2F2F7' : '#111827',
       }}
     >
       <PrivilegeBrandBackdrop isDark={isDark} contained={isMockup} />
@@ -2550,7 +2579,7 @@ export function PrivilegeClientView({
         {/* Top App Bar with whisper-thin hairline separator */}
         <header
           className={`flex items-center justify-between gap-2.5 pb-3 border-b ${
-            isDark ? 'border-white/[0.08]' : 'border-black/[0.055]'
+            isDark ? 'border-white/[0.07]' : 'border-black/[0.055]'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -2558,10 +2587,10 @@ export function PrivilegeClientView({
               className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
               style={{
                 background: isDark
-                  ? 'linear-gradient(145deg, #117C8B 0%, #09454E 100%)'
+                  ? 'linear-gradient(145deg, #106F7C 0%, #09454E 100%)'
                   : 'linear-gradient(145deg, #0D8191 0%, #095863 100%)',
                 boxShadow: isDark
-                  ? '0 0 0 1px rgba(38, 169, 184, 0.35), 0 6px 16px -4px rgba(13, 129, 145, 0.48)'
+                  ? '0 0 0 1px rgba(255, 255, 255, 0.08)'
                   : '0 1px 3px rgba(0, 0, 0, 0.12)',
               }}
             >
@@ -2574,17 +2603,17 @@ export function PrivilegeClientView({
             <div className="min-w-0">
               <p
                 className={`text-[13px] font-extrabold tracking-wide leading-tight truncate ${
-                  isDark ? 'text-[#F3F4F6]' : 'text-[#0F172A]'
+                  isDark ? 'text-[#F2F2F7]' : 'text-[#0F172A]'
                 }`}
               >
                 IZEM{' '}
-                <span className={isDark ? 'text-[#22B5C7]' : 'text-[#0B7584]'}>
+                <span className={isDark ? 'text-[#4FAFC0]' : 'text-[#0B7584]'}>
                   MOTORS
                 </span>
               </p>
               <p
                 className={`text-[11px] font-medium leading-tight truncate ${
-                  isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+                  isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
                 }`}
               >
                 Aéroport d&apos;Alger
@@ -2599,20 +2628,20 @@ export function PrivilegeClientView({
             aria-label="Ouvrir mon profil"
             className={`inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border cursor-pointer active:scale-[0.96] transition-transform shrink-0 ${
               isDark
-                ? 'bg-[#1B1D21]/92 border-white/[0.11] hover:bg-[#23262C] shadow-[0_4px_12px_rgba(0,0,0,0.45)]'
+                ? 'bg-[#18191C] border-white/[0.08] hover:bg-[#222428]'
                 : 'bg-white border-black/[0.06] shadow-2xs hover:bg-black/[0.02]'
             }`}
           >
             <span
               className={`w-7 h-7 rounded-full text-white text-[11px] font-bold flex items-center justify-center ${
-                isDark ? 'bg-[#0D8191]' : 'bg-[#0F172A]'
+                isDark ? 'bg-[#2A2D34]' : 'bg-[#0F172A]'
               }`}
             >
               {activeProfile.initials}
             </span>
             <span
               className={`text-[12px] font-semibold ${
-                isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
               }`}
             >
               Profil
@@ -2835,14 +2864,14 @@ export function PrivilegeClientView({
           onClick={() => setSheetRentals(true)}
           className={`w-full text-left rounded-[20px] p-4 border active:scale-[0.985] transition-transform duration-150 ease-out cursor-pointer ${
             isDark
-              ? 'bg-[#1B1D21]/92 backdrop-blur-md border-white/[0.085] shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.04)] hover:bg-[#202329]'
+              ? 'bg-[#18191C] border-white/[0.07] hover:bg-[#1E2024]'
               : 'bg-white border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:bg-black/[0.015]'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-3">
             <h2
               className={`text-[14.5px] font-bold tracking-tight ${
-                isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
               }`}
             >
               Historique de locations
@@ -2851,7 +2880,7 @@ export function PrivilegeClientView({
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-semibold shrink-0 ${
                   isDark
-                    ? 'bg-[#1898A8]/18 text-[#5ED3E6] border border-[#26A9B8]/25'
+                    ? 'bg-white/[0.06] text-[#B0B3BA]'
                     : 'bg-[#EBF8FB] text-[#0B7584]'
                 }`}
               >
@@ -2860,7 +2889,7 @@ export function PrivilegeClientView({
             ) : (
               <ChevronRight
                 className={`w-4 h-4 shrink-0 ${
-                  isDark ? 'text-[#6B7280]' : 'text-[#9CA3AF]'
+                  isDark ? 'text-[#6E727A]' : 'text-[#9CA3AF]'
                 }`}
               />
             )}
@@ -2870,13 +2899,13 @@ export function PrivilegeClientView({
             <div
               className={`py-5 text-center rounded-2xl border border-dashed ${
                 isDark
-                  ? 'bg-[#141619]/75 border-white/[0.12]'
+                  ? 'bg-[#131417] border-white/[0.1]'
                   : 'bg-[#F9FAFB] border-black/10'
               }`}
             >
               <p
                 className={`text-[12.5px] font-medium ${
-                  isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+                  isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
                 }`}
               >
                 Aucune location enregistrée pour le moment.
@@ -2889,14 +2918,14 @@ export function PrivilegeClientView({
                   key={r.id}
                   className={`w-full text-left flex items-center gap-3 p-2.5 rounded-2xl border ${
                     isDark
-                      ? 'bg-[#22252B] border-white/[0.06]'
+                      ? 'bg-[#222428] border-white/[0.05]'
                       : 'bg-[#F9FAFB] border-black/[0.04]'
                   }`}
                 >
                   <div
                     className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
                       isDark
-                        ? 'bg-[#16181C] border-white/[0.08] text-[#38BDD0]'
+                        ? 'bg-[#18191C] border-white/[0.07] text-[#6CC1CE]'
                         : 'bg-white border-black/[0.06] text-[#0B7584]'
                     }`}
                   >
@@ -2905,14 +2934,14 @@ export function PrivilegeClientView({
                   <div className="flex-1 min-w-0">
                     <p
                       className={`text-[13px] font-bold truncate ${
-                        isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
+                        isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
                       }`}
                     >
                       {r.carName}
                     </p>
                     <p
                       className={`text-[11px] flex items-center gap-1 mt-0.5 truncate ${
-                        isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
+                        isDark ? 'text-[#8E929B]' : 'text-[#6B7280]'
                       }`}
                     >
                       <Calendar className="w-3 h-3 shrink-0" />
@@ -2924,7 +2953,7 @@ export function PrivilegeClientView({
                   <span
                     className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold shrink-0 tnum ${
                       isDark
-                        ? 'bg-[#1898A8]/18 text-[#5ED3E6] border border-[#26A9B8]/20'
+                        ? 'bg-[#0B7584]/18 text-[#7AD0DD]'
                         : 'bg-[#E6F7F4] text-[#0B7584]'
                     }`}
                   >
@@ -2936,95 +2965,119 @@ export function PrivilegeClientView({
           )}
         </button>
 
-        {/* Google Reviews Card — Whole card clickable */}
-        <button
-          type="button"
+        {/* Unified Google Reviews Card: Top Interactive Header + Embedded Inner-Fading Marquee */}
+        <section
           aria-label="Avis Google IZEM MOTORS"
-          onClick={() => {
-            if (reviewRedirectTimerRef.current) {
-              clearTimeout(reviewRedirectTimerRef.current)
-              reviewRedirectTimerRef.current = null
-            }
-            setSelectedStar(activeProfile.googleReviewRating || 5)
-            setReviewComment('')
-            setReviewStep('compose')
-            setReviewCopied(false)
-            setSheetReview(true)
-          }}
-          className={`w-full text-left rounded-[20px] p-4 border flex items-center justify-between gap-2.5 active:scale-[0.985] transition-transform cursor-pointer ${
+          className={`w-full rounded-[20px] border overflow-hidden ${
             isDark
-              ? 'bg-[#1B1D21]/92 backdrop-blur-md border-white/[0.085] shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.04)] hover:bg-[#202329]'
-              : 'bg-white border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)] hover:bg-black/[0.015]'
+              ? 'bg-[#18191C] border-white/[0.07]'
+              : 'bg-white border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)]'
           }`}
         >
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div
-              className={`w-11 h-11 rounded-[14px] border shadow-2xs flex items-center justify-center shrink-0 ${
-                isDark
-                  ? 'bg-[#242830] border-white/[0.08]'
-                  : 'bg-white border-black/[0.06]'
-              }`}
-            >
-              <GoogleLogoSvg />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p
-                className={`text-[13px] font-bold leading-snug ${
-                  isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
-                }`}
-              >
-                Avis Google · IZEM MOTORS
-              </p>
-              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                <span
-                  className={`text-[13px] font-bold tnum ${
-                    isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
-                  }`}
-                >
-                  {PRIVILEGE_GOOGLE_REVIEWS.rating}
-                </span>
-                <div className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <Star
-                      key={i}
-                      className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]"
-                    />
-                  ))}
-                </div>
-                <span
-                  className={`text-[11px] tnum whitespace-nowrap ${
-                    isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
-                  }`}
-                >
-                  ({PRIVILEGE_GOOGLE_REVIEWS.verifiedCount} avis vérifiés)
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold shrink-0 ${
-              isDark
-                ? 'bg-[#1898A8]/18 text-[#5ED3E6] border border-[#26A9B8]/25'
-                : 'bg-[#EBF8FB] text-[#0B7584]'
+          <button
+            type="button"
+            aria-label="Avis Google IZEM MOTORS"
+            onClick={() => {
+              if (reviewRedirectTimerRef.current) {
+                clearTimeout(reviewRedirectTimerRef.current)
+                reviewRedirectTimerRef.current = null
+              }
+              setSelectedStar(activeProfile.googleReviewRating || 5)
+              setReviewComment('')
+              setReviewStep('compose')
+              setReviewCopied(false)
+              setSheetReview(true)
+            }}
+            className={`w-full text-left p-4 flex items-center justify-between gap-2.5 active:opacity-80 transition-[background-color,opacity] cursor-pointer ${
+              isDark ? 'hover:bg-white/[0.025]' : 'hover:bg-black/[0.015]'
             }`}
           >
-            {activeProfile.googleReviewStatus === 'declared_published' ? (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                Publié
-              </>
-            ) : (
-              <>
-                <Pencil className="w-3 h-3" />
-                Noter
-              </>
-            )}
-          </span>
-        </button>
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div
+                className={`w-11 h-11 rounded-[14px] border flex items-center justify-center shrink-0 ${
+                  isDark
+                    ? 'bg-[#222428] border-white/[0.06]'
+                    : 'bg-white border-black/[0.06] shadow-2xs'
+                }`}
+              >
+                <GoogleLogoSvg />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p
+                  className={`text-[13px] font-bold leading-snug ${
+                    isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+                  }`}
+                >
+                  Avis Google · IZEM MOTORS
+                </p>
+                <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                  <span
+                    className={`text-[13px] font-bold tnum ${
+                      isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+                    }`}
+                  >
+                    {PRIVILEGE_GOOGLE_REVIEWS.rating}
+                  </span>
+                  <div className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <Star
+                        key={i}
+                        className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]"
+                      />
+                    ))}
+                  </div>
+                  <span
+                    className={`text-[11px] tnum whitespace-nowrap ${
+                      isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    ({PRIVILEGE_GOOGLE_REVIEWS.verifiedCount} avis vérifiés)
+                  </span>
+                </div>
+              </div>
+            </div>
 
-        {/* Horizontal Google Reviews Strip (slowly drifting left, swipeable, randomized start, >= 2.5 visible) */}
-        <PrivilegeGoogleReviewsMarquee reducedMotion={reducedMotion} isDark={isDark} />
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold shrink-0 ${
+                isDark
+                  ? 'bg-[#0B7584]/18 text-[#7AD0DD]'
+                  : 'bg-[#EBF8FB] text-[#0B7584]'
+              }`}
+            >
+              {activeProfile.googleReviewStatus === 'declared_published' ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  Publié
+                </>
+              ) : (
+                <>
+                  <Pencil className="w-3 h-3" />
+                  Noter
+                </>
+              )}
+            </span>
+          </button>
+
+          {/* Hairline divider inside the unified Avis Google shape */}
+          <div
+            aria-hidden="true"
+            className="mx-3.5 h-px"
+            style={{
+              background: isDark
+                ? 'linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.07) 18%, rgba(255, 255, 255, 0.07) 82%, transparent 100%)'
+                : 'linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.06) 18%, rgba(15, 23, 42, 0.06) 82%, transparent 100%)',
+            }}
+          />
+
+          {/* Embedded Reviews Marquee fading cleanly at the card's own left/right borders */}
+          <div className="px-2.5 pt-2.5 pb-3">
+            <PrivilegeGoogleReviewsMarquee
+              embedded
+              reducedMotion={reducedMotion}
+              isDark={isDark}
+            />
+          </div>
+        </section>
 
         {/* Assistance 24/7 — Minimal understated text link bar (no card shape, no square icon box) */}
         <section
@@ -3795,6 +3848,64 @@ export function PrivilegeClientView({
                   />
                 </button>
               </div>
+
+              {/* Compact Apparence Selector (Auto / Clair / Sombre) */}
+              {forceTheme === 'auto' && (
+                <div
+                  className={`rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-2 ${
+                    isDark
+                      ? 'bg-[#222428] border-white/[0.06]'
+                      : 'bg-[#F8FAFC] border-black/[0.06]'
+                  }`}
+                >
+                  <span
+                    className={`text-[12.5px] font-semibold ${
+                      isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+                    }`}
+                  >
+                    Apparence
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Apparence de l'interface"
+                    className={`inline-flex items-center p-0.5 rounded-xl border ${
+                      isDark
+                        ? 'bg-[#151619] border-white/[0.06]'
+                        : 'bg-[#E8EAED] border-black/[0.04]'
+                    }`}
+                  >
+                    {(
+                      [
+                        { id: 'auto', label: 'Auto' },
+                        { id: 'light', label: 'Clair' },
+                        { id: 'dark', label: 'Sombre' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = themePref === opt.id
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => updateThemePreference(opt.id)}
+                          className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-semibold transition-all cursor-pointer ${
+                            active
+                              ? isDark
+                                ? 'bg-[#2B2E35] text-white shadow-xs'
+                                : 'bg-white text-[#111827] shadow-xs'
+                              : isDark
+                                ? 'text-[#8E929B] hover:text-[#D1D5DB]'
+                                : 'text-[#6B7280] hover:text-[#111827]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Bottom-most Sign-out Row (calm space above when sheet is uniform Apple height) */}

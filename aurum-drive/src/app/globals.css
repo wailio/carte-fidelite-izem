@@ -1190,7 +1190,7 @@ html.lenis.lenis-smooth [data-lenis-prevent] {
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   CLIENT PRIVILEGE PORTAL — AUTOMATIC LIGHT / OBSIDIAN DARK TOKENS
+   CLIENT PRIVILEGE PORTAL — APPLE HIG LIGHT / OBSIDIAN DARK TOKENS
    Pre-paint CSS variables prevent white flash on dark devices.
    ═══════════════════════════════════════════════════════════════════ */
 .priv-shell {
@@ -1208,27 +1208,27 @@ html.lenis.lenis-smooth [data-lenis-prevent] {
 
 @media (prefers-color-scheme: dark) {
   .priv-shell[data-priv-theme="auto"] {
-    --priv-bg: #131416;
-    --priv-login-bg: #131416;
-    --priv-card: #1B1D21;
-    --priv-surface-muted: #22252A;
-    --priv-text: #F3F4F6;
-    --priv-text-secondary: #C4CBD4;
-    --priv-text-muted: #8E98A6;
-    --priv-border: rgba(255, 255, 255, 0.085);
+    --priv-bg: #0D0E10;
+    --priv-login-bg: #0D0E10;
+    --priv-card: #18191C;
+    --priv-surface-muted: #222428;
+    --priv-text: #F2F2F7;
+    --priv-text-secondary: #B0B3BA;
+    --priv-text-muted: #7E828A;
+    --priv-border: rgba(255, 255, 255, 0.07);
     color-scheme: dark;
   }
 }
 
 .priv-shell[data-priv-theme="dark"] {
-  --priv-bg: #131416;
-  --priv-login-bg: #131416;
-  --priv-card: #1B1D21;
-  --priv-surface-muted: #22252A;
-  --priv-text: #F3F4F6;
-  --priv-text-secondary: #C4CBD4;
-  --priv-text-muted: #8E98A6;
-  --priv-border: rgba(255, 255, 255, 0.085);
+  --priv-bg: #0D0E10;
+  --priv-login-bg: #0D0E10;
+  --priv-card: #18191C;
+  --priv-surface-muted: #222428;
+  --priv-text: #F2F2F7;
+  --priv-text-secondary: #B0B3BA;
+  --priv-text-muted: #7E828A;
+  --priv-border: rgba(255, 255, 255, 0.07);
   color-scheme: dark;
 }
 

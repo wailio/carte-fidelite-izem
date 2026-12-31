@@ -704,7 +704,7 @@ function InterfaceClientContent() {
                       borderRadius: 43,
                       overflow: 'hidden',
                       isolation: 'isolate',
-                      background: previewTheme === 'dark' ? '#131416' : '#F7F6F2',
+                      background: previewTheme === 'dark' ? '#0D0E10' : '#F7F6F2',
                       boxShadow: '0 0 0 1px rgba(255, 255, 255, 0.08) inset',
                       display: 'flex',
                       flexDirection: 'column',
@@ -714,7 +714,7 @@ function InterfaceClientContent() {
                     <div
                       className={`relative z-30 h-12 px-7 pt-2 flex items-center justify-between backdrop-blur-xs shrink-0 transition-colors ${
                         previewTheme === 'dark'
-                          ? 'bg-[#131416]/90'
+                          ? 'bg-[#0D0E10]/90'
                           : 'bg-[#F7F6F2]/90'
                       }`}
                     >
@@ -767,7 +767,7 @@ function InterfaceClientContent() {
                     {/* Home Indicator Bar */}
                     <div
                       className={`py-2 flex justify-center shrink-0 transition-colors ${
-                        previewTheme === 'dark' ? 'bg-[#131416]' : 'bg-[#F7F6F2]'
+                        previewTheme === 'dark' ? 'bg-[#0D0E10]' : 'bg-[#F7F6F2]'
                       }`}
                     >
                       <span

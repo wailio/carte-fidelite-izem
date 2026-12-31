@@ -9,7 +9,7 @@ import {
 
 function MiniGoogleGIcon() {
   return (
-    <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+    <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
       <path
         fill="#4285F4"
         d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
@@ -33,14 +33,15 @@ function MiniGoogleGIcon() {
 export function PrivilegeGoogleReviewsMarquee({
   reducedMotion = false,
   isDark = false,
+  embedded = true,
 }: {
   reducedMotion?: boolean
   isDark?: boolean
+  embedded?: boolean
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null)
-  const floatPosRef = useRef(0)
-  const pausedUntilRef = useRef(0)
-  const userTouchingRef = useRef(false)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const setRef = useRef<HTMLDivElement>(null)
   const [startOffset, setStartOffset] = useState(0)
 
   // Pick a fresh random starting review on every visit / login / refresh
@@ -57,169 +58,233 @@ export function PrivilegeGoogleReviewsMarquee({
     return [...list.slice(startOffset), ...list.slice(0, startOffset)]
   }, [startOffset])
 
-  // Duplicate list once so the horizontal track wraps seamlessly across all 81 reviews
-  const loopReviews = useMemo(
-    () => [...orderedReviews, ...orderedReviews],
-    [orderedReviews]
-  )
-
-  // Reset track to start of the newly rotated sequence
+  // Subpixel GPU-accelerated 60/120fps translate3d loop with smooth touch/drag momentum
   useEffect(() => {
-    const el = scrollerRef.current
-    if (!el) return
-    el.scrollLeft = 0
-    floatPosRef.current = 0
-  }, [startOffset])
+    const viewport = viewportRef.current
+    const track = trackRef.current
+    const firstSet = setRef.current
+    if (!viewport || !track || !firstSet) return
 
-  // Slow continuous leftward drift + seamless wrap when swiping manually
-  useEffect(() => {
-    const el = scrollerRef.current
-    if (!el || reducedMotion) return
-
+    let singleWidth = firstSet.getBoundingClientRect().width
+    let currentX = 0
+    let targetX = 0
     let rafId = 0
     let lastTs = performance.now()
-    const SPEED_PX_PER_SEC = 18
+    let pausedUntil = 0
 
-    const tick = (now: number) => {
+    // Pointer / touch swipe state
+    let pointerActive = false
+    let axisLocked: 'none' | 'x' | 'y' = 'none'
+    let startX = 0
+    let startY = 0
+    let startTargetX = 0
+    let lastX = 0
+    let lastMoveTs = 0
+    let velocityPxPerMs = 0
+
+    const SPEED_PX_PER_SEC = 21
+
+    const updateWidth = () => {
+      if (firstSet) {
+        singleWidth = firstSet.getBoundingClientRect().width
+      }
+    }
+
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(updateWidth)
+        : null
+    if (ro) ro.observe(firstSet)
+
+    const wrapOffsets = () => {
+      if (singleWidth <= 0) return
+      while (currentX <= -singleWidth) {
+        currentX += singleWidth
+        targetX += singleWidth
+      }
+      while (currentX > 0) {
+        currentX -= singleWidth
+        targetX -= singleWidth
+      }
+    }
+
+    const renderFrame = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000))
       lastTs = now
 
-      const halfWidth = el.scrollWidth / 2
-      if (halfWidth > 0) {
-        if (!userTouchingRef.current && now >= pausedUntilRef.current) {
-          // Keep floatPos synced if user just finished swiping
-          if (Math.abs(el.scrollLeft - floatPosRef.current) > 2) {
-            floatPosRef.current = el.scrollLeft
-          }
-          floatPosRef.current += SPEED_PX_PER_SEC * dt
-          if (floatPosRef.current >= halfWidth) {
-            floatPosRef.current -= halfWidth
-          }
-          const nextInt = Math.floor(floatPosRef.current)
-          if (nextInt !== el.scrollLeft) {
-            el.scrollLeft = nextInt
-          }
+      if (!reducedMotion && axisLocked !== 'x' && now >= pausedUntil) {
+        targetX -= SPEED_PX_PER_SEC * dt
+      }
+
+      const lerpFactor = axisLocked === 'x' ? 0.35 : 0.12
+      currentX += (targetX - currentX) * lerpFactor
+      wrapOffsets()
+
+      track.style.transform = `translate3d(${currentX.toFixed(3)}px, 0, 0)`
+      rafId = requestAnimationFrame(renderFrame)
+    }
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return
+      pointerActive = true
+      axisLocked = 'none'
+      startX = e.clientX
+      startY = e.clientY
+      startTargetX = targetX
+      lastX = e.clientX
+      lastMoveTs = performance.now()
+      velocityPxPerMs = 0
+    }
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!pointerActive) return
+      const dx = e.clientX - startX
+      const dy = e.clientY - startY
+
+      if (axisLocked === 'none') {
+        if (Math.abs(dx) > 5 && Math.abs(dx) > Math.abs(dy)) {
+          axisLocked = 'x'
+          pausedUntil = performance.now() + 1800
+        } else if (Math.abs(dy) > 6) {
+          axisLocked = 'y'
+          pointerActive = false
+          return
         } else {
-          // Keep circular wrap active while user manually swipes
-          if (el.scrollLeft >= halfWidth) {
-            el.scrollLeft -= halfWidth
-          }
-          floatPosRef.current = el.scrollLeft
+          return
         }
       }
 
-      rafId = requestAnimationFrame(tick)
+      if (axisLocked === 'x') {
+        const now = performance.now()
+        const deltaT = now - lastMoveTs
+        if (deltaT > 0) {
+          velocityPxPerMs = (e.clientX - lastX) / deltaT
+        }
+        lastX = e.clientX
+        lastMoveTs = now
+        targetX = startTargetX + dx
+        pausedUntil = now + 1400
+      }
     }
 
-    rafId = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(rafId)
+    const onPointerEnd = () => {
+      if (!pointerActive && axisLocked !== 'x') return
+      if (axisLocked === 'x') {
+        const clampedVel = Math.max(-2.2, Math.min(2.2, velocityPxPerMs))
+        targetX += clampedVel * 180
+        pausedUntil = performance.now() + 1200
+      }
+      pointerActive = false
+      axisLocked = 'none'
+    }
+
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        targetX -= e.deltaX
+        pausedUntil = performance.now() + 1400
+      }
+    }
+
+    viewport.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('pointerup', onPointerEnd, { passive: true })
+    window.addEventListener('pointercancel', onPointerEnd, { passive: true })
+    viewport.addEventListener('wheel', onWheel, { passive: true })
+
+    rafId = requestAnimationFrame(renderFrame)
+
+    return () => {
+      cancelAnimationFrame(rafId)
+      ro?.disconnect()
+      viewport.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onPointerEnd)
+      window.removeEventListener('pointercancel', onPointerEnd)
+      viewport.removeEventListener('wheel', onWheel)
+    }
   }, [reducedMotion, startOffset])
 
-  const handlePauseInteraction = () => {
-    userTouchingRef.current = true
-    pausedUntilRef.current = performance.now() + 1200
-  }
-
-  const handleResumeInteraction = () => {
-    userTouchingRef.current = false
-    pausedUntilRef.current = performance.now() + 1200
-    if (scrollerRef.current) {
-      floatPosRef.current = scrollerRef.current.scrollLeft
-    }
-  }
-
-  return (
-    <section
-      aria-label="Avis clients Google vérifiés"
-      className="-mx-4 relative"
+  const renderCard = (item: PrivilegeGoogleReviewItem, keyPrefix: string, idx: number) => (
+    <article
+      key={`${keyPrefix}-${item.id}-${idx}`}
+      className={`w-[126px] shrink-0 rounded-[14px] border p-2.5 flex flex-col ${
+        embedded
+          ? isDark
+            ? 'bg-[#222428]/95 border-white/[0.06]'
+            : 'bg-[#F8FAFC] border-black/[0.045]'
+          : isDark
+            ? 'bg-[#18191C] border-white/[0.07]'
+            : 'bg-white border-black/[0.06]'
+      }`}
     >
-      <style>{`.priv-reviews-rail::-webkit-scrollbar{display:none;}`}</style>
-      <div
-        ref={scrollerRef}
-        data-scroll-x="true"
-        onTouchStart={handlePauseInteraction}
-        onTouchEnd={handleResumeInteraction}
-        onTouchCancel={handleResumeInteraction}
-        onPointerDown={handlePauseInteraction}
-        onPointerUp={handleResumeInteraction}
-        onWheel={() => {
-          pausedUntilRef.current = performance.now() + 1400
-          if (scrollerRef.current) {
-            floatPosRef.current = scrollerRef.current.scrollLeft
-          }
-        }}
-        onScroll={() => {
-          const el = scrollerRef.current
-          if (!el) return
-          const halfWidth = el.scrollWidth / 2
-          if (halfWidth > 0 && el.scrollLeft >= halfWidth) {
-            el.scrollLeft -= halfWidth
-            floatPosRef.current = el.scrollLeft
-          }
-        }}
-        className="priv-reviews-rail flex items-stretch gap-2 overflow-x-auto px-4 py-1 select-none"
-        style={{
-          scrollbarWidth: 'none',
-          msOverflowStyle: 'none',
-          touchAction: 'pan-x pan-y',
-          WebkitOverflowScrolling: 'touch',
-          maskImage:
-            'linear-gradient(90deg, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%)',
-          WebkitMaskImage:
-            'linear-gradient(90deg, transparent 0%, #000 3.5%, #000 96.5%, transparent 100%)',
-        }}
-      >
-        {loopReviews.map((item, idx) => (
-          <article
-            key={`${item.id}-${idx}`}
-            className={`w-[132px] shrink-0 rounded-[14px] border p-2.5 flex flex-col transition-colors ${
-              isDark
-                ? 'bg-[#1B1D21]/95 border-white/[0.085] shadow-[0_6px_18px_rgba(0,0,0,0.42)]'
-                : 'bg-white border-black/[0.06] shadow-[0_2px_10px_rgba(15,23,42,0.035)]'
+      {/* Header: Initial Circle + Small Name + Google G */}
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span
+            aria-hidden="true"
+            className="w-4.5 h-4.5 rounded-full text-[8.5px] font-bold text-white flex items-center justify-center shrink-0"
+            style={{ backgroundColor: item.avatarBg }}
+          >
+            {item.initial}
+          </span>
+          <p
+            className={`text-[9.5px] font-bold leading-tight truncate ${
+              isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
             }`}
           >
-            {/* Header: Initial Circle + Small Name + Google G */}
-            <div className="flex items-center justify-between gap-1.5">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span
-                  aria-hidden="true"
-                  className="w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: item.avatarBg }}
-                >
-                  {item.initial}
-                </span>
-                <p
-                  className={`text-[9.5px] font-bold leading-tight truncate ${
-                    isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
-                  }`}
-                >
-                  {item.author}
-                </p>
-              </div>
-              <MiniGoogleGIcon />
-            </div>
+            {item.author}
+          </p>
+        </div>
+        <MiniGoogleGIcon />
+      </div>
 
-            {/* 5 Small Stars */}
-            <div className="flex items-center gap-[1.5px] mt-1.5" aria-label="5 étoiles sur 5">
-              {[0, 1, 2, 3, 4].map((s) => (
-                <Star
-                  key={s}
-                  className="w-[9px] h-[9px] fill-[#F59E0B] text-[#F59E0B]"
-                />
-              ))}
-            </div>
-
-            {/* Compact Review Quote in Brackets */}
-            <p
-              className={`mt-1.5 text-[9.2px] leading-[1.34] line-clamp-5 break-words ${
-                isDark ? 'text-[#B8C0CC]' : 'text-[#4B5563]'
-              }`}
-            >
-              «&nbsp;{item.text}&nbsp;»
-            </p>
-          </article>
+      {/* 5 Small Stars */}
+      <div className="flex items-center gap-[1.5px] mt-1.5" aria-label="5 étoiles sur 5">
+        {[0, 1, 2, 3, 4].map((s) => (
+          <Star
+            key={s}
+            className="w-[8.5px] h-[8.5px] fill-[#F59E0B] text-[#F59E0B]"
+          />
         ))}
       </div>
-    </section>
+
+      {/* Compact Review Quote in Brackets */}
+      <p
+        className={`mt-1.5 text-[9px] leading-[1.35] line-clamp-5 break-words ${
+          isDark ? 'text-[#B0B3BA]' : 'text-[#4B5563]'
+        }`}
+      >
+        «&nbsp;{item.text}&nbsp;»
+      </p>
+    </article>
+  )
+
+  return (
+    <div
+      ref={viewportRef}
+      role="region"
+      aria-label="Avis clients Google vérifiés"
+      data-scroll-x="true"
+      className="relative w-full overflow-hidden select-none cursor-grab active:cursor-grabbing"
+      style={{
+        touchAction: 'pan-y',
+        maskImage:
+          'linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)',
+        WebkitMaskImage:
+          'linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)',
+      }}
+    >
+      <div
+        ref={trackRef}
+        className="inline-flex items-stretch will-change-transform py-0.5"
+      >
+        <div ref={setRef} className="inline-flex items-stretch gap-2 pr-2 shrink-0">
+          {orderedReviews.map((item, idx) => renderCard(item, 'a', idx))}
+        </div>
+        <div aria-hidden="true" className="inline-flex items-stretch gap-2 pr-2 shrink-0">
+          {orderedReviews.map((item, idx) => renderCard(item, 'b', idx))}
+        </div>
+      </div>
+    </div>
   )
 }
