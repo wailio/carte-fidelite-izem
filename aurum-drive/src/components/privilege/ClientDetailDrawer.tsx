@@ -21,10 +21,9 @@ import {
   Calendar,
   Pencil,
   Star,
-  Camera,
-  FileCheck2,
-  CreditCard,
-  IdCard,
+  ImagePlus,
+  ChevronLeft,
+  ChevronRight,
   ZoomIn,
   ZoomOut,
   Download,
@@ -146,20 +145,16 @@ export function ClientDetailDrawer({
   // Client identity / paperwork documents (max 5 photos per client + Supabase byte tracking)
   const [documents, setDocuments] = useState<ClientDocumentItem[]>([])
   const [docsTotalBytes, setDocsTotalBytes] = useState(0)
-  const [docsLoading, setDocsLoading] = useState(false)
   const [docsUploading, setDocsUploading] = useState(false)
-  const [docType, setDocType] = useState<ClientDocumentItem['docType']>('Passeport')
-  const [docsExpanded, setDocsExpanded] = useState(true)
-  const [lightboxDoc, setLightboxDoc] = useState<ClientDocumentItem | null>(null)
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [lightboxZoomed, setLightboxZoomed] = useState(false)
+  const swipeStartXRef = React.useRef<number | null>(null)
   const docFileInputRef = React.useRef<HTMLInputElement>(null)
-  const docsSectionRef = React.useRef<HTMLDivElement>(null)
 
   // Live privilege thresholds/benefits (must run unconditionally before any early return)
   const { snapshot: liveSnapshot } = usePrivilegeLevels()
 
   const loadDocuments = async (id: string) => {
-    setDocsLoading(true)
     try {
       const res = await fetch(`/api/admin/privilege/clients/${id}/documents?t=${Date.now()}`, {
         cache: 'no-store',
@@ -171,8 +166,6 @@ export function ClientDetailDrawer({
       }
     } catch {
       // ignore initial doc load error
-    } finally {
-      setDocsLoading(false)
     }
   }
 
@@ -230,7 +223,7 @@ export function ClientDetailDrawer({
     setNewPassword('')
     setDocuments([])
     setDocsTotalBytes(0)
-    setLightboxDoc(null)
+    setLightboxIndex(null)
     setLightboxZoomed(false)
     loadDetail(clientId)
     loadDocuments(clientId)
@@ -482,12 +475,11 @@ export function ClientDetailDrawer({
     }
 
     setDocsUploading(true)
-    setDocsExpanded(true)
     try {
       for (const file of picked) {
         const fd = new FormData()
         fd.append('file', file)
-        fd.append('docType', docType)
+        fd.append('docType', 'Passeport')
         const res = await fetch(`/api/admin/privilege/clients/${detail.id}/documents`, {
           method: 'POST',
           body: fd,
@@ -501,7 +493,7 @@ export function ClientDetailDrawer({
         setDocsTotalBytes(Number(data.totalBytes) || 0)
       }
       invalidateAdminCache(['storage-audit'])
-      showIosToast(picked.length > 1 ? 'Pièces ajoutées au dossier ✓' : 'Pièce ajoutée au dossier ✓')
+      showIosToast(picked.length > 1 ? 'Photos ajoutées ✓' : 'Photo ajoutée ✓')
     } finally {
       setDocsUploading(false)
       if (docFileInputRef.current) docFileInputRef.current.value = ''
@@ -511,8 +503,8 @@ export function ClientDetailDrawer({
   async function handleDeleteDocument(doc: ClientDocumentItem) {
     if (!detail) return
     const ok = await showIosConfirm({
-      title: 'Supprimer cette pièce ?',
-      message: `${doc.docType} (${doc.fileName}) sera supprimé définitivement du stockage Supabase.`,
+      title: 'Supprimer cette photo ?',
+      message: `${doc.fileName} sera supprimée définitivement du stockage Supabase.`,
       confirmText: 'Supprimer',
       isDestructive: true,
     })
@@ -524,14 +516,17 @@ export function ClientDetailDrawer({
     )
     const data = await res.json().catch(() => ({}))
     if (res.ok) {
-      setDocuments(Array.isArray(data.documents) ? data.documents : [])
+      const nextDocs = Array.isArray(data.documents) ? (data.documents as ClientDocumentItem[]) : []
+      setDocuments(nextDocs)
       setDocsTotalBytes(Number(data.totalBytes) || 0)
-      if (lightboxDoc?.id === doc.id) {
-        setLightboxDoc(null)
+      if (nextDocs.length === 0) {
+        setLightboxIndex(null)
         setLightboxZoomed(false)
+      } else if (lightboxIndex !== null && lightboxIndex >= nextDocs.length) {
+        setLightboxIndex(nextDocs.length - 1)
       }
       invalidateAdminCache(['storage-audit'])
-      showIosToast('Pièce supprimée du dossier')
+      showIosToast('Photo supprimée')
     } else {
       showIosToast(data.error || 'Erreur suppression', 'error')
     }
@@ -664,10 +659,19 @@ export function ClientDetailDrawer({
           style={{ overscrollBehavior: 'contain' }}
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Drawer Top Bar matching Locations en cours */}
+          {/* Drawer Top Bar: Client Name + Inline Document Thumbnails (max 5) + Big + Image Button */}
           <div className="p-4 sm:px-6 sm:py-4 border-b border-slate-200/80 bg-white/95 backdrop-blur-md flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="min-w-0">
+            <input
+              ref={docFileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => handleUploadDocuments(e.target.files)}
+            />
+
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="min-w-0 shrink">
                 <p className="text-[11px] font-mono font-bold text-slate-400 m-0">
                   {detail?.memberNumber || 'Chargement...'}
                 </p>
@@ -677,30 +681,54 @@ export function ClientDetailDrawer({
               </div>
 
               {detail && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (documents.length >= MAX_CLIENT_DOCS) {
-                      setDocsExpanded(true)
-                      docsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-                      showIosToast(`Maximum ${MAX_CLIENT_DOCS} photos atteint`, 'info')
-                    } else {
-                      docFileInputRef.current?.click()
-                    }
-                  }}
-                  title="Ajouter des photos de pièces (Passeport, Permis, ID) — max 5"
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer shrink-0 ${
-                    documents.length >= MAX_CLIENT_DOCS
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                      : 'bg-[#F1F5F9] hover:bg-[#E2E8F0] border-slate-200/80 text-slate-800'
-                  }`}
+                <div
+                  className="flex items-center gap-1.5 shrink-0"
+                  title={
+                    docsTotalBytes > 0
+                      ? `${documents.length}/${MAX_CLIENT_DOCS} photos · ${formatBytesFr(docsTotalBytes)} Supabase`
+                      : `Ajouter jusqu'à ${MAX_CLIENT_DOCS} photos (passeport, permis, identité)`
+                  }
                 >
-                  <Camera className="w-3.5 h-3.5 text-[#0B7584]" />
-                  <span>Pièces</span>
-                  <span className="px-1.5 py-0.2 rounded-full bg-white text-[10px] font-extrabold text-slate-700 border border-slate-200/70 tnum">
-                    {documents.length}/{MAX_CLIENT_DOCS}
-                  </span>
-                </button>
+                  {documents.map((doc, idx) => (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() => {
+                        setLightboxIndex(idx)
+                        setLightboxZoomed(false)
+                      }}
+                      aria-label={`Aperçu photo ${idx + 1}`}
+                      className="w-9 h-9 rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs hover:scale-105 active:scale-95 transition-transform cursor-pointer shrink-0 bg-slate-100"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={doc.url}
+                        alt={doc.fileName}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+
+                  {documents.length < MAX_CLIENT_DOCS && (
+                    <button
+                      type="button"
+                      disabled={docsUploading}
+                      onClick={() => docFileInputRef.current?.click()}
+                      aria-label="Ajouter des photos de pièces"
+                      title={`Ajouter des photos (${documents.length}/${MAX_CLIENT_DOCS})`}
+                      className="h-9 px-2.5 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-dashed border-slate-300 text-slate-800 inline-flex items-center gap-1 cursor-pointer active:scale-95 transition-all shrink-0 disabled:opacity-50"
+                    >
+                      {docsUploading ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#0B7584]" />
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4 font-bold text-slate-900" strokeWidth={2.6} />
+                          <ImagePlus className="w-4 h-4 text-[#0B7584]" strokeWidth={2} />
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -876,158 +904,6 @@ export function ClientDetailDrawer({
                       month: 'short',
                     })}
                   </span>
-                )}
-              </div>
-
-              {/* Identity & Paperwork Photos Card (Apple iOS Quick Look style, max 5 photos, Supabase size tracked) */}
-              <div
-                ref={docsSectionRef}
-                className="bg-white rounded-2xl border border-black/[0.06] p-4 shadow-2xs space-y-3"
-              >
-                <input
-                  ref={docFileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => handleUploadDocuments(e.target.files)}
-                />
-
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => setDocsExpanded((v) => !v)}
-                    className="flex items-center gap-2.5 text-left cursor-pointer"
-                  >
-                    <div className="w-8 h-8 rounded-xl bg-[#EBF8FB] border border-[#B3DFE8] text-[#0B7584] flex items-center justify-center shrink-0">
-                      <FileCheck2 className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[13px] font-bold text-slate-900">
-                          Pièces &amp; Documents
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10.5px] font-bold text-slate-700 tnum">
-                          {documents.length}/{MAX_CLIENT_DOCS}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 tnum">
-                        {docsTotalBytes > 0
-                          ? `Stockage Supabase : ${formatBytesFr(docsTotalBytes)}`
-                          : 'Passeport · Permis de conduire · Carte nationale'}
-                      </p>
-                    </div>
-                  </button>
-
-                  <div className="flex items-center gap-1.5">
-                    <select
-                      aria-label="Type de document"
-                      value={docType}
-                      onChange={(e) => setDocType(e.target.value as ClientDocumentItem['docType'])}
-                      className="h-8 px-2 rounded-lg bg-[#F8FAFC] border border-slate-200 text-[11px] font-semibold text-slate-700 outline-none cursor-pointer"
-                    >
-                      <option value="Passeport">Passeport</option>
-                      <option value="Permis">Permis</option>
-                      <option value="Identité">Identité</option>
-                      <option value="Autre">Autre</option>
-                    </select>
-
-                    <button
-                      type="button"
-                      disabled={docsUploading || documents.length >= MAX_CLIENT_DOCS}
-                      onClick={() => docFileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-45 text-white text-[11.5px] font-semibold transition-colors cursor-pointer shrink-0"
-                    >
-                      {docsUploading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Plus className="w-3.5 h-3.5" />
-                      )}
-                      <span>{documents.length >= MAX_CLIENT_DOCS ? 'Complet (5/5)' : 'Ajouter'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {docsExpanded && (
-                  docsLoading ? (
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="h-20 rounded-xl bg-slate-100 animate-pulse" />
-                      <div className="h-20 rounded-xl bg-slate-100 animate-pulse" />
-                      <div className="h-20 rounded-xl bg-slate-100 animate-pulse" />
-                    </div>
-                  ) : documents.length === 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => docFileInputRef.current?.click()}
-                      className="w-full rounded-xl border border-dashed border-slate-200 bg-[#F8FAFC]/80 hover:bg-slate-50 p-3 transition-colors cursor-pointer text-left"
-                    >
-                      <div className="grid grid-cols-3 gap-2 mb-2.5">
-                        {[
-                          { label: 'Passeport', icon: IdCard },
-                          { label: 'Permis', icon: Car },
-                          { label: 'Identité', icon: CreditCard },
-                        ].map((slot) => {
-                          const Icon = slot.icon
-                          return (
-                            <div
-                              key={slot.label}
-                              className="rounded-lg bg-white border border-slate-200/75 p-2 flex flex-col items-center justify-center gap-1 text-slate-400"
-                            >
-                              <Icon className="w-4 h-4 text-[#0B7584]/65" strokeWidth={1.6} />
-                              <span className="text-[10px] font-semibold text-slate-500">
-                                {slot.label}
-                              </span>
-                            </div>
-                          )
-                        })}
-                      </div>
-                      <p className="text-[11px] font-medium text-slate-500 text-center">
-                        Cliquez pour importer jusqu&apos;à {MAX_CLIENT_DOCS} photos (passeport, permis, carte ID)
-                      </p>
-                    </button>
-                  ) : (
-                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                      {documents.map((doc) => (
-                        <div
-                          key={doc.id}
-                          className="group relative rounded-xl overflow-hidden border border-slate-200/80 bg-slate-100 aspect-[4/3]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLightboxDoc(doc)
-                              setLightboxZoomed(false)
-                            }}
-                            className="w-full h-full block cursor-pointer focus:outline-none"
-                            aria-label={`Aperçu ${doc.docType}`}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={doc.url}
-                              alt={`${doc.docType} - ${doc.fileName}`}
-                              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
-                            />
-                          </button>
-
-                          <span className="pointer-events-none absolute left-1 bottom-1 px-1.5 py-0.5 rounded bg-black/65 backdrop-blur-xs text-[9px] font-bold text-white">
-                            {doc.docType}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              void handleDeleteDocument(doc)
-                            }}
-                            aria-label={`Supprimer ${doc.docType}`}
-                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 hover:bg-red-600 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )
                 )}
               </div>
 
@@ -1641,93 +1517,198 @@ export function ClientDetailDrawer({
         </div>
       </div>
 
-      {/* Apple Quick Look Document Lightbox */}
-      {lightboxDoc && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Aperçu ${lightboxDoc.docType}`}
-          onClick={() => {
-            setLightboxDoc(null)
+      {/* Blurred-Screen Zoomable & Swipeable Gallery Viewer */}
+      {lightboxIndex !== null && documents[lightboxIndex] && (() => {
+        const activeDoc = documents[lightboxIndex]
+        const hasPrev = lightboxIndex > 0
+        const hasNext = lightboxIndex < documents.length - 1
+        const goPrev = () => {
+          if (hasPrev) {
             setLightboxZoomed(false)
-          }}
-          className="fixed inset-0 z-[9999] bg-black/88 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6"
-        >
+            setLightboxIndex((i) => (i !== null ? Math.max(0, i - 1) : null))
+          }
+        }
+        const goNext = () => {
+          if (hasNext) {
+            setLightboxZoomed(false)
+            setLightboxIndex((i) => (i !== null ? Math.min(documents.length - 1, i + 1) : null))
+          }
+        }
+
+        return (
           <div
-            className="flex items-center justify-between gap-3 text-white"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Aperçu photo ${lightboxIndex + 1} sur ${documents.length}`}
+            onClick={() => {
+              setLightboxIndex(null)
+              setLightboxZoomed(false)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') goPrev()
+              else if (e.key === 'ArrowRight') goNext()
+              else if (e.key === 'Escape') {
+                setLightboxIndex(null)
+                setLightboxZoomed(false)
+              }
+            }}
+            tabIndex={-1}
+            className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6 select-none"
           >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold">
-                  {lightboxDoc.docType}
-                </span>
-                <span className="text-xs font-mono text-white/70 tnum">
-                  {formatBytesFr(lightboxDoc.sizeBytes)}
-                </span>
+            <style>{`
+              @keyframes privDocZoomPop {
+                from { opacity: 0; transform: scale(0.86); }
+                to { opacity: 1; transform: scale(1); }
+              }
+            `}</style>
+
+            {/* Top Bar */}
+            <div
+              className="flex items-center justify-between gap-3 text-white"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold tnum">
+                    {lightboxIndex + 1} / {documents.length}
+                  </span>
+                  <span className="text-xs font-mono text-white/75 tnum">
+                    {formatBytesFr(activeDoc.sizeBytes)}
+                  </span>
+                </div>
+                <p className="text-xs text-white/80 truncate mt-1">
+                  {activeDoc.fileName} · {formatDateFr(activeDoc.uploadedAt)}
+                </p>
               </div>
-              <p className="text-xs text-white/80 truncate mt-1">
-                {lightboxDoc.fileName} · {formatDateFr(lightboxDoc.uploadedAt)}
-              </p>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setLightboxZoomed((z) => !z)}
+                  aria-label={lightboxZoomed ? 'Dézoomer' : 'Zoomer'}
+                  className="w-9 h-9 rounded-full bg-white/14 hover:bg-white/24 flex items-center justify-center text-white cursor-pointer"
+                >
+                  {lightboxZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
+                </button>
+                <a
+                  href={activeDoc.url}
+                  download={activeDoc.fileName}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Télécharger"
+                  className="w-9 h-9 rounded-full bg-white/14 hover:bg-white/24 flex items-center justify-center text-white"
+                >
+                  <Download className="w-4 h-4" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteDocument(activeDoc)}
+                  aria-label="Supprimer la pièce"
+                  className="w-9 h-9 rounded-full bg-red-500/25 hover:bg-red-600 flex items-center justify-center text-white cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLightboxIndex(null)
+                    setLightboxZoomed(false)
+                  }}
+                  aria-label="Fermer l'aperçu"
+                  className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
+            {/* Center Zoomed Image with Left/Right Swipe + Prev/Next Chevrons */}
+            <div
+              className="relative flex-1 min-h-0 flex items-center justify-center overflow-auto py-4"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => {
+                if (lightboxZoomed) return
+                swipeStartXRef.current = e.clientX
+              }}
+              onPointerUp={(e) => {
+                if (swipeStartXRef.current === null || lightboxZoomed) return
+                const dx = e.clientX - swipeStartXRef.current
+                swipeStartXRef.current = null
+                if (dx > 45) goPrev()
+                else if (dx < -45) goNext()
+              }}
+              onTouchStart={(e) => {
+                if (lightboxZoomed || e.touches.length !== 1) return
+                swipeStartXRef.current = e.touches[0].clientX
+              }}
+              onTouchEnd={(e) => {
+                if (swipeStartXRef.current === null || lightboxZoomed || e.changedTouches.length !== 1) return
+                const dx = e.changedTouches[0].clientX - swipeStartXRef.current
+                swipeStartXRef.current = null
+                if (dx > 45) goPrev()
+                else if (dx < -45) goNext()
+              }}
+            >
+              {hasPrev && (
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  aria-label="Photo précédente"
+                  className="absolute left-2 sm:left-4 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-white flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={activeDoc.id}
+                src={activeDoc.url}
+                alt={activeDoc.fileName}
                 onClick={() => setLightboxZoomed((z) => !z)}
-                aria-label={lightboxZoomed ? 'Dézoomer' : 'Zoomer'}
-                className="w-9 h-9 rounded-full bg-white/12 hover:bg-white/22 flex items-center justify-center text-white cursor-pointer"
-              >
-                {lightboxZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
-              </button>
-              <a
-                href={lightboxDoc.url}
-                download={lightboxDoc.fileName}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Télécharger"
-                className="w-9 h-9 rounded-full bg-white/12 hover:bg-white/22 flex items-center justify-center text-white"
-              >
-                <Download className="w-4 h-4" />
-              </a>
-              <button
-                type="button"
-                onClick={() => void handleDeleteDocument(lightboxDoc)}
-                aria-label="Supprimer la pièce"
-                className="w-9 h-9 rounded-full bg-red-500/20 hover:bg-red-600 flex items-center justify-center text-white cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLightboxDoc(null)
-                  setLightboxZoomed(false)
-                }}
-                aria-label="Fermer l'aperçu"
-                className="w-9 h-9 rounded-full bg-white/18 hover:bg-white/28 flex items-center justify-center text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+                style={{ animation: 'privDocZoomPop 240ms cubic-bezier(0.22, 1, 0.36, 1) both' }}
+                className={`max-h-full max-w-full rounded-2xl object-contain shadow-2xl transition-transform duration-200 ${
+                  lightboxZoomed ? 'scale-150 cursor-zoom-out' : 'scale-100 cursor-zoom-in'
+                }`}
+              />
 
-          <div
-            className="flex-1 min-h-0 flex items-center justify-center overflow-auto py-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={lightboxDoc.url}
-              alt={`${lightboxDoc.docType} - ${lightboxDoc.fileName}`}
-              onClick={() => setLightboxZoomed((z) => !z)}
-              className={`max-h-full max-w-full rounded-2xl object-contain shadow-2xl transition-transform duration-200 cursor-zoom-in ${
-                lightboxZoomed ? 'scale-150 cursor-zoom-out' : 'scale-100'
-              }`}
-            />
+              {hasNext && (
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="Photo suivante"
+                  className="absolute right-2 sm:right-4 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-white flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            {/* Bottom Dot Indicators */}
+            {documents.length > 1 && (
+              <div
+                className="flex items-center justify-center gap-2 pb-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {documents.map((d, i) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => {
+                      setLightboxZoomed(false)
+                      setLightboxIndex(i)
+                    }}
+                    aria-label={`Aller à la photo ${i + 1}`}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      i === lightboxIndex ? 'w-6 bg-white' : 'w-2 bg-white/40 hover:bg-white/65'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )
+      })()}
     </div>,
     document.body
   )

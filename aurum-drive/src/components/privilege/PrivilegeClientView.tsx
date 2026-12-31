@@ -539,9 +539,8 @@ function IosSheetWrapper({
     return -((abs * 220 * damp) / (220 + damp * abs))
   }
 
-  // Native non-passive touch handling across the ENTIRE sheet (handle + scrollable body):
-  // Immediately captures downward swipe at scrollTop <= 0 (or upward/downward rubberband when content fits)
-  // AND smoothly hands off when an upward scroll comes back down to top === 0, matching native iOS sheets.
+  // Native non-passive touch handling ONLY on the top grabber/header handle:
+  // The scrollable body (`scrollRef`) is left 100% native so scrolling up and down never closes the sheet by mistake.
   useEffect(() => {
     if (!mounted) return
     const sheetEl = sheetRef.current
@@ -549,125 +548,57 @@ function IosSheetWrapper({
 
     const touchState = {
       tracking: false,
-      mode: 'undecided' as 'undecided' | 'drag' | 'scroll' | 'horizontal',
-      startX: 0,
-      startY: 0,
       dragAnchorY: 0,
       lastY: 0,
       lastTime: 0,
       velocityY: 0,
       currentOffset: 0,
-      startedInInput: false,
     }
 
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return
       const touch = e.touches[0]
       const target = e.target as HTMLElement | null
-      const inScroll = Boolean(target && scrollRef.current?.contains(target))
-      const inInput = Boolean(target?.closest('input, textarea, select'))
-      const now = performance.now()
+      const inHandle = Boolean(target?.closest('[data-sheet-drag-handle="true"]'))
+      const inInteractive = Boolean(target?.closest('button, a, input, textarea, select, label'))
+      if (!inHandle || inInteractive) return
 
+      const now = performance.now()
       touchState.tracking = true
-      touchState.mode = !inScroll ? 'drag' : 'undecided'
-      touchState.startX = touch.clientX
-      touchState.startY = touch.clientY
       touchState.dragAnchorY = touch.clientY
       touchState.lastY = touch.clientY
       touchState.lastTime = now
       touchState.velocityY = 0
       touchState.currentOffset = 0
-      touchState.startedInInput = inInput
-
-      if (!inScroll && !inInput) {
-        setIsDragging(true)
-      }
+      setIsDragging(true)
     }
 
     const handleTouchMove = (e: TouchEvent) => {
       if (!touchState.tracking || e.touches.length !== 1) return
       const touch = e.touches[0]
-      const dx = touch.clientX - touchState.startX
-      const dy = touch.clientY - touchState.startY
-      const scrollEl = scrollRef.current
-
-      if (touchState.startedInInput && touchState.mode !== 'drag') {
-        return
+      if (e.cancelable) {
+        e.preventDefault()
       }
+      const now = performance.now()
+      const dt = Math.max(4, now - touchState.lastTime)
+      const instantVel = (touch.clientY - touchState.lastY) / dt
+      touchState.velocityY = touchState.velocityY * 0.35 + instantVel * 0.65
+      touchState.lastY = touch.clientY
+      touchState.lastTime = now
 
-      if (touchState.mode === 'undecided') {
-        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return
-        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
-          touchState.mode = 'horizontal'
-          return
-        }
-
-        const atTop = !scrollEl || scrollEl.scrollTop <= 1
-        const hasScrollableOverflow = Boolean(
-          scrollEl && scrollEl.scrollHeight > scrollEl.clientHeight + 2
-        )
-
-        if (dy > 0 && atTop) {
-          touchState.mode = 'drag'
-          touchState.dragAnchorY = touch.clientY
-          setIsDragging(true)
-        } else if (dy < 0 && hasScrollableOverflow) {
-          touchState.mode = 'scroll'
-          touchState.lastY = touch.clientY
-          return
-        } else {
-          // Content fits cleanly without scrollbars: allow gentle Apple upward rubberband & downward dismiss
-          touchState.mode = 'drag'
-          touchState.dragAnchorY = touch.clientY
-          setIsDragging(true)
-        }
-      }
-
-      if (touchState.mode === 'horizontal') return
-
-      if (touchState.mode === 'scroll') {
-        // Scroll-to-dismiss seamless handoff when scrolling back to the very top without lifting finger
-        const movingDown = touch.clientY > touchState.lastY + 1
-        if (scrollEl && scrollEl.scrollTop <= 0 && movingDown) {
-          touchState.mode = 'drag'
-          touchState.dragAnchorY = touch.clientY
-          touchState.lastTime = performance.now()
-          setIsDragging(true)
-        } else {
-          touchState.lastY = touch.clientY
-          return
-        }
-      }
-
-      if (touchState.mode === 'drag') {
-        if (e.cancelable) {
-          e.preventDefault()
-        }
-        const now = performance.now()
-        const dt = Math.max(4, now - touchState.lastTime)
-        const instantVel = (touch.clientY - touchState.lastY) / dt
-        touchState.velocityY = touchState.velocityY * 0.35 + instantVel * 0.65
-        touchState.lastY = touch.clientY
-        touchState.lastTime = now
-
-        const nextOffset = applyRubberband(touch.clientY - touchState.dragAnchorY)
-        touchState.currentOffset = nextOffset
-        dragStateRef.current.currentOffset = nextOffset
-        setDragOffset(nextOffset)
-      }
+      const nextOffset = applyRubberband(touch.clientY - touchState.dragAnchorY)
+      touchState.currentOffset = nextOffset
+      dragStateRef.current.currentOffset = nextOffset
+      setDragOffset(nextOffset)
     }
 
     const handleTouchEnd = () => {
       if (!touchState.tracking) return
-      const wasDragging = touchState.mode === 'drag'
       const offset = touchState.currentOffset
       const velocityY = touchState.velocityY
 
       touchState.tracking = false
-      touchState.mode = 'undecided'
       touchState.currentOffset = 0
-
-      if (!wasDragging) return
       setIsDragging(false)
 
       const sheetH = sheetEl.offsetHeight || 560
@@ -907,16 +838,13 @@ function IosSheetWrapper({
           </div>
         </div>
 
-        {/* Scrollable sheet body — smooth Apple scrolling + pull-down from anywhere */}
+        {/* Scrollable sheet body — completely free vertical scrolling up & down */}
         <div
           ref={scrollRef}
-          onPointerDown={(e) => startDrag(e, 'scroll')}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
           className="flex-1 min-h-0 overflow-y-auto px-5 pt-4 pb-7"
           style={{
             paddingBottom: 'calc(28px + env(safe-area-inset-bottom))',
+            touchAction: 'pan-y',
             overscrollBehaviorY: 'contain',
             WebkitOverflowScrolling: 'touch',
           }}
@@ -2662,7 +2590,7 @@ export function PrivilegeClientView({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -2687,14 +2615,12 @@ export function PrivilegeClientView({
               }}
               title="Découvrir les véhicules disponibles"
               aria-label="Voir la flotte disponible"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border cursor-pointer active:scale-[0.96] transition-transform shrink-0 ${
-                isDark
-                  ? 'bg-[#18191C] border-white/[0.08] hover:bg-[#222428] text-[#F2F2F7]'
-                  : 'bg-white border-black/[0.06] shadow-2xs hover:bg-black/[0.02] text-[#111827]'
+              className={`inline-flex items-center gap-1.5 py-1.5 px-1 text-[13px] font-semibold tracking-tight cursor-pointer active:opacity-45 transition-opacity shrink-0 ${
+                isDark ? 'text-[#6CC1CE] hover:text-[#8CD6E2]' : 'text-[#0B7584] hover:text-[#085A66]'
               }`}
             >
-              <Car className={`w-3.5 h-3.5 ${isDark ? 'text-[#7AD0DD]' : 'text-[#0B7584]'}`} />
-              <span className="text-[12px] font-semibold">Flotte</span>
+              <Car className="w-4 h-4" strokeWidth={2.1} />
+              <span>Flotte</span>
             </button>
 
             <button
