@@ -47,7 +47,7 @@ async function readClientDocuments(clientId: string): Promise<ClientDocumentItem
     const { url, key } = getSupabaseConfig()
     const keyPath = manifestObjectKey(clientId)
     try {
-      const res = await fetch(`${url}/storage/v1/object/authenticated/products/${keyPath}`, {
+      const res = await fetch(`${url}/storage/v1/object/authenticated/products/${keyPath}?t=${Date.now()}`, {
         headers: supabaseHeaders(key),
         cache: 'no-store',
       })
