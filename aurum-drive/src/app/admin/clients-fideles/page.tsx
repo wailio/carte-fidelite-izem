@@ -23,6 +23,7 @@ import {
   isPrivilegeLevel,
 } from '@/lib/privilege-config'
 import type { AdminClientSummary } from '@/lib/privilege-repo'
+import { animDelay, rowStagger } from '@/components/admin/AdminMotion'
 
 type FilterTab = 'all' | PrivilegeLevel | 'proches'
 type SortKey =
@@ -40,6 +41,7 @@ function ClientsFidelesContent() {
   const [clients, setClients] = useState<AdminClientSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [motionKey, setMotionKey] = useState(0)
 
   const [search, setSearch] = useState('')
   const [filterTab, setFilterTab] = useState<FilterTab>('all')
@@ -89,6 +91,7 @@ function ClientsFidelesContent() {
 
   const handleRefresh = () => {
     setRefreshing(true)
+    setMotionKey((k) => k + 1)
     loadClients(true)
   }
 
@@ -218,9 +221,10 @@ function ClientsFidelesContent() {
           white-space: nowrap;
           background: transparent;
           color: #64748B;
-          transition: all 0.15s ease;
+          transition: color 0.16s ease, background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, transform 0.12s ease;
         }
         .adm-tab:hover { color: #0F172A; }
+        .adm-tab:active { transform: scale(0.97); }
         .adm-tab-active {
           background: #FFFFFF !important;
           color: #0F172A !important;
@@ -250,24 +254,27 @@ function ClientsFidelesContent() {
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-[18px] font-normal text-[#0F172A] tracking-[-0.01em] m-0">
+            <h1 className="adm-text-unveil text-[18px] font-normal text-[#0F172A] tracking-[-0.01em] m-0">
               Clients Fidèles <span className="font-extrabold">• Programme Privilège</span>
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white border border-slate-200 text-slate-700 tnum whitespace-nowrap shrink-0">
+            <span
+              className="adm-in-down px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white border border-slate-200 text-slate-700 tnum whitespace-nowrap shrink-0"
+              style={animDelay(80)}
+            >
               {clients.length} membres
             </span>
           </div>
-          <p className="text-[11.5px] text-slate-500 mt-0.5 m-0 hidden sm:block">
+          <p className="adm-sub-unveil text-[11.5px] text-slate-500 mt-0.5 m-0 hidden sm:block" style={animDelay(70)}>
             Cliquez sur une ligne pour consulter le dossier, ajouter une location ou ajuster les points.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="adm-in-right flex items-center gap-2.5" style={animDelay(50)}>
           <button
             type="button"
             onClick={handleRefresh}
             aria-label="Actualiser la liste"
-            className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-900 cursor-pointer transition-colors"
+            className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-900 active:scale-95 cursor-pointer transition-[color,transform,background-color] duration-150"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
@@ -275,7 +282,7 @@ function ClientsFidelesContent() {
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 active:scale-[0.98] text-white text-xs sm:text-[13px] font-semibold cursor-pointer shadow-xs transition-all"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 active:scale-[0.97] text-white text-xs sm:text-[13px] font-semibold cursor-pointer shadow-xs transition-[background-color,transform] duration-150 ease-out"
           >
             <Plus className="w-4 h-4" />
             <span>Nouveau client</span>
@@ -285,16 +292,16 @@ function ClientsFidelesContent() {
 
       {/* Main Content */}
       <div style={{ padding: 'clamp(16px,2.5vw,24px) clamp(16px,3vw,28px)' }}>
-        {/* Search & Level Filter Row */}
+        {/* Search & Level Filter Row (Counter-directional: Search from Left, Tabs from Right) */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
-          <div className="relative flex-1 max-w-md">
+          <div className="adm-in-left relative flex-1 max-w-md" style={animDelay(80)}>
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Rechercher par N°, prénom, nom, téléphone ou identifiant..."
-              className="w-full bg-white border border-slate-200/90 rounded-full pl-10 pr-9 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-2xs"
+              className="w-full bg-white border border-slate-200/90 rounded-full pl-10 pr-9 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 shadow-2xs transition-colors"
             />
             {search && (
               <button
@@ -308,7 +315,7 @@ function ClientsFidelesContent() {
             )}
           </div>
 
-          <div className="adm-tab-bar overflow-x-auto max-w-full">
+          <div className="adm-in-right adm-tab-bar overflow-x-auto max-w-full" style={animDelay(110)}>
             {(
               [
                 { id: 'all', label: `Tous (${counts.all})` },
@@ -331,7 +338,7 @@ function ClientsFidelesContent() {
         </div>
 
         {/* Sheet Table Card */}
-        <div className="cf-card overflow-hidden">
+        <div className="cf-card adm-in-up overflow-hidden" style={animDelay(140)}>
           {loading ? (
             <div className="p-5 space-y-2.5">
               {[1, 2, 3, 4, 5].map((i) => (
@@ -450,11 +457,12 @@ function ClientsFidelesContent() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredAndSorted.map((c) => (
+                    {filteredAndSorted.map((c, idx) => (
                       <tr
-                        key={c.id}
+                        key={`${c.id}-${motionKey}`}
                         onClick={() => openClient(c.id)}
-                        className="cf-row cursor-pointer group"
+                        style={rowStagger(idx, 150)}
+                        className="cf-row adm-row-in cursor-pointer group"
                       >
                         {/* Far left: Mini card, zero card name */}
                         <td className="py-3 pl-5 pr-2">
@@ -499,12 +507,13 @@ function ClientsFidelesContent() {
 
               {/* Mobile Compact Cards List */}
               <div className="md:hidden divide-y divide-slate-100">
-                {filteredAndSorted.map((c) => (
+                {filteredAndSorted.map((c, idx) => (
                   <button
-                    key={c.id}
+                    key={`${c.id}-mob-${motionKey}`}
                     type="button"
                     onClick={() => openClient(c.id)}
-                    className="w-full text-left p-4 flex items-center gap-3 active:bg-slate-50 cursor-pointer"
+                    style={rowStagger(idx, 150)}
+                    className="adm-row-in w-full text-left p-4 flex items-center gap-3 active:bg-slate-50 cursor-pointer"
                   >
                     <PrivilegeCard level={c.level} variant="mini" />
                     <div className="flex-1 min-w-0">

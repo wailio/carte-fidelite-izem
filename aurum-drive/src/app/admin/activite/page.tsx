@@ -19,6 +19,7 @@ import {
 import { MetallicLionEmblem } from '@/components/privilege/PrivilegeCard'
 import { PRIVILEGE_LEVELS, PrivilegeLevel } from '@/lib/privilege-config'
 import type { PrivilegeActivityRecord } from '@/lib/privilege-repo'
+import { AnimatedNumber, animDelay, rowStagger } from '@/components/admin/AdminMotion'
 
 type Timeline = 'semaine' | 'mois' | 'tout'
 type CategoryFilter = 'tous' | 'points' | 'niveaux'
@@ -125,6 +126,7 @@ export default function AdminPrivilegeActivityPage() {
   const [entries, setEntries] = useState<PrivilegeActivityRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [motionKey, setMotionKey] = useState(0)
   const [timeline, setTimeline] = useState<Timeline>('tout')
   const [category, setCategory] = useState<CategoryFilter>('tous')
   const [levelFilter, setLevelFilter] = useState<'all' | PrivilegeLevel>('all')
@@ -154,6 +156,7 @@ export default function AdminPrivilegeActivityPage() {
 
   const handleRefresh = () => {
     setRefreshing(true)
+    setMotionKey((k) => k + 1)
     loadJournal(true)
   }
 
@@ -256,9 +259,10 @@ export default function AdminPrivilegeActivityPage() {
           white-space: nowrap;
           background: transparent;
           color: #64748B;
-          transition: all 0.15s ease;
+          transition: color 0.16s ease, background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, transform 0.12s ease;
         }
         .adm-tab:hover { color: #0F172A; }
+        .adm-tab:active { transform: scale(0.97); }
         .adm-tab-active {
           background: #FFFFFF !important;
           color: #0F172A !important;
@@ -289,20 +293,20 @@ export default function AdminPrivilegeActivityPage() {
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/admin/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B7584] bg-[#0B7584]/10 hover:bg-[#0B7584]/15 px-3 py-1.5 rounded-full transition-colors shrink-0"
+            className="adm-in-left inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B7584] bg-[#0B7584]/10 hover:bg-[#0B7584]/15 px-3 py-1.5 rounded-full transition-colors shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Tableau de bord</span>
           </Link>
           <span className="text-slate-300 hidden sm:inline">·</span>
           <div className="min-w-0">
-            <h1 className="text-[17px] sm:text-[18px] font-normal text-[#0F172A] tracking-[-0.01em] truncate m-0">
+            <h1 className="adm-text-unveil text-[17px] sm:text-[18px] font-normal text-[#0F172A] tracking-[-0.01em] truncate m-0">
               Journal &amp; Points <span className="font-extrabold">• Points &amp; Niveaux</span>
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="adm-in-right flex items-center gap-2.5 flex-wrap" style={animDelay(50)}>
           <div className="adm-tab-bar">
             {(['semaine', 'mois', 'tout'] as const).map((tl) => (
               <button
@@ -320,7 +324,7 @@ export default function AdminPrivilegeActivityPage() {
             type="button"
             onClick={handleRefresh}
             title="Actualiser"
-            className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-900 active:scale-95 transition-[color,transform] cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
@@ -330,22 +334,31 @@ export default function AdminPrivilegeActivityPage() {
       {/* Main Content */}
       <div style={{ padding: 'clamp(16px,2.5vw,24px) clamp(16px,3vw,28px)' }}>
         {/* Summary Strip */}
-        <div className="rev-card p-5 sm:p-6 mb-5">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.08em] mb-3.5">
+        <div className="rev-card adm-in-up p-5 sm:p-6 mb-5" style={animDelay(80)}>
+          <p className="adm-sub-unveil text-[11px] font-bold text-slate-400 uppercase tracking-[0.08em] mb-3.5" style={animDelay(120)}>
             Synthèse du journal · {tlLabel}
           </p>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
             <div>
               <p className="text-[11px] text-slate-400 mb-1">Actions enregistrées</p>
               <p className="tnum text-2xl sm:text-[28px] font-extrabold text-slate-900 leading-none">
-                {metrics.totalActions}
+                <AnimatedNumber
+                  value={metrics.totalActions}
+                  delay={140}
+                  triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}`}
+                />
               </p>
             </div>
             <div>
               <p className="text-[11px] text-slate-400 mb-1">Points ajoutés (net)</p>
               <p className="tnum text-2xl sm:text-[28px] font-extrabold text-emerald-700 leading-none">
-                {metrics.netPoints >= 0 ? '+' : ''}
-                {metrics.netPoints} <span className="text-xs font-semibold text-slate-500">pts</span>
+                <AnimatedNumber
+                  value={metrics.netPoints}
+                  prefix={metrics.netPoints >= 0 ? '+' : ''}
+                  delay={180}
+                  triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}`}
+                />{' '}
+                <span className="text-xs font-semibold text-slate-500">pts</span>
               </p>
               <p className="text-[11px] text-slate-400 mt-1 tnum">
                 +{metrics.added} attribués · −{metrics.deducted} retirés
@@ -354,21 +367,29 @@ export default function AdminPrivilegeActivityPage() {
             <div>
               <p className="text-[11px] text-slate-400 mb-1">Locations créditées</p>
               <p className="tnum text-2xl sm:text-[28px] font-extrabold text-slate-900 leading-none">
-                {metrics.rentals}
+                <AnimatedNumber
+                  value={metrics.rentals}
+                  delay={220}
+                  triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}`}
+                />
               </p>
             </div>
             <div>
               <p className="text-[11px] text-slate-400 mb-1">Changements de niveau</p>
               <p className="tnum text-2xl sm:text-[28px] font-extrabold text-[#B7882E] leading-none">
-                {metrics.upgrades}
+                <AnimatedNumber
+                  value={metrics.upgrades}
+                  delay={260}
+                  triggerKey={`${timeline}-${category}-${levelFilter}-${motionKey}`}
+                />
               </p>
             </div>
           </div>
         </div>
 
-        {/* Filters Row */}
+        {/* Filters Row (Counter-directional: Search from Left, Tabs from Right) */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-          <div className="relative flex-1 max-w-md">
+          <div className="adm-in-left relative flex-1 max-w-md" style={animDelay(120)}>
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -389,7 +410,7 @@ export default function AdminPrivilegeActivityPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="adm-in-right flex items-center gap-2 flex-wrap" style={animDelay(150)}>
             <div className="adm-tab-bar overflow-x-auto">
               {(
                 [
@@ -425,7 +446,7 @@ export default function AdminPrivilegeActivityPage() {
         </div>
 
         {/* Desktop Sheet Table + Mobile List */}
-        <div className="rev-card overflow-hidden">
+        <div className="rev-card adm-in-up overflow-hidden" style={animDelay(180)}>
           {loading ? (
             <div className="p-6 space-y-3">
               {[1, 2, 3, 4].map((i) => (
@@ -459,7 +480,7 @@ export default function AdminPrivilegeActivityPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((entry) => {
+                    {filtered.map((entry, idx) => {
                       const meta = ACTION_META[entry.actionType] || ACTION_META.client_updated
                       const { date, time } = formatDateTimeFr(entry.createdAt)
                       const def = PRIVILEGE_LEVELS[entry.level]
@@ -475,14 +496,15 @@ export default function AdminPrivilegeActivityPage() {
                         : meta.text
                       return (
                         <tr
-                          key={entry.id}
+                          key={`${entry.id}-${motionKey}`}
                           onClick={() => {
                             if (entry.clientId) {
                               router.push(`/admin/clients-fideles?client=${entry.clientId}`)
                             }
                           }}
-                          className={`rev-row ${entry.clientId ? 'cursor-pointer' : ''}`}
+                          className={`rev-row adm-row-in ${entry.clientId ? 'cursor-pointer' : ''}`}
                           style={{
+                            ...rowStagger(idx, 190),
                             backgroundColor: '#FFFFFF',
                             backgroundImage: def.colors.rowWashGradient,
                             boxShadow:
@@ -568,7 +590,7 @@ export default function AdminPrivilegeActivityPage() {
 
               {/* Mobile Stacked Cards with clean white separation */}
               <div className="md:hidden p-3 space-y-2.5 bg-white">
-                {filtered.map((entry) => {
+                {filtered.map((entry, idx) => {
                   const meta = ACTION_META[entry.actionType] || ACTION_META.client_updated
                   const { date, time } = formatDateTimeFr(entry.createdAt)
                   const def = PRIVILEGE_LEVELS[entry.level]
@@ -584,14 +606,15 @@ export default function AdminPrivilegeActivityPage() {
                     : meta.text
                   return (
                     <div
-                      key={entry.id}
+                      key={`${entry.id}-mob-${motionKey}`}
                       onClick={() => {
                         if (entry.clientId) {
                           router.push(`/admin/clients-fideles?client=${entry.clientId}`)
                         }
                       }}
-                      className="p-3.5 rounded-2xl border border-slate-200/75 flex items-start gap-3 active:opacity-80 cursor-pointer transition-opacity"
+                      className="adm-row-in p-3.5 rounded-2xl border border-slate-200/75 flex items-start gap-3 active:opacity-80 cursor-pointer transition-opacity"
                       style={{
+                        ...rowStagger(idx, 190),
                         backgroundColor: '#FFFFFF',
                         backgroundImage: def.colors.rowWashGradient,
                         boxShadow:

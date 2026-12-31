@@ -162,7 +162,7 @@ export function ClientCreateModal({
       setIsMounted(false)
       resetForm()
       onClose()
-    }, 260)
+    }, 190)
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -235,8 +235,8 @@ export function ClientCreateModal({
       aria-labelledby="create-client-title"
     >
       <div
-        className={`fixed inset-0 transition-opacity duration-300 ease-out cursor-pointer ${
-          isActive ? 'opacity-100' : 'opacity-0'
+        className={`fixed inset-0 transition-opacity ease-out cursor-pointer ${
+          isActive ? 'duration-260 opacity-100' : 'duration-180 opacity-0'
         }`}
         style={{
           backgroundColor: 'rgba(15, 23, 42, 0.48)',
@@ -247,10 +247,10 @@ export function ClientCreateModal({
       />
 
       <div
-        className={`relative z-10 w-full bg-white rounded-[26px] border border-black/10 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] transition-[transform,opacity] duration-[300ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+        className={`relative z-10 w-full bg-white rounded-[26px] border border-black/10 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] transition-[transform,opacity] ease-[cubic-bezier(0.32,0.72,0,1)] ${
           isActive
-            ? 'opacity-100 scale-100 translate-y-0'
-            : 'opacity-0 scale-[0.95] translate-y-2'
+            ? 'duration-[280ms] opacity-100 scale-100 translate-y-0'
+            : 'duration-[180ms] opacity-0 scale-[0.95] translate-y-2'
         }`}
         style={{
           maxWidth: 'min(780px, calc(100vw - 24px))',

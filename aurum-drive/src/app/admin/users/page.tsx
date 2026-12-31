@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { showIosToast, showIosConfirm } from '@/components/ui/ios-dialog'
 import { IosMenu, IosSelect, IosToggle, type IosMenuItem } from '@/components/ui/ios-menu'
+import { animDelay, rowStagger } from '@/components/admin/AdminMotion'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface AdminUser {
@@ -89,8 +90,10 @@ export default function AdminUsersPage() {
   const [currentUserRole, setCurrentUserRole] = useState<string>('admin')
   const [openMenu, setOpenMenu] = useState<string | null>(null)
 
-  // Modal create state
+  // Modal create state (two-phase pop-in / faster pop-out)
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [createModalMounted, setCreateModalMounted] = useState(false)
+  const [createModalActive, setCreateModalActive] = useState(false)
   const [createLoading, setCreateLoading] = useState(false)
   const [createError, setCreateError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -102,6 +105,25 @@ export default function AdminUsersPage() {
     phone: '',
     permissions: ['dashboard', 'privilege'],
   })
+
+  useEffect(() => {
+    if (showCreateModal) {
+      setCreateModalMounted(true)
+      setCreateModalActive(false)
+      let raf2 = 0
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setCreateModalActive(true))
+      })
+      return () => {
+        cancelAnimationFrame(raf1)
+        cancelAnimationFrame(raf2)
+      }
+    } else {
+      setCreateModalActive(false)
+      const t = setTimeout(() => setCreateModalMounted(false), 190)
+      return () => clearTimeout(t)
+    }
+  }, [showCreateModal])
 
   // Load current user and users list
   useEffect(() => {
@@ -321,7 +343,7 @@ export default function AdminUsersPage() {
             0 12px 32px -4px rgba(15, 23, 42, 0.025);
         }
         .user-row {
-          transition: all 0.15s ease;
+          transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
           border-radius: 18px;
           cursor: pointer;
           background: #FFFFFF;
@@ -379,6 +401,7 @@ export default function AdminUsersPage() {
           <Users2 className="w-6 h-6 text-[#0F172A] shrink-0" />
           <div style={{ minWidth: 0 }}>
             <h1
+              className="adm-text-unveil"
               style={{
                 fontSize: 22,
                 fontWeight: 400,
@@ -393,14 +416,14 @@ export default function AdminUsersPage() {
             >
               Utilisateurs <span style={{ fontWeight: 800 }}>• Comptes &amp; Accès</span>
             </h1>
-            <p className="hidden sm:block" style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+            <p className="adm-sub-unveil hidden sm:block" style={{ fontSize: 12, color: '#64748B', marginTop: 2, ...animDelay(70) }}>
               Gestion des comptes administrateurs &amp; autorisations
             </p>
           </div>
         </div>
 
         {/* Right side: role text and add button */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+        <div className="adm-in-right" style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, ...animDelay(50) }}>
           <span
             style={{
               fontSize: 11.5,
@@ -439,7 +462,9 @@ export default function AdminUsersPage() {
 
         {/* ── Status Info Bar: Count & Real-time Supabase sync notice ── */}
         <div
+          className="adm-in-down"
           style={{
+            ...animDelay(60),
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -466,8 +491,8 @@ export default function AdminUsersPage() {
         {/* ── Main Grid: User List (Left) + Detail Panel (Right) ── */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px]" style={{ gap: 16 }}>
 
-          {/* ── Left: User List ── */}
-          <div>
+          {/* ── Left: User List (slides in from Left) ── */}
+          <div className="adm-in-left" style={animDelay(90)}>
             {/* Search bar */}
             <div
               style={{
@@ -510,7 +535,7 @@ export default function AdminUsersPage() {
                   <div style={{ textAlign: 'center', padding: '40px 20px', color: '#94A3B8', fontSize: 13 }}>
                     Aucun utilisateur trouvé
                   </div>
-                ) : filtered.map(user => {
+                ) : filtered.map((user, idx) => {
                   const role = ROLE_META[user.role] || ROLE_META.admin
                   const status = STATUS_META[user.status] || STATUS_META.active
                   const RoleIcon = role.icon
@@ -520,15 +545,19 @@ export default function AdminUsersPage() {
                   return (
                     <div
                       key={user.id}
-                      onClick={() => setSelectedId(isSelected ? null : user.id)}
-                      className={`user-row ${isSelected ? 'user-row-selected' : ''}`}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 12,
-                        padding: '14px 16px',
-                      }}
+                      style={rowStagger(idx, 120)}
+                      className="adm-row-in"
                     >
+                      <div
+                        onClick={() => setSelectedId(isSelected ? null : user.id)}
+                        className={`user-row ${isSelected ? 'user-row-selected' : ''}`}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 12,
+                          padding: '14px 16px',
+                        }}
+                      >
                       {/* Avatar */}
                       <div
                         style={{
@@ -614,6 +643,7 @@ export default function AdminUsersPage() {
                           ]}
                         />
                       </div>
+                      </div>
                     </div>
                   )
                 })}
@@ -621,11 +651,12 @@ export default function AdminUsersPage() {
             )}
           </div>
 
-          {/* ── Right: Detail Panel ── */}
-          <div>
+          {/* ── Right: Detail Panel (slides in from Right) ── */}
+          <div className="adm-in-right" style={animDelay(140)}>
             {selectedUser ? (
               <div
-                className="users-card"
+                key={selectedUser.id}
+                className="users-card adm-in-up"
                 style={{ borderRadius: 22, padding: '22px', position: 'sticky', top: 80 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingBottom: 16, borderBottom: '1px solid rgba(0,0,0,0.05)', marginBottom: 14 }}>
@@ -760,16 +791,22 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      {/* ── CREATE USER MODAL (Light SaaS Style) ── */}
-      {showCreateModal &&
+      {/* ── CREATE USER MODAL (Smooth Pop-In / Faster Pop-Out) ── */}
+      {createModalMounted &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
+            className={`fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm transition-opacity ${
+              createModalActive ? 'duration-250 ease-out opacity-100' : 'duration-180 ease-out opacity-0'
+            }`}
             onClick={() => !createLoading && setShowCreateModal(false)}
           >
             <div
-              className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl overflow-hidden relative bg-white border border-[#E5E7EB] shadow-2xl"
+              className={`w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl overflow-hidden relative bg-white border border-[#E5E7EB] shadow-2xl transition-[transform,opacity] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                createModalActive
+                  ? 'duration-280 opacity-100 scale-100 translate-y-0'
+                  : 'duration-180 opacity-0 scale-[0.95] translate-y-2'
+              }`}
               onClick={e => e.stopPropagation()}
             >
               {/* Modal Header */}

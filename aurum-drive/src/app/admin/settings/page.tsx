@@ -26,6 +26,7 @@ import {
   getLevelBenefitItems,
 } from '@/lib/privilege-config'
 import { publishPrivilegeSettingsClient } from '@/hooks/usePrivilegeLevels'
+import { AnimatedNumber, animDelay } from '@/components/admin/AdminMotion'
 
 interface StorageAudit {
   totalFiles: number
@@ -82,6 +83,8 @@ export default function AdminSettingsPage() {
   const [audit, setAudit] = useState<StorageAudit | null>(null)
   const [loadingAudit, setLoadingAudit] = useState(true)
   const [cleaning, setCleaning] = useState(false)
+  const [motionKey, setMotionKey] = useState(0)
+  const [ringDrawn, setRingDrawn] = useState(false)
 
   const fetchSettings = useCallback(async () => {
     setLoadingSettings(true)
@@ -127,6 +130,15 @@ export default function AdminSettingsPage() {
     fetchSettings()
     fetchStorageAudit()
   }, [fetchSettings, fetchStorageAudit])
+
+  useEffect(() => {
+    if (loadingAudit) {
+      setRingDrawn(false)
+      return
+    }
+    const id = window.setTimeout(() => setRingDrawn(true), 240)
+    return () => window.clearTimeout(id)
+  }, [loadingAudit, motionKey])
 
   const isDirty = JSON.stringify(draft) !== JSON.stringify(settings.current)
   const canRestoreLastOffer = Boolean(settings.previous) || isDirty
@@ -383,7 +395,8 @@ export default function AdminSettingsPage() {
   const ringRadius = 22
   const ringCircumference = 2 * Math.PI * ringRadius
   const visualProgress = totalSizeBytes > 0 ? Math.max(4, usedPercentage) : 0
-  const strokeDashoffset = ringCircumference - (visualProgress / 100) * ringCircumference
+  const targetDashoffset = ringCircumference - (visualProgress / 100) * ringCircumference
+  const strokeDashoffset = ringDrawn ? targetDashoffset : ringCircumference
   const ringColor =
     usedPercentage > 85 ? '#EF4444' : usedPercentage > 65 ? '#F59E0B' : '#10B981'
 
@@ -405,6 +418,7 @@ export default function AdminSettingsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1
+              className="adm-text-unveil"
               style={{
                 fontFamily: 'var(--font-heading)',
                 fontSize: 22,
@@ -416,7 +430,7 @@ export default function AdminSettingsPage() {
               Paramètres{' '}
               <span className="font-extrabold text-[#0F172A]">• Cartes &amp; Stockage</span>
             </h1>
-            <p style={{ fontSize: 12.5, color: '#64748B', marginTop: 2 }}>
+            <p className="adm-sub-unveil" style={{ fontSize: 12.5, color: '#64748B', marginTop: 2, ...animDelay(70) }}>
               Configurez les seuils de points et les avantages de chaque carte Privilège
             </p>
           </div>
@@ -424,11 +438,13 @@ export default function AdminSettingsPage() {
           <button
             type="button"
             onClick={() => {
+              setMotionKey((k) => k + 1)
               fetchSettings()
               fetchStorageAudit()
             }}
             disabled={loadingAudit || loadingSettings}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#0F172A] bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] shadow-2xs transition-colors cursor-pointer self-start sm:self-auto"
+            style={animDelay(40)}
+            className="adm-in-right inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#0F172A] bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] shadow-2xs active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer self-start sm:self-auto"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${loadingAudit || loadingSettings ? 'animate-spin text-[#0F172A]' : 'text-[#64748B]'}`}
@@ -438,13 +454,13 @@ export default function AdminSettingsPage() {
         </div>
       </div>
 
-      {/* Main Two-Column Grid: Left = Stacked Cards Editor, Right = Compact Storage Card */}
-      <div className="p-6 lg:p-8 max-w-[1220px]">
+      {/* Main Two-Column Grid: Left = Stacked Cards Editor (from Left), Right = Compact Storage Card (from Right) */}
+      <div key={motionKey} className="p-6 lg:p-8 max-w-[1220px]">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* ── LEFT SIDE: Stacked Privilege Cards (1 per line, client hero design) ── */}
           <div className="lg:col-span-8 space-y-4">
             {/* Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl px-4 py-3 border border-black/[0.06] shadow-2xs">
+            <div className="adm-in-down flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl px-4 py-3 border border-black/[0.06] shadow-2xs" style={animDelay(60)}>
               <div className="min-w-0">
                 <p className="text-[13px] font-bold text-[#0F172A]">
                   Offres &amp; Paliers des Cartes Privilège
@@ -486,7 +502,7 @@ export default function AdminSettingsPage() {
                   type="button"
                   onClick={handleSaveSettings}
                   disabled={!isDirty || savingSettings}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#0F172A] hover:bg-[#1E293B] text-white shadow-xs transition-all cursor-pointer active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#0F172A] hover:bg-[#1E293B] text-white shadow-xs transition-[background-color,opacity,transform] duration-150 cursor-pointer active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{savingSettings ? 'Publication…' : 'Enregistrer et publier'}</span>
@@ -494,7 +510,7 @@ export default function AdminSettingsPage() {
               </div>
             </div>
 
-            {/* 3 Stacked Cards (Silver, Gold, Platinum — 1 per line) */}
+            {/* 3 Stacked Cards (Silver, Gold, Platinum — cascading cleanly from the Left) */}
             <div className="space-y-3.5">
               {PRIVILEGE_LEVEL_ORDER.map((lvl, idx) => {
                 const def = PRIVILEGE_LEVELS[lvl]
@@ -504,7 +520,7 @@ export default function AdminSettingsPage() {
                 const nextThreshold = nextLvl ? draft[nextLvl].threshold : null
 
                 return (
-                  <div key={lvl} className="space-y-2">
+                  <div key={lvl} className="adm-in-left space-y-2" style={animDelay(90 + idx * 75)}>
                     {/* Main Card Shape — Identical design to Client Hero Card */}
                     <button
                       type="button"
@@ -760,8 +776,8 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          {/* ── RIGHT SIDE: Compact & Thinner Supabase Storage Card ── */}
-          <div className="lg:col-span-4 lg:sticky lg:top-24">
+          {/* ── RIGHT SIDE: Compact & Thinner Supabase Storage Card (slides in from Right) ── */}
+          <div className="lg:col-span-4 lg:sticky lg:top-24 adm-in-right" style={animDelay(140)}>
             <div className="bg-white rounded-[20px] p-4 border border-black/[0.06] shadow-xs space-y-3.5">
               <div className="flex items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -816,7 +832,7 @@ export default function AdminSettingsPage() {
                       strokeLinecap="round"
                       strokeDasharray={ringCircumference}
                       strokeDashoffset={strokeDashoffset}
-                      className="transition-all duration-700 ease-out"
+                      className="transition-[stroke-dashoffset] duration-800 ease-[cubic-bezier(0.16,1,0.3,1)]"
                     />
                   </svg>
                   <span className="absolute text-[9.5px] font-bold text-[#0F172A] font-mono">
@@ -832,7 +848,7 @@ export default function AdminSettingsPage() {
                     Actifs
                   </p>
                   <p className="text-sm font-extrabold text-emerald-600 mt-0.5 tnum">
-                    {loadingAudit ? '…' : audit?.activeCount || 0}
+                    {loadingAudit ? '…' : <AnimatedNumber value={audit?.activeCount || 0} delay={220} triggerKey={motionKey} />}
                   </p>
                 </div>
                 <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
@@ -844,7 +860,7 @@ export default function AdminSettingsPage() {
                       audit && audit.orphanCount > 0 ? 'text-amber-600' : 'text-emerald-600'
                     }`}
                   >
-                    {loadingAudit ? '…' : audit?.orphanCount || 0}
+                    {loadingAudit ? '…' : <AnimatedNumber value={audit?.orphanCount || 0} delay={260} triggerKey={motionKey} />}
                   </p>
                 </div>
               </div>
@@ -858,7 +874,7 @@ export default function AdminSettingsPage() {
                 type="button"
                 onClick={handleCleanOrphans}
                 disabled={cleaning || loadingAudit || (audit?.orphanCount || 0) === 0}
-                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-[background-color,color,transform] duration-150 cursor-pointer active:scale-[0.98] ${
                   audit && audit.orphanCount > 0
                     ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-2xs'
                     : 'bg-[#F1F5F9] text-[#94A3B8] border border-[#E2E8F0] cursor-not-allowed'

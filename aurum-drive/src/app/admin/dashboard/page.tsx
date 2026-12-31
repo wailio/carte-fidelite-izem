@@ -32,6 +32,13 @@ import {
 import type { DashboardSummary, PrivilegeActivityRecord } from '@/lib/privilege-repo'
 import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import { showIosToast } from '@/components/ui/ios-dialog'
+import { usePrivilegeLevels } from '@/hooks/usePrivilegeLevels'
+import {
+  AnimatedNumber,
+  animDelay,
+  rowStagger,
+  useCountUp,
+} from '@/components/admin/AdminMotion'
 
 function HighlightIcon({
   icon,
@@ -127,6 +134,8 @@ function getActivityBadge(entry: PrivilegeActivityRecord): {
 
 interface TierBannerProps {
   level: PrivilegeLevel
+  index: number
+  motionKey: number
   count: number
   percent: number
   canHover: boolean
@@ -135,12 +144,15 @@ interface TierBannerProps {
 
 function TierBannerCard({
   level,
+  index,
+  motionKey,
   count,
   percent,
   canHover,
   onSelect,
 }: TierBannerProps) {
-  const def = PRIVILEGE_LEVELS[level]
+  const { levels } = usePrivilegeLevels()
+  const def = levels[level]
   const [motion, setMotion] = useState({
     hovering: false,
     rx: 0,
@@ -149,6 +161,9 @@ function TierBannerCard({
     sx: 50,
     sy: 50,
   })
+
+  const entranceClass =
+    index === 0 ? 'adm-in-left' : index === 1 ? 'adm-in-up' : 'adm-in-right'
 
   const handleMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!canHover) return
@@ -181,21 +196,22 @@ function TierBannerCard({
   const sweepTranslateX = (motion.sx - 50) * 0.7
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(level)}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      aria-label={`Consulter les avantages de la carte ${def.name} (${count} membres)`}
-      className="group relative w-full text-left rounded-[22px] overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] transition-transform duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.985]"
-      style={{
-        backgroundImage: def.colors.bannerGradient,
-        border: `1px solid ${def.colors.bannerBorder}`,
-        boxShadow:
-          '0 10px 26px -14px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.72)',
-        minHeight: 132,
-      }}
-    >
+    <div className={entranceClass} style={animDelay(60 + index * 70)}>
+      <button
+        type="button"
+        onClick={() => onSelect(level)}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        aria-label={`Consulter les avantages de la carte ${def.name} (${count} membres)`}
+        className="group relative w-full text-left rounded-[22px] overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] transition-transform duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98]"
+        style={{
+          backgroundImage: def.colors.bannerGradient,
+          border: `1px solid ${def.colors.bannerBorder}`,
+          boxShadow:
+            '0 10px 26px -14px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.72)',
+          minHeight: 132,
+        }}
+      >
       {/* Faceted diagonal light curves */}
       <span
         aria-hidden="true"
@@ -260,10 +276,16 @@ function TierBannerCard({
         <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-[19px] sm:text-[21px] font-extrabold tracking-[0.04em] text-[#14171C] leading-none">
+              <h2
+                className="adm-text-unveil text-[19px] sm:text-[21px] font-extrabold tracking-[0.04em] text-[#14171C] leading-none"
+                style={animDelay(140 + index * 70)}
+              >
                 {def.upperName}
               </h2>
-              <p className="text-[10.5px] font-semibold text-[#14171C]/55 mt-1 tnum">
+              <p
+                className="adm-sub-unveil text-[10.5px] font-semibold text-[#14171C]/55 mt-1 tnum"
+                style={animDelay(200 + index * 70)}
+              >
                 {def.threshold === 0 ? 'Dès l’inscription' : `Dès ${def.threshold} pts`}
               </p>
             </div>
@@ -275,8 +297,10 @@ function TierBannerCard({
                 border: '1px solid rgba(255, 255, 255, 0.85)',
               }}
             >
-              {count}
-              <span className="text-[#14171C]/50 font-medium">· {percent}%</span>
+              <AnimatedNumber value={count} duration={650} delay={160 + index * 70} triggerKey={motionKey} />
+              <span className="text-[#14171C]/50 font-medium">
+                · <AnimatedNumber value={percent} duration={650} delay={160 + index * 70} triggerKey={motionKey} suffix="%" />
+              </span>
             </span>
           </div>
 
@@ -298,8 +322,9 @@ function TierBannerCard({
             ))}
           </div>
         </div>
-      </div>
-    </button>
+        </div>
+      </button>
+    </div>
   )
 }
 
@@ -307,6 +332,7 @@ interface DonutSegment {
   level: PrivilegeLevel
   count: number
   percent: number
+  start: number
   length: number
   offset: number
   color: string
@@ -318,45 +344,41 @@ function TierDonutChart({
   levelCounts,
   levelPercentages,
   reducedMotion,
+  motionKey,
   onSelectLevel,
 }: {
   totalMembers: number
   levelCounts: Record<PrivilegeLevel, number>
   levelPercentages: Record<PrivilegeLevel, number>
   reducedMotion: boolean
+  motionKey: number
   onSelectLevel: (level: PrivilegeLevel) => void
 }) {
   const [hoveredLevel, setHoveredLevel] = useState<PrivilegeLevel | null>(null)
-  const [mounted, setMounted] = useState(reducedMotion)
-
-  useEffect(() => {
-    if (reducedMotion) {
-      setMounted(true)
-      return
-    }
-    const id = requestAnimationFrame(() => setMounted(true))
-    return () => cancelAnimationFrame(id)
-  }, [reducedMotion])
+  // 0..1 continuous clockwise completion sweep
+  const [sweepProgress, setSweepProgress] = useState<number>(reducedMotion ? 1 : 0)
 
   const radius = 76
   const strokeWidth = 24
   const circumference = 2 * Math.PI * radius
 
-  const segments = useMemo<DonutSegment[]>(() => {
-    if (totalMembers <= 0) return []
+  const { segments, totalSpan } = useMemo<{ segments: DonutSegment[]; totalSpan: number }>(() => {
+    if (totalMembers <= 0) return { segments: [], totalSpan: 0 }
     const active = PRIVILEGE_LEVEL_ORDER.filter((lvl) => levelCounts[lvl] > 0)
     const gap = active.length > 1 ? 6 : 0
     const usable = circumference - active.length * gap
 
     let cursor = 0
-    return active.map((lvl) => {
+    const built = active.map((lvl) => {
       const count = levelCounts[lvl]
       const rawLength = (count / totalMembers) * usable
+      const length = Math.max(4, rawLength)
       const seg: DonutSegment = {
         level: lvl,
         count,
         percent: levelPercentages[lvl],
-        length: Math.max(4, rawLength),
+        start: cursor,
+        length,
         offset: -cursor,
         color: PRIVILEGE_LEVELS[lvl].colors.donutHex,
         name: PRIVILEGE_LEVELS[lvl].name,
@@ -364,19 +386,57 @@ function TierDonutChart({
       cursor += rawLength + gap
       return seg
     })
+    return { segments: built, totalSpan: cursor }
   }, [totalMembers, levelCounts, levelPercentages, circumference])
+
+  // Continuous clockwise ring sweep whenever members data is ready or refreshed
+  useEffect(() => {
+    if (reducedMotion || totalMembers <= 0) {
+      setSweepProgress(1)
+      return
+    }
+    setSweepProgress(0)
+    let rafId = 0
+    const delayTimer = window.setTimeout(() => {
+      const duration = 960
+      const startTime = performance.now()
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - startTime) / duration)
+        // Exponential ease-out sweep: starts decisively at 12 o'clock and settles cleanly at completion
+        const eased = t === 1 ? 1 : 1 - Math.pow(2, -9 * t)
+        setSweepProgress(eased)
+        if (t < 1) {
+          rafId = requestAnimationFrame(tick)
+        }
+      }
+      rafId = requestAnimationFrame(tick)
+    }, 220)
+
+    return () => {
+      window.clearTimeout(delayTimer)
+      cancelAnimationFrame(rafId)
+    }
+  }, [totalMembers, motionKey, reducedMotion])
+
+  const animatedTotal = useCountUp(totalMembers, {
+    duration: 840,
+    delay: 240,
+    triggerKey: motionKey,
+    enabled: totalMembers > 0,
+  })
 
   const activeLevel = hoveredLevel
   const activeDef = activeLevel ? PRIVILEGE_LEVELS[activeLevel] : null
+  const currentSweepCursor = sweepProgress * totalSpan
 
   return (
     <div className="flex flex-col justify-between h-full">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h3 className="text-[15px] font-bold text-[#1D1D1F] tracking-tight">
+          <h3 className="adm-text-unveil text-[15px] font-bold text-[#1D1D1F] tracking-tight" style={animDelay(260)}>
             Répartition des cartes
           </h3>
-          <p className="text-[12px] text-[#6B7280] mt-0.5">
+          <p className="adm-sub-unveil text-[12px] text-[#6B7280] mt-0.5" style={animDelay(310)}>
             Cliquez sur un niveau pour filtrer les membres
           </p>
         </div>
@@ -459,9 +519,10 @@ function TierDonutChart({
               {segments.map((seg) => {
                 const isHovered = hoveredLevel === seg.level
                 const isDimmed = hoveredLevel !== null && !isHovered
-                const drawDash = mounted
-                  ? `${seg.length} ${circumference}`
-                  : `0 ${circumference}`
+                const visibleLen =
+                  sweepProgress >= 0.999
+                    ? seg.length
+                    : Math.max(0, Math.min(seg.length, currentSweepCursor - seg.start))
                 return (
                   <circle
                     key={seg.level}
@@ -472,7 +533,7 @@ function TierDonutChart({
                     stroke={seg.color}
                     strokeWidth={strokeWidth}
                     strokeLinecap="butt"
-                    strokeDasharray={drawDash}
+                    strokeDasharray={`${visibleLen} ${circumference}`}
                     strokeDashoffset={seg.offset}
                     tabIndex={0}
                     role="button"
@@ -490,11 +551,11 @@ function TierDonutChart({
                     }}
                     className="cursor-pointer focus:outline-none origin-center"
                     style={{
-                      opacity: isDimmed ? 0.34 : 1,
+                      opacity: visibleLen <= 0.1 ? 0 : isDimmed ? 0.34 : 1,
                       transform: isHovered ? 'scale(1.035)' : 'scale(1)',
                       transition: reducedMotion
                         ? 'none'
-                        : 'stroke-dasharray 720ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                        : 'opacity 180ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                     }}
                   />
                 )
@@ -524,7 +585,7 @@ function TierDonutChart({
                     Total cartes
                   </span>
                   <span className="text-[30px] font-bold text-[#1D1D1F] leading-none mt-1 tnum">
-                    {totalMembers}
+                    {animatedTotal}
                   </span>
                   <span className="text-[11.5px] text-[#6B7280] mt-1">
                     {totalMembers > 1 ? 'membres actifs' : 'membre actif'}
@@ -534,21 +595,22 @@ function TierDonutChart({
             </div>
           </div>
 
-          {/* Interactive Tier Legend */}
+          {/* Interactive Tier Legend with staggered left-to-right progress sweeps */}
           <div className="w-full space-y-2">
-            {PRIVILEGE_LEVEL_ORDER.map((lvl) => {
+            {PRIVILEGE_LEVEL_ORDER.map((lvl, lvlIdx) => {
               const def = PRIVILEGE_LEVELS[lvl]
               const count = levelCounts[lvl]
               const pct = levelPercentages[lvl]
               const isHighlighted = hoveredLevel === lvl
               return (
                 <button
-                  key={lvl}
+                  key={`${lvl}-${motionKey}`}
                   type="button"
                   onMouseEnter={() => setHoveredLevel(lvl)}
                   onMouseLeave={() => setHoveredLevel(null)}
                   onClick={() => onSelectLevel(lvl)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl border text-left transition-colors duration-150 ease-out cursor-pointer ${
+                  style={rowStagger(lvlIdx, 300)}
+                  className={`adm-row-in w-full flex items-center gap-3 px-3 py-2 rounded-xl border text-left transition-colors duration-150 ease-out cursor-pointer active:scale-[0.985] ${
                     isHighlighted
                       ? 'bg-black/[0.035] border-black/10'
                       : 'bg-white border-black/[0.05] hover:bg-black/[0.02]'
@@ -563,15 +625,19 @@ function TierDonutChart({
                   </span>
                   <div className="flex-1 h-1.5 rounded-full bg-[#F1F5F9] overflow-hidden">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-full overflow-hidden"
                       style={{
                         width: `${pct}%`,
-                        backgroundColor: def.colors.donutHex,
-                        transition: reducedMotion
-                          ? 'none'
-                          : 'width 600ms cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
-                    />
+                    >
+                      <div
+                        className="w-full h-full rounded-full adm-bar-sweep"
+                        style={{
+                          ...animDelay(380 + lvlIdx * 90),
+                          backgroundColor: def.colors.donutHex,
+                        }}
+                      />
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 tnum text-[12.5px]">
                     <span className="font-bold text-[#1D1D1F]">{count}</span>
@@ -594,35 +660,74 @@ function TierBenefitsModal({
   reducedMotion,
   onClose,
 }: {
-  level: PrivilegeLevel
+  level: PrivilegeLevel | null
   memberCount: number
   percent: number
   reducedMotion: boolean
   onClose: () => void
 }) {
-  const def = PRIVILEGE_LEVELS[level]
-  const [entered, setEntered] = useState(reducedMotion)
+  const { levels } = usePrivilegeLevels()
+  const [renderedLevel, setRenderedLevel] = useState<PrivilegeLevel | null>(level)
+  const [isMounted, setIsMounted] = useState(Boolean(level))
+  const [isActive, setIsActive] = useState(false)
+  const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const handleClose = useCallback(() => {
+    setIsActive(false)
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = setTimeout(() => {
+      setIsMounted(false)
+      setRenderedLevel(null)
+      onClose()
+    }, reducedMotion ? 0 : 190)
+  }, [onClose, reducedMotion])
 
   useEffect(() => {
-    if (reducedMotion) return
-    const id = requestAnimationFrame(() => setEntered(true))
-    return () => cancelAnimationFrame(id)
-  }, [reducedMotion])
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+    if (!level) {
+      setIsActive(false)
+      const t = setTimeout(() => {
+        setIsMounted(false)
+        setRenderedLevel(null)
+      }, reducedMotion ? 0 : 190)
+      return () => clearTimeout(t)
+    }
+    setRenderedLevel(level)
+    setIsMounted(true)
+    if (reducedMotion) {
+      setIsActive(true)
+      return
+    }
+    setIsActive(false)
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setIsActive(true))
+    })
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+    }
+  }, [level, reducedMotion])
 
   useEffect(() => {
+    if (!isMounted) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') handleClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [isMounted, handleClose])
 
-  if (typeof document === 'undefined') return null
+  if (!isMounted || !renderedLevel || typeof document === 'undefined') return null
+  const def = levels[renderedLevel]
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[9990] flex items-end sm:items-center justify-center sm:p-4 transition-opacity duration-200 ease-out ${
-        entered ? 'opacity-100' : 'opacity-0'
+      className={`fixed inset-0 z-[9990] flex items-end sm:items-center justify-center sm:p-4 transition-opacity ${
+        isActive ? 'duration-260 ease-out opacity-100' : 'duration-180 ease-out opacity-0'
       }`}
       style={{
         backgroundColor: 'rgba(15, 23, 42, 0.48)',
@@ -632,13 +737,13 @@ function TierBenefitsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="tier-modal-title"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
-        className={`w-full sm:max-w-[520px] bg-white rounded-t-[26px] sm:rounded-[26px] shadow-2xl border border-black/[0.06] overflow-hidden transition-[transform,opacity] duration-200 ease-out ${
-          entered
-            ? 'translate-y-0 scale-100 opacity-100'
-            : 'translate-y-3 sm:translate-y-0 scale-[0.96] opacity-0'
+        className={`w-full sm:max-w-[520px] bg-white rounded-t-[26px] sm:rounded-[26px] shadow-2xl border border-black/[0.06] overflow-hidden transition-[transform,opacity] ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          isActive
+            ? 'duration-280 translate-y-0 scale-100 opacity-100'
+            : 'duration-180 translate-y-3 sm:translate-y-2 scale-[0.95] opacity-0'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -648,16 +753,16 @@ function TierBenefitsModal({
         >
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Fermer"
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/80 hover:bg-white flex items-center justify-center text-[#111827] transition-colors cursor-pointer"
+            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/80 hover:bg-white flex items-center justify-center text-[#111827] transition-colors cursor-pointer active:scale-95"
           >
             <X className="w-4 h-4" />
           </button>
 
           <div className="flex items-center gap-4 pr-10">
             <div className="w-[82px] shrink-0">
-              <PrivilegeCard level={level} variant="medium" tilt={-8} />
+              <PrivilegeCard level={renderedLevel} variant="medium" tilt={-8} />
             </div>
             <div>
               <span
@@ -690,10 +795,11 @@ function TierBenefitsModal({
             Tous les avantages inclus ({def.benefits.length})
           </p>
           <ul className="space-y-2">
-            {def.benefits.map((benefit) => (
+            {def.benefits.map((benefit, idx) => (
               <li
                 key={benefit}
-                className="flex items-start gap-2.5 px-3 py-2 rounded-xl bg-[#F8FAFC] border border-black/[0.04]"
+                style={rowStagger(idx, 60)}
+                className="adm-row-in flex items-start gap-2.5 px-3 py-2 rounded-xl bg-[#F8FAFC] border border-black/[0.04]"
               >
                 <span
                   className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5"
@@ -715,20 +821,20 @@ function TierBenefitsModal({
         <div className="px-5 py-4 bg-[#F8FAFC] border-t border-black/[0.06] flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="px-4 py-2 rounded-xl text-[13px] font-semibold text-[#4B5563] hover:bg-black/5 transition-colors cursor-pointer"
           >
             Fermer
           </button>
           <div className="flex items-center gap-2">
             <Link
-              href={`/admin/interface-client?niveau=${level}`}
+              href={`/admin/interface-client?niveau=${renderedLevel}`}
               className="px-3.5 py-2 rounded-xl bg-white border border-black/10 text-[13px] font-semibold text-[#111827] hover:bg-black/[0.03] transition-colors"
             >
               Aperçu QR
             </Link>
             <Link
-              href={`/admin/clients-fideles?niveau=${level}`}
+              href={`/admin/clients-fideles?niveau=${renderedLevel}`}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111827] text-white text-[13px] font-semibold hover:bg-[#1F2937] transition-colors"
             >
               Voir les membres {def.name}
@@ -747,6 +853,7 @@ export default function AdminDashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [motionKey, setMotionKey] = useState(0)
   const [selectedTier, setSelectedTier] = useState<PrivilegeLevel | null>(null)
   const [canHover, setCanHover] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
@@ -768,7 +875,10 @@ export default function AdminDashboardPage() {
       if (!res.ok) throw new Error('Erreur')
       const data = (await res.json()) as DashboardSummary
       setSummary(data)
-      if (manual) showIosToast('Tableau de bord actualisé', 'success')
+      if (manual) {
+        setMotionKey((k) => k + 1)
+        showIosToast('Tableau de bord actualisé', 'success')
+      }
     } catch {
       if (manual) showIosToast('Impossible de charger le tableau de bord', 'error')
     } finally {
@@ -790,13 +900,13 @@ export default function AdminDashboardPage() {
       {/* Sticky Frosted Header */}
       <header className="sticky top-0 z-20 px-4 sm:px-8 h-16 flex items-center justify-between gap-3 bg-white/80 backdrop-blur-md border-b border-black/[0.05]">
         <div className="min-w-0">
-          <h1 className="text-[17px] sm:text-[18px] font-bold text-[#1D1D1F] tracking-tight truncate">
+          <h1 className="adm-text-unveil text-[17px] sm:text-[18px] font-bold text-[#1D1D1F] tracking-tight truncate">
             Tableau de bord
             <span className="hidden sm:inline text-[#8E8E93] font-medium"> · Programme Privilège</span>
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="adm-in-right flex items-center gap-2.5 shrink-0" style={animDelay(40)}>
           <Link
             href="/admin/avis-google"
             className="text-[12px] font-medium text-[#6B7280] hover:text-[#111827] underline underline-offset-4 decoration-[#6B7280]/60 hover:decoration-[#111827] transition-colors whitespace-nowrap px-1 py-1"
@@ -809,7 +919,7 @@ export default function AdminDashboardPage() {
             disabled={refreshing}
             title="Actualiser"
             aria-label="Actualiser le tableau de bord"
-            className="w-9 h-9 rounded-full bg-white border border-black/[0.06] shadow-xs flex items-center justify-center text-[#1D1D1F] hover:bg-black/[0.03] active:scale-[0.96] transition-transform cursor-pointer disabled:opacity-60"
+            className="w-9 h-9 rounded-full bg-white border border-black/[0.06] shadow-xs flex items-center justify-center text-[#1D1D1F] hover:bg-black/[0.03] active:scale-[0.95] transition-transform cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
@@ -823,8 +933,8 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      <div className="px-4 sm:px-8 pt-6 max-w-[1440px] mx-auto space-y-5">
-        {/* TOP ROW: 3 Card Offers Taking Full Top Space on One Row */}
+      <div key={motionKey} className="px-4 sm:px-8 pt-6 max-w-[1440px] mx-auto space-y-5">
+        {/* TOP ROW: 3 Card Offers — Left, Center-Up, Right convergence */}
         <section aria-label="Niveaux de cartes Privilège">
           {loading && !summary ? (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
@@ -837,10 +947,12 @@ export default function AdminDashboardPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-              {PRIVILEGE_LEVEL_ORDER.map((lvl) => (
+              {PRIVILEGE_LEVEL_ORDER.map((lvl, idx) => (
                 <TierBannerCard
                   key={lvl}
                   level={lvl}
+                  index={idx}
+                  motionKey={motionKey}
                   count={counts[lvl]}
                   percent={percents[lvl]}
                   canHover={canHover}
@@ -851,9 +963,9 @@ export default function AdminDashboardPage() {
           )}
         </section>
 
-        {/* MIDDLE SLIM KPI STRIP */}
+        {/* MIDDLE SLIM KPI STRIP (rises softly with synced count-up metrics) */}
         <section aria-label="Indicateurs clés du mois">
-          <div className="admin-card overflow-hidden">
+          <div className="admin-card adm-in-up overflow-hidden" style={animDelay(150)}>
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-px bg-black/[0.055]">
               <Link
                 href="/admin/clients-fideles"
@@ -866,11 +978,15 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
                     <span className="text-[21px] sm:text-[22px] font-bold text-[#1D1D1F] leading-none tnum">
-                      {summary ? summary.totalMembers : '—'}
+                      {summary ? (
+                        <AnimatedNumber value={summary.totalMembers} delay={210} triggerKey={motionKey} />
+                      ) : (
+                        '—'
+                      )}
                     </span>
                     {summary && (
                       <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full whitespace-nowrap tnum">
-                        +{summary.newMembersThisMonth} ce mois
+                        +<AnimatedNumber value={summary.newMembersThisMonth} delay={260} triggerKey={motionKey} /> ce mois
                       </span>
                     )}
                   </div>
@@ -889,9 +1005,18 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="flex items-baseline gap-1.5 mt-1.5 flex-wrap">
                     <span className="text-[18px] sm:text-[20px] xl:text-[21px] font-bold text-[#1D1D1F] leading-none tnum">
-                      {summary
-                        ? `${summary.monthlySpending.toLocaleString('fr-FR')} DA`
-                        : '—'}
+                      {summary ? (
+                        <AnimatedNumber
+                          value={summary.monthlySpending}
+                          formatLocale
+                          suffix=" DA"
+                          delay={250}
+                          duration={860}
+                          triggerKey={motionKey}
+                        />
+                      ) : (
+                        '—'
+                      )}
                     </span>
                     {summary && (
                       <span className="text-[11px] text-[#6B7280] font-medium whitespace-nowrap">
@@ -914,7 +1039,18 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
                     <span className="text-[20px] sm:text-[22px] font-bold text-[#1D1D1F] leading-none tnum">
-                      {summary ? `+${summary.monthlyPointsAdded} pts` : '—'}
+                      {summary ? (
+                        <AnimatedNumber
+                          value={summary.monthlyPointsAdded}
+                          prefix="+"
+                          suffix=" pts"
+                          delay={290}
+                          duration={840}
+                          triggerKey={motionKey}
+                        />
+                      ) : (
+                        '—'
+                      )}
                     </span>
                     {summary && (
                       <span className="text-[11px] font-semibold text-[#B7882E] bg-[#FEF7E6] px-2 py-0.5 rounded-full whitespace-nowrap tnum">
@@ -937,7 +1073,11 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="flex items-baseline gap-2 mt-1.5">
                     <span className="text-[21px] sm:text-[22px] font-bold text-[#1D1D1F] leading-none tnum">
-                      {summary ? summary.nearUpgradeCount : '—'}
+                      {summary ? (
+                        <AnimatedNumber value={summary.nearUpgradeCount} delay={330} triggerKey={motionKey} />
+                      ) : (
+                        '—'
+                      )}
                     </span>
                     <span className="text-[11px] text-[#6B7280] font-medium whitespace-nowrap">
                       à suivre
@@ -950,19 +1090,20 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
-        {/* BOTTOM ASYMMETRIC ROW: Left Recent Activity (7 cols, whole shape clickable -> /admin/activite) / Right Donut Chart (5 cols) */}
+        {/* BOTTOM ASYMMETRIC ROW: Left Recent Activity (slides in from Left) / Right Donut Chart (slides in from Right) */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Left: Activité récente */}
-          <Link
-            href="/admin/activite"
-            className="lg:col-span-7 admin-card p-5 flex flex-col cursor-pointer transition-[transform,box-shadow,border-color] duration-200 ease-out hover:shadow-md hover:border-black/10 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584]"
-          >
+          <div className="lg:col-span-7 adm-in-left flex" style={animDelay(200)}>
+            <Link
+              href="/admin/activite"
+              className="flex-1 admin-card admin-card-interactive p-5 flex flex-col cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584]"
+            >
             <div className="flex items-start justify-between gap-3 mb-4">
               <div>
-                <h2 className="text-[15px] font-bold text-[#1D1D1F] tracking-tight group-hover:text-[#0B7584] transition-colors">
+                <h2 className="adm-text-unveil text-[15px] font-bold text-[#1D1D1F] tracking-tight group-hover:text-[#0B7584] transition-colors" style={animDelay(240)}>
                   Activité récente
                 </h2>
-                <p className="text-[12px] text-[#6B7280] mt-0.5">
+                <p className="adm-sub-unveil text-[12px] text-[#6B7280] mt-0.5" style={animDelay(290)}>
                   Points ajoutés et passages au niveau supérieur
                 </p>
               </div>
@@ -998,12 +1139,13 @@ export default function AdminDashboardPage() {
               </div>
             ) : (
               <div className="divide-y divide-black/[0.05] -mx-2">
-                {summary.recentActivity.slice(0, 7).map((entry) => {
+                {summary.recentActivity.slice(0, 7).map((entry, idx) => {
                   const badge = getActivityBadge(entry)
                   return (
                     <div
                       key={entry.id}
-                      className="flex items-center gap-3.5 px-2.5 py-2.5 rounded-xl group-hover:bg-black/[0.012] transition-colors"
+                      style={rowStagger(idx, 240)}
+                      className="adm-row-in flex items-center gap-3.5 px-2.5 py-2.5 rounded-xl group-hover:bg-black/[0.012] transition-colors"
                     >
                       <PrivilegeCard level={entry.level} variant="mini" />
 
@@ -1045,33 +1187,35 @@ export default function AdminDashboardPage() {
                 })}
               </div>
             )}
-          </Link>
+            </Link>
+          </div>
 
           {/* Right: Donut Chart Répartition des cartes */}
-          <div className="lg:col-span-5 admin-card p-5 flex flex-col">
-            <TierDonutChart
-              totalMembers={totalMembers}
-              levelCounts={counts}
-              levelPercentages={percents}
-              reducedMotion={reducedMotion}
-              onSelectLevel={(lvl) =>
-                router.push(`/admin/clients-fideles?niveau=${lvl}`)
-              }
-            />
+          <div className="lg:col-span-5 adm-in-right flex" style={animDelay(230)}>
+            <div className="flex-1 admin-card p-5 flex flex-col">
+              <TierDonutChart
+                totalMembers={totalMembers}
+                levelCounts={counts}
+                levelPercentages={percents}
+                reducedMotion={reducedMotion}
+                motionKey={motionKey}
+                onSelectLevel={(lvl) =>
+                  router.push(`/admin/clients-fideles?niveau=${lvl}`)
+                }
+              />
+            </div>
           </div>
         </section>
       </div>
 
-      {/* Interactive Tier Benefits Modal */}
-      {selectedTier && (
-        <TierBenefitsModal
-          level={selectedTier}
-          memberCount={counts[selectedTier]}
-          percent={percents[selectedTier]}
-          reducedMotion={reducedMotion}
-          onClose={() => setSelectedTier(null)}
-        />
-      )}
+      {/* Interactive Tier Benefits Modal with smooth Pop-In & faster Pop-Out */}
+      <TierBenefitsModal
+        level={selectedTier}
+        memberCount={selectedTier ? counts[selectedTier] : 0}
+        percent={selectedTier ? percents[selectedTier] : 0}
+        reducedMotion={reducedMotion}
+        onClose={() => setSelectedTier(null)}
+      />
     </div>
   )
 }

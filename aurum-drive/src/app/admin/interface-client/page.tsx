@@ -24,6 +24,7 @@ import { PrivilegeCard } from '@/components/privilege/PrivilegeCard'
 import { PrivilegeClientView } from '@/components/privilege/PrivilegeClientView'
 import { showIosToast } from '@/components/ui/ios-dialog'
 import { usePrivilegeLevels } from '@/hooks/usePrivilegeLevels'
+import { animDelay } from '@/components/admin/AdminMotion'
 
 const DEMO_CARD_HOLDERS: Record<
   PrivilegeLevel,
@@ -148,7 +149,7 @@ function InterfaceClientContent() {
   }
 
   return (
-    <div style={{ minHeight: '100%', background: '#F5F5F7' }}>
+    <div style={{ minHeight: '100%', background: 'transparent' }}>
       {/* Apple frosted sticky header matching QR Codes Flotte */}
       <div
         style={{
@@ -169,6 +170,7 @@ function InterfaceClientContent() {
       >
         <div>
           <h1
+            className="adm-text-unveil"
             style={{
               fontFamily: 'var(--font-heading)',
               fontSize: 18,
@@ -180,17 +182,17 @@ function InterfaceClientContent() {
           >
             QR Code <span style={{ fontWeight: 800 }}>• interface mobile</span>
           </h1>
-          <p className="tnum" style={{ fontSize: 11.5, color: '#64748B', marginTop: 2 }}>
+          <p className="adm-sub-unveil tnum" style={{ fontSize: 11.5, color: '#64748B', marginTop: 2, ...animDelay(70) }}>
             QR code unique pour toutes les cartes · Session client mémorisée et niveau affiché en direct
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="adm-in-right" style={{ display: 'flex', alignItems: 'center', gap: 10, ...animDelay(50) }}>
           <a
             href={targetUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 active:scale-[0.97] transition-[background-color,transform] duration-150 shadow-2xs"
           >
             <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
             Ouvrir l&apos;écran client
@@ -207,9 +209,9 @@ function InterfaceClientContent() {
         }}
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-start">
-          {/* LEFT COLUMN: QR CODE CARD & ACTIONS (8 cols) */}
+          {/* LEFT COLUMN: QR CODE CARD & ACTIONS (slides in from Left) */}
           <div className="lg:col-span-8 space-y-4">
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-7 shadow-xs space-y-5">
+            <div className="adm-in-left bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-7 shadow-xs space-y-5" style={animDelay(90)}>
               {/* Card Header: Left (Level Info & Status) · Right (Card Selector with card image) */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 pb-4.5 border-b border-slate-100">
                 <div className="min-w-0">
@@ -277,7 +279,7 @@ function InterfaceClientContent() {
                   </button>
 
                   {isCardDropdownOpen && (
-                    <div className="absolute top-[calc(100%+6px)] right-0 w-full sm:w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-1.5 z-50">
+                    <div className="adm-in-down absolute top-[calc(100%+6px)] right-0 w-full sm:w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-1.5 z-50">
                       <div className="px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">
                         Sélectionner une carte ({PRIVILEGE_LEVEL_ORDER.length})
                       </div>
@@ -444,7 +446,7 @@ function InterfaceClientContent() {
             </div>
 
             {/* Subtle Emerald Information Banner matching QR Codes Flotte */}
-            <div className="bg-emerald-50/60 rounded-3xl border border-emerald-200/80 p-3.5 flex items-start gap-3">
+            <div className="adm-in-up bg-emerald-50/70 rounded-3xl border border-emerald-200/80 p-3.5 flex items-start gap-3" style={animDelay(190)}>
               <div className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
                 <Sparkles className="w-3.5 h-3.5" />
               </div>
@@ -459,8 +461,8 @@ function InterfaceClientContent() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: PURE CSS IPHONE 15 CHASSIS (390x844 SCALED VIA TRANSFORM) */}
-          <div className="lg:col-span-4 flex flex-col items-center lg:items-start justify-start">
+          {/* RIGHT COLUMN: PURE CSS IPHONE 15 CHASSIS (slides in from Right) */}
+          <div className="adm-in-right lg:col-span-4 flex flex-col items-center lg:items-start justify-start" style={animDelay(140)}>
             <div className="w-full max-w-[260px] space-y-2.5">
               {/* Top header above phone */}
               <div className="flex items-center justify-between px-1">

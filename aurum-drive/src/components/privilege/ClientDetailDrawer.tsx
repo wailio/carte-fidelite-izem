@@ -147,7 +147,7 @@ export function ClientDetailDrawer({
     closeTimerRef.current = setTimeout(() => {
       setIsMounted(false)
       onClose()
-    }, 340)
+    }, 260)
   }, [onClose])
 
   useEffect(() => {
@@ -160,7 +160,7 @@ export function ClientDetailDrawer({
       const t = setTimeout(() => {
         setIsMounted(false)
         setDetail(null)
-      }, 340)
+      }, 260)
       return () => clearTimeout(t)
     }
     setCardSide('front')
@@ -500,8 +500,8 @@ export function ClientDetailDrawer({
     >
       {/* Full-viewport iOS blurred & dimmed backdrop covering sidebar, headers, and content */}
       <div
-        className={`fixed inset-0 transition-opacity duration-300 ease-out cursor-pointer ${
-          isActive ? 'opacity-100' : 'opacity-0'
+        className={`fixed inset-0 transition-opacity ease-out cursor-pointer ${
+          isActive ? 'duration-280 opacity-100' : 'duration-220 opacity-0'
         }`}
         style={{
           backgroundColor: 'rgba(15, 23, 42, 0.48)',
@@ -513,8 +513,8 @@ export function ClientDetailDrawer({
 
       {/* Right-Side Slide-Over Panel matching Locations en cours with smooth iOS spring curve */}
       <div
-        className={`fixed inset-y-0 right-0 z-[9991] max-w-full flex w-full sm:max-w-xl md:max-w-2xl transition-transform duration-[360ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${
-          isActive ? 'translate-x-0' : 'translate-x-full'
+        className={`fixed inset-y-0 right-0 z-[9991] max-w-full flex w-full sm:max-w-xl md:max-w-2xl transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          isActive ? 'duration-[340ms] translate-x-0' : 'duration-[240ms] translate-x-full'
         }`}
         style={{ willChange: 'transform' }}
       >

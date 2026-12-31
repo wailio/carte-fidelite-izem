@@ -123,35 +123,37 @@ export default function AdminLoginPage() {
       {/* Main card */}
       <div
         ref={cardRef}
-        className="relative z-10 w-full rounded-[24px] bg-white/95 backdrop-blur-md border border-[#E5E7EB] p-8 sm:p-10"
+        className="adm-in-up relative z-10 w-full rounded-[24px] bg-white/95 backdrop-blur-md border border-[#E5E7EB] p-8 sm:p-10"
         style={{
           maxWidth: 'min(420px, calc(100vw - 32px))',
           boxShadow: '0 20px 45px -12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04)',
           animation: shake ? 'shake 0.5s cubic-bezier(.36,.07,.19,.97) both' : undefined,
-          transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
         <div className="flex flex-col items-center">
           {/* Logo */}
-          <div className="mb-6 flex items-center justify-center">
+          <div className="adm-in-down mb-6 flex items-center justify-center" style={{ '--adm-delay': '60ms' } as React.CSSProperties}>
             <IzemBrandLockup theme="light" size="md" />
           </div>
 
           {/* Heading */}
           <h1
-            className="text-[22px] sm:text-[24px] font-bold text-[#0F172A] tracking-[-0.02em] text-center"
-            style={{ fontFamily: 'var(--font-heading)' }}
+            className="adm-text-unveil text-[22px] sm:text-[24px] font-bold text-[#0F172A] tracking-[-0.02em] text-center"
+            style={{ fontFamily: 'var(--font-heading)', '--adm-delay': '110ms' } as React.CSSProperties}
           >
             Espace Administration
           </h1>
 
           {/* Subtitle */}
-          <p className="text-[13px] text-[#64748B] text-center mt-1.5 mb-7">
+          <p
+            className="adm-sub-unveil text-[13px] text-[#64748B] text-center mt-1.5 mb-7"
+            style={{ '--adm-delay': '160ms' } as React.CSSProperties}
+          >
             Saisissez vos identifiants pour accéder à la gestion du parc
           </p>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
+          <form onSubmit={handleSubmit} className="adm-row-in w-full flex flex-col gap-4" style={{ '--adm-i': 0, '--adm-base-delay': '190ms' } as React.CSSProperties}>
             {/* Username field */}
             <div className="flex flex-col gap-1.5">
               <label className="text-[12px] font-semibold text-[#334155] pl-0.5">
