@@ -843,6 +843,18 @@ html.lenis.lenis-smooth [data-lenis-prevent] {
   background: #94A3B8;
 }
 
+.admin-dark-sidebar ::-webkit-scrollbar {
+  width: 4px;
+  height: 0px;
+}
+.admin-dark-sidebar ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-dark-sidebar ::-webkit-scrollbar-thumb {
+  background: rgba(165, 224, 234, 0.22);
+  border-radius: 99px;
+}
+
 /* Apple Floating Card Shape — Crisp white over clean sharp-cut backdrop */
 .admin-card {
   background-color: rgba(255, 255, 255, 0.92);
