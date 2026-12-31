@@ -401,7 +401,7 @@ function TierDonutChart({
       const duration = 960
       const startTime = performance.now()
       const tick = (now: number) => {
-        const t = Math.min(1, (now - startTime) / duration)
+        const t = Math.max(0, Math.min(1, (now - startTime) / duration))
         // Exponential ease-out sweep: starts decisively at 12 o'clock and settles cleanly at completion
         const eased = t === 1 ? 1 : 1 - Math.pow(2, -9 * t)
         setSweepProgress(eased)

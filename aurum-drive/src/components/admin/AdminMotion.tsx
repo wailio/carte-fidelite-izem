@@ -60,8 +60,8 @@ export function useCountUp(
     const startAnimation = () => {
       const startTime = performance.now()
       const step = (now: number) => {
-        const elapsed = now - startTime
-        const t = Math.min(1, elapsed / duration)
+        const elapsed = Math.max(0, now - startTime)
+        const t = Math.max(0, Math.min(1, elapsed / duration))
         // Exponential ease-out: snappy initial burst, velvet deceleration near the end
         const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t)
         const nextVal = Math.round(target * eased)
