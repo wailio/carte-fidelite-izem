@@ -204,9 +204,13 @@ function hasLiveSupabase(): boolean {
 }
 
 const PRIVILEGE_BLOB_PATH = 'privilege/privilege-db.json'
+const BLOB_CACHE_TTL_MS = 15_000
+const BLOB_COOLDOWN_MS = 60_000
 
 function hasVercelBlob(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN)
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return false
+  const pausedUntil = globalThis.__IZEM_BLOB_PAUSED_UNTIL__ || 0
+  return Date.now() >= pausedUntil
 }
 
 function generateId(prefix: string): string {
@@ -219,6 +223,10 @@ function generateId(prefix: string): string {
 declare global {
   // eslint-disable-next-line no-var
   var __IZEM_PRIVILEGE_DB__: PrivilegeDatabase | undefined
+  // eslint-disable-next-line no-var
+  var __IZEM_PRIVILEGE_DB_TS__: number | undefined
+  // eslint-disable-next-line no-var
+  var __IZEM_BLOB_PAUSED_UNTIL__: number | undefined
   // eslint-disable-next-line no-var
   var __IZEM_PRIVILEGE_QUEUE__: Promise<unknown> | undefined
 }
@@ -760,6 +768,13 @@ async function buildSeedDatabase(): Promise<PrivilegeDatabase> {
 }
 
 async function readLocalDatabase(): Promise<PrivilegeDatabase> {
+  if (
+    globalThis.__IZEM_PRIVILEGE_DB__ &&
+    Date.now() - (globalThis.__IZEM_PRIVILEGE_DB_TS__ || 0) < BLOB_CACHE_TTL_MS
+  ) {
+    return globalThis.__IZEM_PRIVILEGE_DB__
+  }
+
   if (hasVercelBlob()) {
     let notFound = false
     try {
@@ -775,6 +790,7 @@ async function readLocalDatabase(): Promise<PrivilegeDatabase> {
         const parsed = JSON.parse(raw) as PrivilegeDatabase
         if (parsed && Array.isArray(parsed.clients)) {
           globalThis.__IZEM_PRIVILEGE_DB__ = parsed
+          globalThis.__IZEM_PRIVILEGE_DB_TS__ = Date.now()
           return parsed
         }
       }
@@ -782,22 +798,25 @@ async function readLocalDatabase(): Promise<PrivilegeDatabase> {
       if (err?.name === 'BlobNotFoundError') {
         notFound = true
       } else {
-        console.error('Failed to read privilege DB from Vercel Blob:', err)
-        if (globalThis.__IZEM_PRIVILEGE_DB__) {
-          return globalThis.__IZEM_PRIVILEGE_DB__
-        }
-        throw err
+        // Vercel Blob store paused/quota-exceeded or unavailable: trip temporary cooldown
+        // and fall back cleanly to memory/tmp/seed instead of crashing SSR with HTTP 500.
+        globalThis.__IZEM_BLOB_PAUSED_UNTIL__ = Date.now() + BLOB_COOLDOWN_MS
+        console.warn('Vercel Blob unavailable, falling back to local cache:', err?.message || err)
       }
     }
 
     if (!notFound && globalThis.__IZEM_PRIVILEGE_DB__) {
+      globalThis.__IZEM_PRIVILEGE_DB_TS__ = Date.now()
       return globalThis.__IZEM_PRIVILEGE_DB__
     }
 
-    const seeded = await buildSeedDatabase()
-    globalThis.__IZEM_PRIVILEGE_DB__ = seeded
-    await writeLocalDatabase(seeded)
-    return seeded
+    if (notFound) {
+      const seeded = await buildSeedDatabase()
+      globalThis.__IZEM_PRIVILEGE_DB__ = seeded
+      globalThis.__IZEM_PRIVILEGE_DB_TS__ = Date.now()
+      await writeLocalDatabase(seeded)
+      return seeded
+    }
   }
 
   if (globalThis.__IZEM_PRIVILEGE_DB__) {
@@ -813,6 +832,7 @@ async function readLocalDatabase(): Promise<PrivilegeDatabase> {
       const parsed = JSON.parse(raw) as PrivilegeDatabase
       if (parsed && Array.isArray(parsed.clients)) {
         globalThis.__IZEM_PRIVILEGE_DB__ = parsed
+        globalThis.__IZEM_PRIVILEGE_DB_TS__ = Date.now()
         return parsed
       }
     } catch {
@@ -822,12 +842,14 @@ async function readLocalDatabase(): Promise<PrivilegeDatabase> {
 
   const seeded = await buildSeedDatabase()
   globalThis.__IZEM_PRIVILEGE_DB__ = seeded
+  globalThis.__IZEM_PRIVILEGE_DB_TS__ = Date.now()
   await writeLocalDatabase(seeded)
   return seeded
 }
 
 async function writeLocalDatabase(db: PrivilegeDatabase): Promise<void> {
   globalThis.__IZEM_PRIVILEGE_DB__ = db
+  globalThis.__IZEM_PRIVILEGE_DB_TS__ = Date.now()
 
   if (hasVercelBlob()) {
     try {
@@ -838,10 +860,10 @@ async function writeLocalDatabase(db: PrivilegeDatabase): Promise<void> {
         allowOverwrite: true,
         contentType: 'application/json',
       })
-    } catch (err) {
-      console.error('Failed to persist privilege DB to Vercel Blob:', err)
+    } catch (err: any) {
+      globalThis.__IZEM_BLOB_PAUSED_UNTIL__ = Date.now() + BLOB_COOLDOWN_MS
+      console.warn('Vercel Blob write skipped (falling back to local tmp):', err?.message || err)
     }
-    return
   }
 
   const fs = await getFsModule()

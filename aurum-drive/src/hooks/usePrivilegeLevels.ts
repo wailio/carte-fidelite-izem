@@ -12,7 +12,7 @@ import {
 
 const SETTINGS_EVENT = 'izem:privilege-settings-updated'
 const SETTINGS_STORAGE_KEY = 'izem:privilege-settings-snapshot'
-const POLL_INTERVAL_MS = 5000
+const POLL_INTERVAL_MS = 30000
 
 let cachedSnapshot: PrivilegeLevelsSnapshot | null = null
 

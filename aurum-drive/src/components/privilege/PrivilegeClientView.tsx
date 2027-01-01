@@ -2157,7 +2157,7 @@ export function PrivilegeClientView({
 
     const intervalId = setInterval(() => {
       void syncFreshProfile()
-    }, 3000)
+    }, 12000)
 
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('focus', onFocusOrPageShow)

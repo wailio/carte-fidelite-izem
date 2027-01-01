@@ -23,9 +23,13 @@ export default async function CarteFidPage({
   let initialProfile = null
 
   if (token) {
-    const session = await verifyPrivilegeSessionToken(token)
-    if (session) {
-      initialProfile = await getClientSafeProfile(session.cid)
+    try {
+      const session = await verifyPrivilegeSessionToken(token)
+      if (session) {
+        initialProfile = await getClientSafeProfile(session.cid)
+      }
+    } catch (err) {
+      console.error('CarteFidPage session load fallback:', err)
     }
   }
 
