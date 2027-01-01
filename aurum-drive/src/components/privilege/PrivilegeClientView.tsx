@@ -45,6 +45,7 @@ import { PrivilegeHeroCardSurface } from '@/components/privilege/PrivilegeHeroCa
 import { PrivilegeGoogleReviewsMarquee } from '@/components/privilege/PrivilegeGoogleReviewsMarquee'
 import { PrivilegeBrandBackdrop } from '@/components/privilege/PrivilegeBrandBackdrop'
 import { PrivilegeFleetContent } from '@/components/privilege/PrivilegeFleetSheet'
+import { PRIVILEGE_GOOGLE_REVIEW_ITEMS } from '@/lib/privilege-reviews'
 import type { Vehicle } from '@/content/fleet'
 import {
   AnchoredBoxMetrics,
@@ -263,7 +264,7 @@ function HighlightTileIcon({
   icon: LevelHighlight['icon']
   color: string
 }) {
-  const props = { className: 'w-5 h-5', strokeWidth: 1.75, style: { color } }
+  const props = { className: 'w-[22px] h-[22px]', strokeWidth: 1.8, style: { color } }
   switch (icon) {
     case 'coffee':
       return <Coffee {...props} />
@@ -2042,6 +2043,7 @@ export function PrivilegeClientView({
   const [sheetBenefits, setSheetBenefits] = useState(false)
   const [sheetRentals, setSheetRentals] = useState(false)
   const [sheetReview, setSheetReview] = useState(false)
+  const [sheetAllReviews, setSheetAllReviews] = useState(false)
   const [sheetAssistance, setSheetAssistance] = useState(false)
   const [sheetFleet, setSheetFleet] = useState(false)
   const [selectedFleetVehicle, setSelectedFleetVehicle] = useState<Vehicle | null>(null)
@@ -2544,383 +2546,292 @@ export function PrivilegeClientView({
         autoCssTheme={forceTheme === 'auto'}
       />
 
-      <div className="relative z-10 w-full max-w-[430px] mx-auto px-4 pt-3.5 space-y-4">
-        {/* Top App Bar with whisper-thin hairline separator */}
-        <header
-          className={`flex items-center justify-between gap-2.5 pb-3 border-b ${
-            isDark ? 'border-white/[0.07]' : 'border-black/[0.055]'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-              style={{
-                background: isDark
-                  ? 'linear-gradient(145deg, #106F7C 0%, #09454E 100%)'
-                  : 'linear-gradient(145deg, #0D8191 0%, #095863 100%)',
-                boxShadow: isDark
-                  ? '0 0 0 1px rgba(255, 255, 255, 0.08)'
-                  : '0 1px 3px rgba(0, 0, 0, 0.12)',
-              }}
-            >
+      <div className="relative z-10 w-full max-w-[430px] mx-auto px-5 pt-3.5 pb-2 space-y-8">
+        {/* Top Block: App Bar + Greeting + Hero Card (12px internal rhythm) */}
+        <div className="space-y-4">
+          <header
+            className={`flex items-center justify-between gap-2 pb-3 border-b ${
+              isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
               <MetallicLionEmblem
-                level={activeProfile.level}
-                width={26}
-                height={18}
+                level="silver"
+                surface={isDark ? 'card' : 'light'}
+                width={38}
+                height={24}
               />
-            </div>
-            <div className="min-w-0">
+              <span
+                aria-hidden="true"
+                className={`w-px h-5 shrink-0 ${
+                  isDark ? 'bg-white/[0.14]' : 'bg-black/[0.12]'
+                }`}
+              />
               <p
-                className={`text-[13px] font-extrabold tracking-wide leading-tight truncate ${
+                className={`text-[13.5px] font-extrabold tracking-wide leading-tight truncate ${
                   isDark ? 'text-[#F2F2F7]' : 'text-[#0F172A]'
                 }`}
               >
-                IZEM{' '}
-                <span className={isDark ? 'text-[#4FAFC0]' : 'text-[#0B7584]'}>
-                  MOTORS
-                </span>
-              </p>
-              <p
-                className={`text-[11px] font-medium leading-tight truncate ${
-                  isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
-                }`}
-              >
-                Aéroport d&apos;Alger
+                IZEM MOTORS
               </p>
             </div>
-          </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedFleetVehicle(null)
-                setSheetFleet(true)
-                if (!isMockup) {
-                  fetch('/api/fleet', { cache: 'no-store' })
-                    .then((r) => (r.ok ? r.json() : null))
-                    .then((rows) => {
-                      if (Array.isArray(rows)) {
-                        const map: Record<number, 'available' | 'rented'> = {}
-                        for (const item of rows) {
-                          if (typeof item?.id === 'number' && (item.status === 'available' || item.status === 'rented')) {
-                            map[item.id] = item.status
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedFleetVehicle(null)
+                  setSheetFleet(true)
+                  if (!isMockup) {
+                    fetch('/api/fleet', { cache: 'no-store' })
+                      .then((r) => (r.ok ? r.json() : null))
+                      .then((rows) => {
+                        if (Array.isArray(rows)) {
+                          const map: Record<number, 'available' | 'rented'> = {}
+                          for (const item of rows) {
+                            if (typeof item?.id === 'number' && (item.status === 'available' || item.status === 'rented')) {
+                              map[item.id] = item.status
+                            }
                           }
+                          setLiveFleetStatus(map)
                         }
-                        setLiveFleetStatus(map)
-                      }
-                    })
-                    .catch(() => {})
-                }
-              }}
-              title="Découvrir les véhicules disponibles"
-              aria-label="Voir la flotte disponible"
-              className={`inline-flex items-center gap-1.5 py-1.5 px-1 text-[13px] font-semibold tracking-tight cursor-pointer active:opacity-45 transition-opacity shrink-0 ${
-                isDark ? 'text-[#6CC1CE] hover:text-[#8CD6E2]' : 'text-[#0B7584] hover:text-[#085A66]'
-              }`}
-            >
-              <Car className="w-4 h-4" strokeWidth={2.1} />
-              <span>Flotte</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={openProfileSheet}
-              title="Mon compte Privilège"
-              aria-label="Ouvrir mon profil"
-              className={`inline-flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border cursor-pointer active:scale-[0.96] transition-transform shrink-0 ${
-                isDark
-                  ? 'bg-[#18191C] border-white/[0.08] hover:bg-[#222428]'
-                  : 'bg-white border-black/[0.06] shadow-2xs hover:bg-black/[0.02]'
-              }`}
-            >
-              <span
-                className={`w-7 h-7 rounded-full text-white text-[11px] font-bold flex items-center justify-center ${
-                  isDark ? 'bg-[#2A2D34]' : 'bg-[#0F172A]'
+                      })
+                      .catch(() => {})
+                  }
+                }}
+                title="Découvrir les véhicules disponibles"
+                aria-label="Voir la flotte disponible"
+                className={`inline-flex items-center gap-1.5 py-1.5 px-1 text-[13px] font-semibold tracking-tight cursor-pointer active:opacity-45 transition-opacity shrink-0 ${
+                  isDark ? 'text-[#57C5D6] hover:text-[#7AD8E6]' : 'text-[#0B7584] hover:text-[#085A66]'
                 }`}
               >
-                {activeProfile.initials}
-              </span>
-              <span
-                className={`text-[12px] font-semibold ${
+                <Car className="w-4 h-4" strokeWidth={2} />
+                <span>Flotte</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={openProfileSheet}
+                title="Mon compte Privilège"
+                aria-label="Ouvrir mon profil"
+                className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full border cursor-pointer active:scale-[0.96] transition-transform shrink-0 ${
+                  isDark
+                    ? 'bg-[#17181C] border-white/[0.1] hover:bg-[#212329]'
+                    : 'bg-white border-black/[0.08] shadow-2xs hover:bg-black/[0.02]'
+                }`}
+              >
+                <span
+                  className={`w-7 h-7 rounded-full text-[11px] font-bold flex items-center justify-center ${
+                    isDark
+                      ? 'bg-[#25272E] text-[#F2F2F7]'
+                      : 'bg-[#0F172A] text-white'
+                  }`}
+                >
+                  {activeProfile.initials}
+                </span>
+                <span
+                  className={`text-[12px] font-semibold ${
+                    isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+                  }`}
+                >
+                  Profil
+                </span>
+              </button>
+            </div>
+          </header>
+
+          {/* Greeting + Main Hero Card (12px internal gap) */}
+          <div className="space-y-3">
+            <section>
+              <p
+                className={`text-[13.5px] font-medium ${
+                  isDark ? 'text-[#8E929B]' : 'text-[#6B7280]'
+                }`}
+              >
+                Bonjour, {activeProfile.firstName}
+              </p>
+              <h1
+                className={`text-[24px] font-bold tracking-tight leading-[1.15] mt-0.5 ${
                   isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
                 }`}
               >
-                Profil
-              </span>
-            </button>
+                Votre niveau est{' '}
+                <span style={{ color: tierAccentColor }}>{def.name}</span>
+              </h1>
+            </section>
+
+            {/* Blurred Metallic Card Backdrop Hero Container — Clickable for smooth in-place zoom inspect */}
+            <div className="relative">
+              {isDark && (
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -inset-x-2 -top-1 -bottom-3 rounded-[30px] transition-opacity duration-200 ${
+                    zoomedCardOpen || zoomModalMounted || upgradeCeremonyOpen
+                      ? 'opacity-0'
+                      : 'opacity-100'
+                  }`}
+                  style={{
+                    background:
+                      'radial-gradient(ellipse 84% 62% at 50% 64%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 48%, transparent 76%)',
+                    filter: 'blur(14px)',
+                  }}
+                />
+              )}
+
+              <section
+                ref={heroCardRef}
+                aria-label="Ma carte Privilège"
+                role="button"
+                tabIndex={0}
+                onClick={() => setZoomedCardOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setZoomedCardOpen(true)
+                  }
+                }}
+                className={`relative rounded-[24px] overflow-hidden p-4 cursor-pointer active:scale-[0.985] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] ${
+                  zoomedCardOpen || zoomModalMounted || upgradeCeremonyOpen
+                    ? 'opacity-0 pointer-events-none'
+                    : 'opacity-100'
+                }`}
+                style={{
+                  backgroundImage: def.colors.clientFrameBg,
+                  border: isDark
+                    ? '1px solid rgba(255, 255, 255, 0.13)'
+                    : `1px solid ${def.colors.clientFrameBorder}`,
+                  boxShadow: isDark
+                    ? '0 16px 36px -14px rgba(0, 0, 0, 0.8), 0 8px 24px -10px rgba(255, 255, 255, 0.075)'
+                    : '0 14px 34px -12px rgba(15, 23, 42, 0.36)',
+                }}
+              >
+                <PrivilegeHeroCardSurface
+                  level={activeProfile.level}
+                  fullName={activeProfile.fullName}
+                  pointsBalance={activeProfile.pointsBalance}
+                  nextLevel={activeProfile.nextLevel}
+                  nextThreshold={activeProfile.nextThreshold}
+                  progressPercent={activeProfile.progressPercent}
+                  pointsToNext={activeProfile.pointsToNext}
+                  rightAction={
+                    !isMockup ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (onReplayCardIntro) {
+                            onReplayCardIntro(activeProfile)
+                          } else {
+                            setIntroMode('replay')
+                          }
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/15 text-[10.5px] font-semibold text-white/95 shrink-0 cursor-pointer active:scale-[0.95] transition-[transform,background-color] duration-150 ease-out"
+                      >
+                        Carte 3D
+                      </button>
+                    ) : undefined
+                  }
+                />
+              </section>
+            </div>
           </div>
-        </header>
-
-        {/* Greeting */}
-        <section className="pt-0.5">
-          <p
-            className={`text-[13.5px] font-medium ${
-              isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
-            }`}
-          >
-            Bonjour, {activeProfile.firstName}
-          </p>
-          <h1
-            className={`text-[24px] font-bold tracking-tight leading-[1.15] mt-0.5 ${
-              isDark ? 'text-[#F9FAFB]' : 'text-[#111827]'
-            }`}
-          >
-            Votre niveau est{' '}
-            <span style={{ color: tierAccentColor }}>{def.name}</span>
-          </h1>
-        </section>
-
-        {/* Blurred Metallic Card Backdrop Hero Container — Clickable for smooth in-place zoom inspect */}
-        <div className="relative">
-          {/* Very subtle soft white studio lift underneath the hero card in dark mode */}
-          {isDark && (
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute -inset-x-2 -top-1 -bottom-3 rounded-[30px] transition-opacity duration-200 ${
-                zoomedCardOpen || zoomModalMounted || upgradeCeremonyOpen
-                  ? 'opacity-0'
-                  : 'opacity-100'
-              }`}
-              style={{
-                background:
-                  'radial-gradient(ellipse 84% 62% at 50% 64%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.03) 48%, transparent 76%)',
-                filter: 'blur(14px)',
-              }}
-            />
-          )}
-
-          <section
-            ref={heroCardRef}
-            aria-label="Ma carte Privilège"
-            role="button"
-            tabIndex={0}
-            onClick={() => setZoomedCardOpen(true)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                setZoomedCardOpen(true)
-              }
-            }}
-            className={`relative rounded-[24px] overflow-hidden p-4 cursor-pointer active:scale-[0.985] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B7584] ${
-              zoomedCardOpen || zoomModalMounted || upgradeCeremonyOpen
-                ? 'opacity-0 pointer-events-none'
-                : 'opacity-100'
-            }`}
-            style={{
-              backgroundImage: def.colors.clientFrameBg,
-              border: isDark
-                ? '1px solid rgba(255, 255, 255, 0.13)'
-                : `1px solid ${def.colors.clientFrameBorder}`,
-              boxShadow: isDark
-                ? '0 16px 36px -14px rgba(0, 0, 0, 0.8), 0 8px 24px -10px rgba(255, 255, 255, 0.075)'
-                : '0 14px 34px -12px rgba(15, 23, 42, 0.36)',
-            }}
-          >
-            <PrivilegeHeroCardSurface
-              level={activeProfile.level}
-              fullName={activeProfile.fullName}
-              pointsBalance={activeProfile.pointsBalance}
-              nextLevel={activeProfile.nextLevel}
-              nextThreshold={activeProfile.nextThreshold}
-              progressPercent={activeProfile.progressPercent}
-              pointsToNext={activeProfile.pointsToNext}
-              rightAction={
-                !isMockup ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (onReplayCardIntro) {
-                        onReplayCardIntro(activeProfile)
-                      } else {
-                        setIntroMode('replay')
-                      }
-                    }}
-                    className="px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/15 text-[10.5px] font-semibold text-white/95 shrink-0 cursor-pointer active:scale-[0.95] transition-[transform,background-color] duration-150 ease-out"
-                  >
-                    Carte 3D
-                  </button>
-                ) : undefined
-              }
-            />
-          </section>
         </div>
 
-        {/* Unified Tier & 3 Features Sculpted Metallic Container (Niveau [Level] above 3 nested sub-cards) */}
+        {/* SECTION 2: Vos avantages — Clean open 3-icon row + Voir tout (opens all benefits) */}
         <section
-          aria-label={`Niveau ${def.name} et aperçu de vos avantages`}
-          className="relative isolate rounded-[24px] overflow-hidden"
-          style={{
-            backgroundImage: shellStyle.surfaceBg,
-            boxShadow: shellStyle.outerShadow,
-          }}
+          aria-label={`Vos avantages ${def.name}`}
+          className="space-y-3"
         >
-          {/* Directional Apple metallic perimeter bevel (mask-composite exclude: sharp specular top/corner, soft grey falloff) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-[inherit] p-[1.5px] z-20"
-            style={{
-              background: shellStyle.wallGradient,
-              WebkitMask:
-                'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-              WebkitMaskComposite: 'xor',
-              maskComposite: 'exclude',
-            }}
-          />
-
-          {/* Top-left Apple studio specular corner glint */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-0 w-24 h-24 rounded-tl-[24px] z-10"
-            style={{ background: shellStyle.cornerFlare }}
-          />
-
-          {/* Subtle upper catchlight hairline */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-6 right-10 h-px z-20"
-            style={{ background: shellStyle.topCatchlight }}
-          />
-
-          {/* Top Half: Niveau [Silver/Gold/Platinum] Summary Trigger (shares upper & side metallic walls seamlessly) */}
-          <button
-            type="button"
-            onClick={() => setSheetBenefits(true)}
-            className={`relative z-10 w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:opacity-80 transition-[background-color,opacity] duration-150 cursor-pointer ${
-              isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-white/40'
-            }`}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div
-                className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-2xs"
-                style={{
-                  backgroundColor: tierBadgeBg,
-                  color: tierBadgeText,
-                  border: `1px solid ${tierBadgeBorder}`,
-                }}
-              >
-                <Award className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p
-                  className={`text-[14px] font-bold leading-tight ${
-                    isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
-                  }`}
-                >
-                  Niveau {def.name}
-                </p>
-                <p
-                  className={`text-[12px] mt-0.5 truncate ${
-                    isDark ? 'text-[#9CA3AF]' : 'text-[#6B7280]'
-                  }`}
-                >
-                  {def.benefits.length} avantages actifs sur votre carte
-                </p>
-              </div>
-            </div>
-            <ChevronRight
-              className={`w-4 h-4 shrink-0 ${
-                isDark ? 'text-[#6B7280]' : 'text-[#9CA3AF]'
-              }`}
-            />
-          </button>
-
-          {/* Whisper-thin barely visible divider between Niveau header and the feature sub-shapes */}
-          {def.highlights.length > 0 && (
-            <>
-              <div
-                aria-hidden="true"
-                className="relative z-10 mx-3.5 h-px"
-                style={{
-                  background: isDark
-                    ? 'linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.085) 18%, rgba(255, 255, 255, 0.085) 82%, transparent 100%)'
-                    : 'linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.065) 18%, rgba(15, 23, 42, 0.065) 82%, transparent 100%)',
-                }}
-              />
-
-              {/* Bottom Half: Nested Feature Sub-Shapes Inside the Main Container */}
-              <div
-                className={`relative z-10 grid gap-2 p-2.5 ${
-                  def.highlights.length === 1
-                    ? 'grid-cols-1'
-                    : def.highlights.length === 2
-                      ? 'grid-cols-2'
-                      : 'grid-cols-3'
-                }`}
-              >
-                {def.highlights.map((h) => (
-                  <button
-                    key={h.id}
-                    type="button"
-                    onClick={() => setSheetBenefits(true)}
-                    style={{
-                      backgroundColor: shellStyle.subCardBg,
-                      border: `1px solid ${shellStyle.subCardBorder}`,
-                      boxShadow: isDark
-                        ? '0 4px 12px -2px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.06) inset'
-                        : '0 2px 8px -2px rgba(15, 23, 42, 0.05), 0 1px 0 rgba(255, 255, 255, 0.9) inset',
-                    }}
-                    className={`rounded-[16px] px-2 py-3 flex flex-col items-center justify-center text-center gap-1.5 min-h-[80px] active:scale-[0.96] transition-[transform,filter,background-color] duration-150 ease-out cursor-pointer ${
-                      isDark ? 'hover:brightness-115' : 'hover:bg-white'
-                    }`}
-                  >
-                    <HighlightTileIcon icon={h.icon} color={tierAccentColor} />
-                    <span
-                      className={`text-[11.5px] font-semibold leading-[1.2] break-words ${
-                        isDark ? 'text-[#F3F4F6]' : 'text-[#111827]'
-                      }`}
-                    >
-                      {h.label}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
-
-        {/* Historique de locations — Open editorial list directly on canvas (no outer box) */}
-        <button
-          type="button"
-          aria-label="Historique de locations"
-          onClick={() => setSheetRentals(true)}
-          className="w-full text-left px-1 py-1 active:opacity-75 transition-opacity duration-150 cursor-pointer group"
-        >
-          <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center justify-between gap-2">
             <h2
-              className={`text-[14.5px] font-bold tracking-tight ${
+              className={`text-[16px] font-bold tracking-tight ${
                 isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
               }`}
             >
-              Historique de locations
+              Vos avantages
             </h2>
-            {activeProfile.rentals.length > 0 ? (
-              <span
-                className={`inline-flex items-center gap-1 text-[11.5px] font-semibold shrink-0 ${
-                  isDark
-                    ? 'text-[#7AD0DD] group-hover:text-[#98DCE6]'
-                    : 'text-[#0B7584] group-hover:text-[#085B67]'
-                }`}
-              >
-                Voir tout ({activeProfile.rentals.length})
-                <ChevronRight className="w-3.5 h-3.5" />
+            <button
+              type="button"
+              onClick={() => setSheetBenefits(true)}
+              className={`inline-flex items-center gap-0.5 text-[13px] font-semibold cursor-pointer active:opacity-65 transition-opacity ${
+                isDark
+                  ? 'text-[#57C5D6] hover:text-[#7AD8E6]'
+                  : 'text-[#0B7584] hover:text-[#085A66]'
+              }`}
+            >
+              <span>Voir tout</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {def.highlights.length > 0 && (
+            <div
+              className={`grid gap-3 pt-0.5 ${
+                def.highlights.length === 1
+                  ? 'grid-cols-1'
+                  : def.highlights.length === 2
+                    ? 'grid-cols-2'
+                    : 'grid-cols-3'
+              }`}
+            >
+              {def.highlights.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => setSheetBenefits(true)}
+                  className={`flex flex-col items-center justify-center text-center gap-2 py-2 px-1 rounded-2xl active:scale-[0.96] transition-[transform,background-color] duration-150 cursor-pointer ${
+                    isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-black/[0.03]'
+                  }`}
+                >
+                  <HighlightTileIcon icon={h.icon} color={tierAccentColor} />
+                  <span
+                    className={`text-[12px] font-semibold leading-[1.25] break-words ${
+                      isDark ? 'text-[#E5E7EB]' : 'text-[#111827]'
+                    }`}
+                  >
+                    {h.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* SECTION 3: Vos locations — Open editorial list with Voir tout (N) */}
+        <section aria-label="Vos locations" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              className={`text-[16px] font-bold tracking-tight ${
+                isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+              }`}
+            >
+              Vos locations
+            </h2>
+            <button
+              type="button"
+              aria-label="Voir tout l'historique de locations"
+              onClick={() => setSheetRentals(true)}
+              className={`inline-flex items-center gap-0.5 text-[13px] font-semibold cursor-pointer active:opacity-65 transition-opacity tnum ${
+                isDark
+                  ? 'text-[#57C5D6] hover:text-[#7AD8E6]'
+                  : 'text-[#0B7584] hover:text-[#085A66]'
+              }`}
+            >
+              <span>
+                {activeProfile.rentals.length > 0
+                  ? `Voir tout (${activeProfile.rentals.length})`
+                  : 'Voir tout'}
               </span>
-            ) : (
-              <ChevronRight
-                className={`w-4 h-4 shrink-0 ${
-                  isDark ? 'text-[#6E727A]' : 'text-[#9CA3AF]'
-                }`}
-              />
-            )}
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
 
           {recentRentals.length === 0 ? (
-            <div
-              className={`py-4 text-center rounded-xl border border-dashed ${
-                isDark
-                  ? 'border-white/[0.09]'
-                  : 'border-black/10'
+            <button
+              type="button"
+              onClick={() => setSheetRentals(true)}
+              className={`w-full py-4 text-center rounded-xl border border-dashed cursor-pointer ${
+                isDark ? 'border-white/[0.1]' : 'border-black/10'
               }`}
             >
               <p
@@ -2930,22 +2841,20 @@ export function PrivilegeClientView({
               >
                 Aucune location enregistrée pour le moment.
               </p>
-            </div>
+            </button>
           ) : (
-            <div
-              className={`divide-y ${
-                isDark ? 'divide-white/[0.065]' : 'divide-black/[0.055]'
-              }`}
-            >
+            <div className="space-y-3">
               {recentRentals.map((r) => (
-                <div
+                <button
                   key={r.id}
-                  className="w-full text-left flex items-center gap-3 py-2.5"
+                  type="button"
+                  onClick={() => setSheetRentals(true)}
+                  className="w-full text-left flex items-center gap-3 py-0.5 active:opacity-75 transition-opacity cursor-pointer"
                 >
                   <div
-                    className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                    className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
                       isDark
-                        ? 'bg-[#18191C] border-white/[0.08] text-[#6CC1CE]'
+                        ? 'bg-[#17181C] border-white/[0.08] text-[#57C5D6]'
                         : 'bg-white border-black/[0.06] text-[#0B7584] shadow-2xs'
                     }`}
                   >
@@ -2953,14 +2862,14 @@ export function PrivilegeClientView({
                   </div>
                   <div className="flex-1 min-w-0">
                     <p
-                      className={`text-[13.5px] font-semibold truncate ${
+                      className={`text-[14px] font-semibold truncate ${
                         isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
                       }`}
                     >
                       {r.carName}
                     </p>
                     <p
-                      className={`text-[11px] flex items-center gap-1 mt-0.5 truncate ${
+                      className={`text-[11.5px] flex items-center gap-1 mt-0.5 truncate ${
                         isDark ? 'text-[#8E929B]' : 'text-[#6B7280]'
                       }`}
                     >
@@ -2971,178 +2880,207 @@ export function PrivilegeClientView({
                     </p>
                   </div>
                   <span
-                    className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold shrink-0 tnum ${
+                    className={`px-3 py-1 rounded-full text-[12px] font-bold shrink-0 tnum ${
                       isDark
-                        ? 'bg-[#0B7584]/16 text-[#7AD0DD]'
+                        ? 'bg-[#0B7584]/20 text-[#6CC1CE] border border-[#0B7584]/25'
                         : 'bg-[#E6F7F4] text-[#0B7584]'
                     }`}
                   >
                     {r.pointsEarned !== null ? `+${r.pointsEarned} pts` : 'Validée'}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           )}
-        </button>
+        </section>
 
-        {/* Unified Google Reviews Card: Top Interactive Header + Embedded Inner-Fading Marquee */}
-        <section
-          aria-label="Avis Google IZEM MOTORS"
-          className={`w-full rounded-[20px] border overflow-hidden ${
-            isDark
-              ? 'bg-[#18191C] border-white/[0.07]'
-              : 'bg-white border-black/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.03)]'
-          }`}
-        >
-          <button
-            type="button"
-            aria-label="Avis Google IZEM MOTORS"
-            onClick={() => {
-              if (reviewRedirectTimerRef.current) {
-                clearTimeout(reviewRedirectTimerRef.current)
-                reviewRedirectTimerRef.current = null
-              }
-              setSelectedStar(activeProfile.googleReviewRating || 5)
-              setReviewComment('')
-              setReviewStep('compose')
-              setReviewCopied(false)
-              setSheetReview(true)
-            }}
-            className={`w-full text-left p-4 flex items-center justify-between gap-2.5 active:opacity-80 transition-[background-color,opacity] cursor-pointer ${
-              isDark ? 'hover:bg-white/[0.025]' : 'hover:bg-black/[0.015]'
+        {/* SECTION 4: Avis de nos clients (Google 4,9 + finger-swipeable cards + Laisser un avis + Voir tous les avis) */}
+        <section aria-label="Avis de nos clients" className="space-y-3">
+          <h2
+            className={`text-[16px] font-bold tracking-tight ${
+              isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
             }`}
           >
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <div
-                className={`w-11 h-11 rounded-[14px] border flex items-center justify-center shrink-0 ${
-                  isDark
-                    ? 'bg-[#222428] border-white/[0.06]'
-                    : 'bg-white border-black/[0.06] shadow-2xs'
-                }`}
-              >
-                <GoogleLogoSvg />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p
-                  className={`text-[13px] font-bold leading-snug ${
+            Avis de nos clients
+          </h2>
+
+          {/* Google 4,9 Summary Header */}
+          <div className="flex items-center gap-3.5">
+            <div className="shrink-0">
+              <GoogleLogoSvg />
+            </div>
+            <span
+              aria-hidden="true"
+              className={`w-px h-9 shrink-0 ${
+                isDark ? 'bg-white/[0.15]' : 'bg-black/[0.12]'
+              }`}
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`text-[22px] font-extrabold leading-none tnum ${
                     isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
                   }`}
                 >
-                  Avis Google · IZEM MOTORS
-                </p>
-                <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                  <span
-                    className={`text-[13px] font-bold tnum ${
-                      isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
-                    }`}
-                  >
-                    {PRIVILEGE_GOOGLE_REVIEWS.rating}
-                  </span>
-                  <div className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
-                    {[0, 1, 2, 3, 4].map((i) => (
-                      <Star
-                        key={i}
-                        className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]"
-                      />
-                    ))}
-                  </div>
-                  <span
-                    className={`text-[11px] tnum whitespace-nowrap ${
-                      isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
-                    }`}
-                  >
-                    ({PRIVILEGE_GOOGLE_REVIEWS.verifiedCount} avis vérifiés)
-                  </span>
+                  {PRIVILEGE_GOOGLE_REVIEWS.rating}
+                </span>
+                <div className="flex items-center gap-0.5 shrink-0" aria-label="5 étoiles sur 5">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <Star
+                      key={i}
+                      className="w-4 h-4 fill-[#F59E0B] text-[#F59E0B]"
+                    />
+                  ))}
                 </div>
               </div>
+              <p
+                className={`text-[12px] mt-1 tnum ${
+                  isDark ? 'text-[#8E929B]' : 'text-[#6B7280]'
+                }`}
+              >
+                {PRIVILEGE_GOOGLE_REVIEWS.verifiedCount} avis sur Google
+              </p>
             </div>
+          </div>
 
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold shrink-0 ${
+          {/* Pure Finger-Swipeable Large Review Cards (NO auto-scroll) */}
+          <PrivilegeGoogleReviewsMarquee isDark={isDark} />
+
+          {/* Action Row: Laisser un avis + Voir tous les avis */}
+          <div className="flex items-center justify-between gap-3 pt-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (reviewRedirectTimerRef.current) {
+                  clearTimeout(reviewRedirectTimerRef.current)
+                  reviewRedirectTimerRef.current = null
+                }
+                setSelectedStar(activeProfile.googleReviewRating || 5)
+                setReviewComment('')
+                setReviewStep('compose')
+                setReviewCopied(false)
+                setSheetReview(true)
+              }}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[13px] font-semibold text-white cursor-pointer active:scale-[0.97] transition-transform ${
                 isDark
-                  ? 'bg-[#0B7584]/18 text-[#7AD0DD]'
-                  : 'bg-[#EBF8FB] text-[#0B7584]'
+                  ? 'bg-[#0D7A89] hover:bg-[#0F8C9D]'
+                  : 'bg-[#0B7584] hover:bg-[#09626F]'
               }`}
             >
               {activeProfile.googleReviewStatus === 'declared_published' ? (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  Publié
+                  <span>Avis publié</span>
                 </>
               ) : (
                 <>
-                  <Pencil className="w-3 h-3" />
-                  Noter
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Laisser un avis</span>
                 </>
               )}
-            </span>
-          </button>
+            </button>
 
-          {/* Hairline divider inside the unified Avis Google shape */}
-          <div
-            aria-hidden="true"
-            className="mx-3.5 h-px"
-            style={{
-              background: isDark
-                ? 'linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.07) 18%, rgba(255, 255, 255, 0.07) 82%, transparent 100%)'
-                : 'linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.06) 18%, rgba(15, 23, 42, 0.06) 82%, transparent 100%)',
-            }}
-          />
-
-          {/* Embedded Reviews Marquee fading cleanly at the card's own left/right borders */}
-          <div className="px-2.5 pt-2.5 pb-3">
-            <PrivilegeGoogleReviewsMarquee
-              embedded
-              reducedMotion={reducedMotion}
-              isDark={isDark}
-            />
+            <button
+              type="button"
+              onClick={() => setSheetAllReviews(true)}
+              className={`inline-flex items-center gap-0.5 text-[13px] font-semibold cursor-pointer active:opacity-65 transition-opacity ${
+                isDark
+                  ? 'text-[#57C5D6] hover:text-[#7AD8E6]'
+                  : 'text-[#0B7584] hover:text-[#085A66]'
+              }`}
+            >
+              <span>Voir tous les avis</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </section>
 
-        {/* Assistance 24/7 — Minimal understated text link bar (no card shape, no square icon box) */}
-        <section
-          aria-label="Assistance 24/7 IZEM MOTORS"
-          className="px-2 pt-1.5 pb-1 flex items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <Phone
-              className={`w-3.5 h-3.5 shrink-0 ${
-                isDark ? 'text-[#38BDD0]' : 'text-[#0B7584]'
-              }`}
-              strokeWidth={2}
-            />
-            <div className="min-w-0">
-              <p
-                className={`text-[11.5px] font-semibold leading-tight truncate ${
-                  isDark ? 'text-[#D1D5DB]' : 'text-[#4B5563]'
+        {/* SECTION 5: Assistance 24/7 + Brand Footer */}
+        <footer className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Phone
+                className={`w-4 h-4 shrink-0 ${
+                  isDark ? 'text-[#57C5D6]' : 'text-[#0B7584]'
+                }`}
+                strokeWidth={2}
+              />
+              <div className="min-w-0">
+                <p
+                  className={`text-[13px] font-bold leading-tight truncate ${
+                    isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+                  }`}
+                >
+                  Assistance 24/7
+                </p>
+                <p
+                  className={`text-[11px] leading-tight truncate mt-0.5 ${
+                    isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
+                  }`}
+                >
+                  {activeProfile.level === 'platinum'
+                    ? 'Ligne prioritaire · Aéroport d’Alger'
+                    : 'Agent dédié à l’Aéroport d’Alger'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSheetAssistance(true)}
+                className={`text-[12.5px] font-semibold cursor-pointer active:opacity-65 transition-opacity py-1 ${
+                  isDark ? 'text-[#57C5D6]' : 'text-[#0B7584]'
                 }`}
               >
-                Assistance 24/7 IZEM MOTORS
-              </p>
-              <p
-                className={`text-[10.5px] leading-tight truncate mt-0.5 ${
-                  isDark ? 'text-[#8E98A6]' : 'text-[#6B7280]'
+                Appeler
+              </button>
+              <span
+                aria-hidden="true"
+                className={`w-px h-3.5 ${
+                  isDark ? 'bg-white/[0.15]' : 'bg-black/[0.12]'
+                }`}
+              />
+              <a
+                href={`https://wa.me/${formatPhoneWhatsApp(PRIVILEGE_CONTACT_NUMBERS[0])}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex items-center gap-1 text-[12.5px] font-semibold active:opacity-65 transition-opacity py-1 ${
+                  isDark ? 'text-[#57C5D6]' : 'text-[#0B7584]'
                 }`}
               >
-                {activeProfile.level === 'platinum'
-                  ? 'Ligne prioritaire · Aéroport d’Alger'
-                  : 'Agent dédié à l’Aéroport d’Alger'}
-              </p>
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
+              </a>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSheetAssistance(true)}
-            className={`text-[12px] font-semibold underline underline-offset-4 shrink-0 cursor-pointer active:opacity-70 transition-opacity py-1 ${
-              isDark
-                ? 'text-[#5ED3E6] decoration-[#38BDD0]/70 hover:decoration-[#5ED3E6]'
-                : 'text-[#0B7584] decoration-[#0B7584]/75 hover:decoration-[#0B7584]'
+          <div
+            className={`pt-3.5 border-t flex items-center justify-center gap-3 ${
+              isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'
             }`}
           >
-            Appeler
-          </button>
-        </section>
+            <MetallicLionEmblem
+              level="silver"
+              surface={isDark ? 'card' : 'light'}
+              width={32}
+              height={20}
+            />
+            <span
+              aria-hidden="true"
+              className={`w-px h-3.5 shrink-0 ${
+                isDark ? 'bg-white/[0.15]' : 'bg-black/[0.12]'
+              }`}
+            />
+            <p
+              className={`text-[11.5px] font-medium ${
+                isDark ? 'text-[#7E828A]' : 'text-[#6B7280]'
+              }`}
+            >
+              Plus qu&apos;une location. Un privilège.
+            </p>
+          </div>
+        </footer>
       </div>
 
       {/* SHEET 1: Tier Benefits Sheet */}
@@ -3677,6 +3615,110 @@ export function PrivilegeClientView({
             setSheetAssistance(true)
           }}
         />
+      </IosSheetWrapper>
+
+      {/* SHEET 4C: Tous les avis Google (89 avis vérifiés) */}
+      <IosSheetWrapper
+        open={sheetAllReviews}
+        onClose={() => setSheetAllReviews(false)}
+        title={`Tous les avis (${PRIVILEGE_GOOGLE_REVIEWS.verifiedCount})`}
+        contained={isMockup}
+        reducedMotion={reducedMotion}
+        isDark={isDark}
+      >
+        <div className="space-y-3">
+          <div
+            className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 ${
+              isDark
+                ? 'bg-[#222428] border-white/[0.06]'
+                : 'bg-[#F8FAFC] border-black/[0.05]'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <GoogleLogoSvg />
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`text-[17px] font-extrabold tnum ${
+                      isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+                    }`}
+                  >
+                    {PRIVILEGE_GOOGLE_REVIEWS.rating}
+                  </span>
+                  <div className="flex items-center gap-0.5" aria-hidden="true">
+                    {[0, 1, 2, 3, 4].map((s) => (
+                      <Star key={s} className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                    ))}
+                  </div>
+                </div>
+                <p className={`text-[11px] tnum ${isDark ? 'text-[#8E929B]' : 'text-[#6B7280]'}`}>
+                  {PRIVILEGE_GOOGLE_REVIEWS.verifiedCount} avis vérifiés · IZEM MOTORS
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSheetAllReviews(false)
+                setSelectedStar(activeProfile.googleReviewRating || 5)
+                setReviewComment('')
+                setReviewStep('compose')
+                setReviewCopied(false)
+                setSheetReview(true)
+              }}
+              className="px-3 py-1.5 rounded-full bg-[#0B7584] hover:bg-[#09626F] text-white text-[11.5px] font-semibold shrink-0 cursor-pointer"
+            >
+              Laisser un avis
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            {PRIVILEGE_GOOGLE_REVIEW_ITEMS.map((item) => (
+              <article
+                key={item.id}
+                className={`rounded-2xl border p-3.5 space-y-2 ${
+                  isDark
+                    ? 'bg-[#222428] border-white/[0.06]'
+                    : 'bg-[#F8FAFC] border-black/[0.05]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 border ${
+                        isDark
+                          ? 'bg-[#17181C] border-white/[0.1] text-[#E5E7EB]'
+                          : 'bg-white border-black/[0.08] text-[#111827]'
+                      }`}
+                    >
+                      {item.initial}
+                    </span>
+                    <span
+                      className={`text-[12.5px] font-bold truncate ${
+                        isDark ? 'text-[#F2F2F7]' : 'text-[#111827]'
+                      }`}
+                    >
+                      {item.author}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-0.5 shrink-0" aria-label="5 étoiles">
+                    {[0, 1, 2, 3, 4].map((s) => (
+                      <Star key={s} className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
+                    ))}
+                  </div>
+                </div>
+                <p
+                  className={`text-[12.5px] leading-relaxed ${
+                    isDark ? 'text-[#D1D5DB]' : 'text-[#374151]'
+                  }`}
+                >
+                  «&nbsp;{item.text}&nbsp;»
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
       </IosSheetWrapper>
 
       {/* SHEET 5: Client Account / Profile Space (Info + 2-choice inline row + Sub-views + Bottom Logout) */}
