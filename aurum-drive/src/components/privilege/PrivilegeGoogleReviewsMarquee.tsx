@@ -48,10 +48,12 @@ export function PrivilegeGoogleReviewsMarquee({
     >
       <style>{`.priv-reviews-swipe::-webkit-scrollbar{display:none;}`}</style>
       <div
-        className="priv-reviews-swipe flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory px-5 py-1 select-none"
+        className="priv-reviews-swipe flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory px-5 scroll-px-5 py-1 select-none"
         style={{
           scrollbarWidth: 'none',
           msOverflowStyle: 'none',
+          scrollPaddingLeft: '20px',
+          scrollPaddingRight: '20px',
           touchAction: 'pan-x pan-y',
           WebkitOverflowScrolling: 'touch',
         }}
@@ -59,7 +61,7 @@ export function PrivilegeGoogleReviewsMarquee({
         {orderedReviews.map((item) => (
           <article
             key={item.id}
-            className={`relative w-[78%] sm:w-[274px] shrink-0 snap-start rounded-[18px] border p-4 overflow-hidden flex flex-col justify-between gap-3 transition-colors ${
+            className={`relative w-[78%] sm:w-[274px] min-h-[156px] shrink-0 snap-start rounded-[18px] border p-4 overflow-hidden flex flex-col justify-between gap-3 transition-colors ${
               isDark
                 ? 'bg-[#17181C] border-white/[0.08]'
                 : 'bg-white border-black/[0.06] shadow-[0_4px_16px_rgba(15,23,42,0.035)]'
@@ -93,7 +95,7 @@ export function PrivilegeGoogleReviewsMarquee({
 
               {/* Clean Readable Quote */}
               <p
-                className={`text-[13.5px] leading-[1.45] line-clamp-3 break-words ${
+                className={`text-[13.5px] leading-[1.45] line-clamp-4 break-words ${
                   isDark ? 'text-[#F2F2F7]' : 'text-[#1F2937]'
                 }`}
               >
