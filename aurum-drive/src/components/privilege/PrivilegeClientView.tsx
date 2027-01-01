@@ -2943,8 +2943,12 @@ export function PrivilegeClientView({
             </div>
           </div>
 
-          {/* Pure Finger-Swipeable Large Review Cards (NO auto-scroll) */}
-          <PrivilegeGoogleReviewsMarquee isDark={isDark} />
+          {/* Auto-scrolling & touch-swipeable Google Review Cards (tap opens all reviews) */}
+          <PrivilegeGoogleReviewsMarquee
+            isDark={isDark}
+            reducedMotion={reducedMotion}
+            onOpenAllReviews={() => setSheetAllReviews(true)}
+          />
 
           {/* Action Row: Laisser un avis + Voir tous les avis */}
           <div className="flex items-center justify-between gap-3 pt-0.5">
